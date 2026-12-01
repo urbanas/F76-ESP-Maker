@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 18,
+  "version": 19,
   "minApp": "2.5",
-  "latestApp": "2.8",
+  "latestApp": "2.8.1",
   "updated": "2026-12-01",
   "changes": [
+    { "version": 19, "text": [ "New: EVENTS > Brain in a Jar - the 150 Skyline Valley collectibles. It shows up once the game has them (World Pets update)", "ESP Maker 2.8.1 is out: ready for the World Pets update (the game's new patch archives are read in the right order) and Build & save remembers the Install in the game box" ] },
     { "version": 18, "text": [ "New: EVENTS > Esme's Refuge (Daily quests) - the food baskets (carrots, tatos, venison) and the salt and pepper bowls of the daily" ] },
     { "version": 16, "text": [ "Wooden crates have their own row now: EVERYTHING ELSE > Other: Containers > Wooden Crate (before: Junk & misc > Box of Dried Chilies)", "The Blue Ridge crates of Riding Shotgun can't be done in ESP Maker - they are ordinary wooden crates with a blue paint; use the True Blue Crate mod on Nexus for them" ] },
     { "version": 15, "text": [ "Removed: EVENTS > Riding Shotgun - it lit up hide bundles instead of the Blue Ridge crates. The crates come back in the next ESP Maker version" ] },
