@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 17,
+  "version": 18,
   "minApp": "2.5",
   "latestApp": "2.8",
-  "updated": "2026-11-26",
+  "updated": "2026-12-01",
   "changes": [
+    { "version": 18, "text": [ "New: EVENTS > Esme's Refuge (Daily quests) - the food baskets (carrots, tatos, venison) and the salt and pepper bowls of the daily" ] },
     { "version": 16, "text": [ "Wooden crates have their own row now: EVERYTHING ELSE > Other: Containers > Wooden Crate (before: Junk & misc > Box of Dried Chilies)", "The Blue Ridge crates of Riding Shotgun can't be done in ESP Maker - they are ordinary wooden crates with a blue paint; use the True Blue Crate mod on Nexus for them" ] },
     { "version": 15, "text": [ "Removed: EVENTS > Riding Shotgun - it lit up hide bundles instead of the Blue Ridge crates. The crates come back in the next ESP Maker version" ] },
     { "version": 14, "text": [ "New: EVENTS > Riding Shotgun - the lost Blue Ridge Caravan supplies in Big Bend Tunnel" ] },
@@ -437,7 +438,8 @@
       { "name": "Seasonal", "icon": "sparkle" },
       { "name": "Public events", "icon": "flag" },
       { "name": "Raids & expeditions", "icon": "shield" },
-      { "name": "Community", "icon": "flag" }
+      { "name": "Community", "icon": "flag" },
+      { "name": "Daily quests", "icon": "flag" }
     ],
     "all": [
       {
@@ -731,7 +733,7 @@
             "models": [
               "actors\\moleminer\\characterassets\\body_mesh_cultist.nif"
             ],
-            "detail": "its body - cultist mole miners light up too"
+            "detail": "its body"
           }
         ]
       },
@@ -1233,6 +1235,41 @@
             "models": [
               "props\\escapefrompurgatory_trenchmound\\escapefrompurgatory_trenchmound_sign.nif"
             ],
+            "detail": ""
+          }
+        ]
+      },
+      {
+        "name": "Esme's Refuge",
+        "group": "Daily quests",
+        "prefixes": "(?!)",
+        "ownModels": "(?!)",
+        "color": "#E0C080",
+        "description": "Esme's Refuge daily (Whitespring Refuge): the food baskets and the salt and pepper bowls to collect.",
+        "picks": [
+          {
+            "name": "Basket of Carrots",
+            "models": [ "props\\consumables\\pitt\\carrot_basket_01.nif" ],
+            "detail": ""
+          },
+          {
+            "name": "Basket of Tatos",
+            "models": [ "props\\consumables\\pitt\\pitt_tatobasket_01.nif" ],
+            "detail": "same model as the Tato baskets of The Most Sensational Game"
+          },
+          {
+            "name": "Basket of Venison",
+            "models": [ "props\\consumables\\pitt\\venison_basket_01.nif" ],
+            "detail": ""
+          },
+          {
+            "name": "Bowl of Salt",
+            "models": [ "props\\consumables\\pitt\\bowl_salt_01.nif" ],
+            "detail": ""
+          },
+          {
+            "name": "Bowl of Black Pepper",
+            "models": [ "props\\consumables\\pitt\\bowl_pepper_01.nif" ],
             "detail": ""
           }
         ]
