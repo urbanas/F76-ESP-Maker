@@ -56,6 +56,23 @@ public static class SelfTest
                     sb.AppendLine($"   view {k}: {sw.ElapsedMilliseconds}ms");
                     bmp.Save(Path.Combine(outDir, $"{safe}_{k++}.png"));
                 }
+                // dev: animation frames for the mod page's GIFs (ESPM_FRAMES=n over ESPM_SECONDS, ESPM_WHOLE=1 frames beam + icons too)
+                if (int.TryParse(Environment.GetEnvironmentVariable("ESPM_FRAMES"), out var frames) && frames > 0)
+                {
+                    float secs = float.TryParse(Environment.GetEnvironmentVariable("ESPM_SECONDS"), System.Globalization.NumberStyles.Float,
+                                                System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 2f;
+                    var (min, max) = Environment.GetEnvironmentVariable("ESPM_WHOLE") == "1" ? (scene.AllMin, scene.AllMax) : (scene.Min, scene.Max);
+                    float r = Math.Max(1f, 0.5f * MathF.Sqrt((max.X - min.X) * (max.X - min.X) + (max.Y - min.Y) * (max.Y - min.Y) + (max.Z - min.Z) * (max.Z - min.Z)));
+                    float Env(string n, float d) => float.TryParse(Environment.GetEnvironmentVariable(n), System.Globalization.NumberStyles.Float,
+                                                                  System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
+                    float dist = r / MathF.Sin(18 * MathF.PI / 180) * Env("ESPM_ZOOM", 1); // ESPM_ZOOM > 1 = further away, ESPM_PITCH = camera angle
+                    var (eye, look) = PreviewRenderer.Orbit(-0.9f, Env("ESPM_PITCH", 0.2f), ((min.X + max.X) / 2, (min.Y + max.Y) / 2, (min.Z + max.Z) / 2), dist);
+                    for (int f = 0; f < frames; f++)
+                    {
+                        using var fb = PreviewRenderer.Render(scene, st, 480, 480, eye, look, 40, Math.Max(0.5f, dist * 0.005f), null, null, secs * f / frames);
+                        fb.Save(Path.Combine(outDir, $"{safe}_a{f:000}.png"));
+                    }
+                }
                 { // the size guide: grid + 1.8 m person, framed like the preview's
                     var (min, max) = (scene.Min, scene.Max);
                     float cx = (min.X + max.X) / 2, cy = (min.Y + max.Y) / 2, size = Math.Max(max.X - min.X, Math.Max(max.Y - min.Y, max.Z - min.Z));

@@ -3283,9 +3283,10 @@ public sealed class MainForm : Form
     (string Name, bool Install, bool Vortex)? AskSave()
     {
         var box = new ComboBox { Text = project.ModName, Width = 360, DropDownStyle = ComboBoxStyle.DropDown };
-        var install = new CheckBox { Text = Tr("Install in the game"), AutoSize = true, Checked = true };
+        var install = new CheckBox { Text = Tr("Install in the game"), AutoSize = true, Checked = settings.InstallOnBuild };
         // Vortex drops hand-copied mods from the ini when it deploys: let Vortex install it instead
         var vortex = new CheckBox { Text = Tr("Through Vortex (Vortex keeps it in the game's mod list)"), AutoSize = true, Checked = settings.UseVortex, Margin = new Padding(20, 0, 0, 0) };
+        vortex.Enabled = install.Checked;
         install.CheckedChanged += (_, _) => vortex.Enabled = install.Checked;
         bool done = AskDialog(Tr("Build & save"), Tr("Build"), flow =>
         {
@@ -3310,6 +3311,8 @@ public sealed class MainForm : Form
             };
         });
         if (done && ItemFinder.Vortex.ManagesGame && install.Checked && settings.UseVortex != vortex.Checked) { settings.UseVortex = vortex.Checked; settings.Save(); }
+        // remember the box (user request on Nexus, 2026-11-30: they install the .ba2 themselves)
+        if (done && settings.InstallOnBuild != install.Checked) { settings.InstallOnBuild = install.Checked; settings.Save(); }
         return done ? (box.Text.Trim(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame) : null;
     }
 

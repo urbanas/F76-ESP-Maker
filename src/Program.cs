@@ -44,6 +44,8 @@ public sealed class Settings
     public string? ModDownloads { get; set; }
     /// <summary>Vortex manages the game: Build &amp; save / Install mod hand mods to Vortex (it drops hand-copied ones from the ini).</summary>
     public bool UseVortex { get; set; } = true;
+    /// <summary>Build &amp; save's "Install in the game" box as the user last left it (some install the .ba2 by hand).</summary>
+    public bool InstallOnBuild { get; set; } = true;
 
     static string FilePath => AppPaths.File("settings.json");
 
