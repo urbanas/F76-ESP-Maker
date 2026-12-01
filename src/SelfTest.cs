@@ -421,6 +421,94 @@ public static class SelfTest
         return 0;
     }
 
+    /// <summary>--indexdiff &lt;old game-index.json&gt; &lt;game folder&gt;: a game update before it goes live (PTS) or after
+    /// it - reads the folder's ESM (own cache selftest\indexdiff-cache.json, the app's cache is left alone), builds the
+    /// catalog from both and writes selftest\indexdiff.txt: categories that gain/lose entries, new and re-modelled world
+    /// records, picks whose model is gone, files in more than one patch archive.</summary>
+    public static int IndexDiff(string oldFile, string gameFolder)
+    {
+        var sb = new StringBuilder();
+        try
+        {
+            var game = GameData.Load(GameData.GameFolderIn(gameFolder) ?? throw new DirectoryNotFoundException(gameFolder), new List<string>(), _ => { });
+            bool Exists(string m) => game.Find(@"meshes\" + m) != null;
+            var oldIdx = GameIndex.FromFile(oldFile);
+            var oldCats = EventCatalog.BuildAll(oldIdx, Exists, game.AllPaths);
+            var oldNoCheck = EventCatalog.BuildAll(oldIdx, _ => true, game.AllPaths);
+            var idx = GameIndex.Load(game, Console.WriteLine, Path.Combine(Dir, "indexdiff-cache.json"));
+            var cats = EventCatalog.BuildAll(idx, Exists, game.AllPaths);
+            int changes = 0;
+
+            // patch archives: a file in two of them (the newest must win)
+            var patches = Directory.GetFiles(game.DataFolder, "SeventySix - *Update*.ba2").OrderBy(f => f).ToList();
+            var seen = new Dictionary<string, string>();
+            var overlap = new List<string>();
+            foreach (var p in patches)
+                foreach (var e in Ba2Archive.Open(p).Entries)
+                    if (seen.TryGetValue(e.Name, out var first)) overlap.Add($"{e.Name}  ({first} + {Path.GetFileName(p)})");
+                    else seen[e.Name] = Path.GetFileName(p);
+            sb.AppendLine($"== Patch archives: {string.Join(", ", patches.Select(Path.GetFileName))}; files in two: {overlap.Count}");
+            foreach (var o in overlap.Take(40)) sb.AppendLine("  " + o);
+
+            // picks whose model is gone in the new game files (but is in the live game the app is set to)
+            var live = GameData.Load(GameData.FindGameFolder(Settings.Load().GameFolder) ?? throw new DirectoryNotFoundException("live game"), new List<string>(), _ => { });
+            var gone = oldNoCheck.SelectMany(c => c.Entries.SelectMany(e => e.Models.Where(m => !Exists(m) && live.Find(@"meshes\" + m) != null)
+                .Select(m => $"{c.Name}: {e.Name}: {m}"))).Distinct().ToList();
+            sb.AppendLine($"== Pick models missing in the new game files: {gone.Count}");
+            foreach (var g in gone.Take(60)) sb.AppendLine("  " + g);
+
+            // categories: entries gained / lost / model count changed
+            sb.AppendLine("== Catalog changes (old snapshot -> new game)");
+            var oldBy = oldCats.ToDictionary(c => c.Section + "/" + c.Name);
+            foreach (var c in cats)
+            {
+                var key = c.Section + "/" + c.Name;
+                var o = oldBy.GetValueOrDefault(key)?.Entries.ToDictionary(e => e.Id, e => e) ?? new();
+                var n = c.Entries.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
+                var lines = new List<string>();
+                foreach (var e in n.Values.Where(e => !o.ContainsKey(e.Id))) lines.Add($"  + {e.Name}  [{string.Join(", ", e.Models.Take(3))}]");
+                foreach (var e in o.Values.Where(e => !n.ContainsKey(e.Id))) lines.Add($"  - {e.Name}");
+                foreach (var e in n.Values.Where(e => o.TryGetValue(e.Id, out var x) && x.Models.Count != e.Models.Count))
+                    lines.Add($"  ~ {e.Name}: {o[e.Id].Models.Count} -> {e.Models.Count} models");
+                if (lines.Count == 0) continue;
+                changes += lines.Count;
+                sb.AppendLine($"{key}{(oldBy.ContainsKey(key) ? "" : " (NEW CATEGORY)")}");
+                foreach (var l in lines) sb.AppendLine(l);
+            }
+            foreach (var k in oldBy.Keys.Where(k => !cats.Any(c => c.Section + "/" + c.Name == k))) { sb.AppendLine($"{k} (GONE)"); changes++; }
+
+            // world records: new, or with another model / name
+            var picked = cats.SelectMany(c => c.Entries.SelectMany(e => e.Models.Select(m => (m: m.ToLowerInvariant(), c: c.Name)))).ToLookup(x => x.m, x => x.c);
+            string Where(EsmRecord r) => picked[r.Model.ToLowerInvariant()].Distinct().ToList() is { Count: > 0 } l ? "in " + string.Join(", ", l) : "NOT LISTED";
+            var types = GameIndex.WorldTypes.Concat(new[] { "ARMO", "NPC_", "FURN", "DOOR", "MSTT" }).ToHashSet();
+            var added = idx.Records.Where(r => types.Contains(r.Type) && !oldIdx.ById.ContainsKey(r.FormId)).ToList();
+            sb.AppendLine($"== New records: {added.Count} (placed in the world: {added.Count(r => idx.Placed.GetValueOrDefault(r.FormId) > 0)})");
+            foreach (var r in added.OrderByDescending(r => idx.Placed.GetValueOrDefault(r.FormId)).ThenBy(r => r.Type).ThenBy(r => r.EditorId))
+                sb.AppendLine($"  {r.Type} {r.FormId:X8} {r.EditorId} \"{r.Name}\" placed={idx.Placed.GetValueOrDefault(r.FormId)} model={r.Model} -> {Where(r)}");
+            var remodel = idx.Records.Where(r => types.Contains(r.Type) && oldIdx.ById.TryGetValue(r.FormId, out var x)
+                && (!string.Equals(x.Model, r.Model, StringComparison.OrdinalIgnoreCase) || x.Name != r.Name)).ToList();
+            sb.AppendLine($"== Changed model or name: {remodel.Count}");
+            foreach (var r in remodel)
+            {
+                var x = oldIdx.ById[r.FormId];
+                sb.AppendLine($"  {r.Type} {r.FormId:X8} {r.EditorId} \"{x.Name}\" -> \"{r.Name}\"  {x.Model} -> {r.Model}");
+            }
+            var moved = idx.Records.Where(r => types.Contains(r.Type) && oldIdx.Placed.GetValueOrDefault(r.FormId) > 0 && idx.Placed.GetValueOrDefault(r.FormId) == 0).ToList();
+            sb.AppendLine($"== Placed before, not placed now: {moved.Count}");
+            foreach (var r in moved.Take(80)) sb.AppendLine($"  {r.Type} {r.FormId:X8} {r.EditorId} \"{r.Name}\" was {oldIdx.Placed[r.FormId]}");
+            sb.AppendLine($"records: {oldIdx.Records.Count} -> {idx.Records.Count}; categories {oldCats.Count} -> {cats.Count}; catalog changes: {changes}");
+            File.WriteAllText(Path.Combine(Dir, "indexdiff.txt"), sb.ToString());
+            Console.WriteLine($"overlap={overlap.Count} gone={gone.Count} new={added.Count} changed={remodel.Count} unplaced={moved.Count} catalog={changes}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(Path.Combine(Dir, "indexdiff.txt"), sb + "ERROR " + ex);
+            Console.WriteLine("ERROR " + ex.Message);
+            return 1;
+        }
+    }
+
     /// <summary>--list: every category and entry with its models.</summary>
     /// <summary>--rules-test &lt;rules.json&gt;: builds the catalog with the rules in use and with the file's, and writes what
     /// changes to selftest\rules-test.txt ("~ Bosses: Brahmin: 7 -> 2 models"). Last line "changes: N", or "ERROR ...".</summary>

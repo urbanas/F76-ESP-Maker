@@ -72,11 +72,13 @@ public sealed class GameIndex
 
     static string CachePath => AppPaths.File("game-index.json");
 
-    public static GameIndex Load(GameData game, Action<string> status)
+    /// <param name="cachePath">Another cache file (dev: --indexdiff reads a game folder without touching the app's cache).</param>
+    public static GameIndex Load(GameData game, Action<string> status, string? cachePath = null)
     {
         var esm = new FileInfo(Path.Combine(game.DataFolder, "SeventySix.esm"));
         if (!esm.Exists) throw new FileNotFoundException("SeventySix.esm not found in " + game.DataFolder);
         GameIndex? idx = null;
+        string CachePath = cachePath ?? GameIndex.CachePath;
         if (File.Exists(CachePath))
             try
             {
@@ -90,6 +92,15 @@ public sealed class GameIndex
             idx = Build(game, esm, status);
             try { File.WriteAllText(CachePath, JsonSerializer.Serialize(idx)); } catch { }
         }
+        return Finish(idx);
+    }
+
+    /// <summary>A cache file as it is (dev: --indexdiff's "before" snapshot).</summary>
+    public static GameIndex FromFile(string path) =>
+        Finish(JsonSerializer.Deserialize<GameIndex>(File.ReadAllText(path)) ?? throw new InvalidDataException(path));
+
+    static GameIndex Finish(GameIndex idx)
+    {
         idx.ById = idx.Records.GroupBy(r => r.FormId).ToDictionary(g => g.Key, g => g.First());
         foreach (var r in idx.Records)
             if (r.Type == "MSWP" && r.Models != null)

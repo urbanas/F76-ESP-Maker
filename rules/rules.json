@@ -1240,6 +1240,15 @@
         ]
       },
       {
+        "name": "Brain in a Jar",
+        "group": "Community",
+        "prefixes": "^RTSV_SQ01_BrainInJar",
+        "ownModels": "braininjar",
+        "color": "#FF80C0",
+        "description": "Skyline Valley: the 150 Brain in a Jar collectibles. Shows only once the game has them (World Pets update).",
+        "picks": []
+      },
+      {
         "name": "Esme's Refuge",
         "group": "Daily quests",
         "prefixes": "(?!)",

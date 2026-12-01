@@ -174,6 +174,7 @@ static class Program
             return;
         }
         if (args.Length == 2 && args[0] == "--names") { Environment.Exit(SelfTest.Names(args[1])); return; }
+        if (args.Length == 3 && args[0] == "--indexdiff") { Environment.Exit(SelfTest.IndexDiff(args[1], args[2])); return; }
         if (args.Length is 2 or 3 && args[0] == "--rules-test") { Environment.Exit(SelfTest.RulesTest(args[1], args.Length == 3 ? args[2] : null)); return; }
         if (args.Length == 1 && args[0] == "--list"){ Environment.Exit(SelfTest.List()); return; }
         if (args.Length == 2 && args[0] == "--icons") { Environment.Exit(SelfTest.IconSheet(args[1])); return; }

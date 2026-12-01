@@ -3794,11 +3794,15 @@ public sealed class MainForm : Form
                 press.Stop();
                 return answer;
             }
+            // the box starts as the user last left it (QA copies the real settings): test with it on
+            bool installWas = settings.InstallOnBuild;
+            settings.InstallOnBuild = true;
             var free = Answer("Espmaker Ui Test Name");
             Check(free is { Name: "Espmaker Ui Test Name", Install: true }, "a new name: accepted, install on");
             var taken = Directory.GetFiles(game!.DataFolder, "*.ba2").Select(Path.GetFileNameWithoutExtension).OfType<string>()
                 .FirstOrDefault(n => !n.StartsWith("SeventySix") && !n.EndsWith(" - Textures") && !IsOwnFile(Path.Combine(game.DataFolder, n + ".ba2")));
             if (taken != null) Check(Answer(taken) == null, $"another mod's file ({taken}): refused");
+            settings.InstallOnBuild = installWas;
             project = kept;
 
             log.Add("your picks: unchecking keeps the row");

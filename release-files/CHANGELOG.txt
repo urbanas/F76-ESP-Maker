@@ -1,6 +1,12 @@
 ESP Maker - changes
 ===================
 
+2.8.1
+Changed
+- Ready for the World Pets game update: the game's new patch archives (SeventySix - 01Update*.ba2)
+  are read in the game's own order, so your mod is built from the newest models.
+- Build & save remembers the "Install in the game" box.
+
 2.8
 New
 - Scanlines: a new glow shape - thin lines of light move up the item ("Lines move" switch for

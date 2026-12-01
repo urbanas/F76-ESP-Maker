@@ -109,7 +109,7 @@ public sealed class GameData
         for (int i = mods.Count - 1; i >= 0; i--)
             if (!exclude.Contains(mods[i], StringComparer.OrdinalIgnoreCase)) order.Add(mods[i]);
         var vanilla = Directory.GetFiles(g.DataFolder, "SeventySix - *.ba2").Select(Path.GetFileName).OfType<string>()
-            .OrderBy(f => f.Contains("00Update", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(f => f);
+            .OrderBy(UpdateRank).ThenBy(f => f);
         order.AddRange(vanilla);
         foreach (var name in order)
         {
@@ -136,6 +136,11 @@ public sealed class GameData
         status(Tf("Ready - {0:N0} game files indexed.", g.index.Count));
         return g;
     }
+
+    /// <summary>Patch archives ("SeventySix - 00UpdateMain.ba2", "01Update...") go before the base ones, the newest
+    /// patch first (the first archive with a file wins here; the game lists 01Update after 00Update, so 01 wins there).</summary>
+    static int UpdateRank(string name) =>
+        Regex.Match(name, @"- (\d+)Update", RegexOptions.IgnoreCase) is { Success: true } m ? -int.Parse(m.Groups[1].Value) - 1 : 0;
 
     /// <summary>Built by this app: it has our materials or textures, whatever the file is called.</summary>
     public static bool IsOwn(Ba2Archive a) => a.Entries.Any(e => e.Name.StartsWith(@"materials\itemfinder\") || e.Name.StartsWith(@"textures\itemfinder\"));
