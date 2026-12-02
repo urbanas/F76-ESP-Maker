@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 20,
+  "version": 21,
   "minApp": "2.5",
-  "latestApp": "2.8.1",
+  "latestApp": "2.9",
   "updated": "2026-12-02",
   "changes": [
+    { "version": 21, "text": [ "ESP Maker 2.9 is out: robots shown whole in the 3D preview with linked shared parts, Ping / Pick-up zone / facing name on items with a moving part (Brain in a Jar), Pick-up zone Ball up to 30 m, and Bright no longer lights up other things using the same materials" ] },
     { "version": 20, "text": [ "EVENTS > Brain in a Jar can now have a Pick-up zone" ] },
     { "version": 19, "text": [ "New: EVENTS > Brain in a Jar - the 150 Skyline Valley collectibles. It shows up once the game has them (World Pets update)", "ESP Maker 2.8.1 is out: ready for the World Pets update (the game's new patch archives are read in the right order) and Build & save remembers the Install in the game box" ] },
     { "version": 18, "text": [ "New: EVENTS > Esme's Refuge (Daily quests) - the food baskets (carrots, tatos, venison) and the salt and pepper bowls of the daily" ] },
