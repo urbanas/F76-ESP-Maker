@@ -207,7 +207,10 @@ public sealed record PatchOptions(Func<GlowPart, GlowMat?>? GlowFor, string? Bea
                                   Mesh? Copy = null, string? CopyMaterial = null, float CopySize = 35,
                                   float IconScale = 0, float CopyScale = 0, float PickRange = 0, byte[]? PickDonor = null,
                                   bool PickMat = false, string? PickShowMaterial = null, bool PickCycle = false, bool PickRimOnly = false, float PickHeight = Pickup.MatTop,
-                                  int PingRange = 0, string? PingMaterial = null);
+                                  int PingRange = 0, string? PingMaterial = null,
+                                  Hitbox.Pole? HitPole = null, string? HitShowMaterial = null, Func<string, string?>? MaterialFor = null);
+// HitPole: the model's weak spot (a bone's hit capsule) becomes this pole (Hitbox); HitShowMaterial: draw it in game
+// MaterialFor: the model's own (lit) parts' material path -> the one to use instead (Bright's private copies), null = keep
 // PingRange: > 0 = sonar ping, a ring at the item's foot growing to that many metres and fading (PingMaterial)
 // PickMat: the zone is a flat mat at the item's foot instead of a ball; PickShowMaterial: draw the zone (testing) with it
 // PickRange: > 0 = "pick up from afar", the radius in metres of the invisible pick-up sphere (Pickup); PickDonor = the
@@ -667,7 +670,10 @@ public static class NifPatch
             int alpha = f.Add("NiAlphaProperty", AlphaAdditive());
             // animated: the card itself stands upright under the root, no node (an upright node showed nothing in game,
             // 2026-11-15); it faces +y, where creatures and people face (items face -y)
-            int bill = skinned ? f.Add("BSTriShape", UprightShape(f.AddString("ESPMakerLabel"), shader, alpha, o.LabelHalfWidth, o.LabelHalfHeight, (bx, by, z)))
+            // items with only some parts animated (Brain in a Jar: the brain) try the camera-facing card (user 2026-12-02:
+            // the upright one didn't face them; untested in game - the "dropped" lesson came from creatures)
+            bool still = shapes.Any(s => BitConverter.ToInt32(f.Blocks[s].Data, NifFile.ShapeRefs(f.Blocks[s].Data)) < 0);
+            int bill = skinned && !still ? f.Add("BSTriShape", UprightShape(f.AddString("ESPMakerLabel"), shader, alpha, o.LabelHalfWidth, o.LabelHalfHeight, (bx, by, z)))
                                : f.Add("NiBillboardNode", BillboardNode(f.AddString("ESPMakerLabel"), (bx, by, z),
                                        Bobbing(Inner(f.Add("BSTriShape", IconShape(f.AddString("ESPMakerLabel:0"), shader, alpha, o.LabelHalfWidth, o.LabelHalfHeight)),
                                                      "ESPMakerTimedLabel", LabelPart), LabelPart, 2 * o.LabelHalfHeight)));
@@ -675,7 +681,7 @@ public static class NifPatch
             list.Add(bill);
             partOf[bill] = LabelPart;
             partShaders[LabelPart].Add((shader, o.LabelMaterial));
-            if (!skinned) OrBsx(f, 0x101);
+            if (!skinned || still) OrBsx(f, 0x101);
             label = true;
         }
         // 3D icon: a solid shape needs no camera-facing node, so it also works on animated (skinned) models like the
@@ -735,8 +741,8 @@ public static class NifPatch
         bool pinged = false;
         if (o.PingRange > 0 && o.PingMaterial != null)
         {
-            if (skinned) notes.Add("no ping (animated model)");
-            else
+            // animated (skinned) models too: the disc is a plain shape under the root like the beam and label, and its
+            // animation is a shader controller, not a node one (Brain in a Jar, 2026-12-02 - untested in game)
             {
                 var (px, py, _) = BeamBase(f, shapes, parent, origin, beamParent, out float ps, out var pbox);
                 float R = o.PingRange * 70f, footZ = (pbox.X1 >= pbox.X0 ? pbox.Z0 : 0) - origin.GetValueOrDefault(beamParent).Z + 2;
@@ -751,6 +757,32 @@ public static class NifPatch
                 partOf[at] = GlowPart;
                 pinged = true;
                 notes.Add($"ping {o.PingRange} m");
+            }
+        }
+        // hit area: the weak spot's capsule becomes a pole; drawn (optional) as a see-through tube bound to that bone
+        if (o.HitPole != null)
+        {
+            if (Hitbox.Apply(f, o.HitPole) is not { } cap) notes.Add("no hit area (" + o.HitPole.Bone + " not found)");
+            else
+            {
+                notes.Add($"hit area {o.HitPole.Bone}");
+                int hitBody = o.HitShowMaterial == null ? -1
+                         : shapes.FirstOrDefault(sh => sh < originalBlocks && SkinHasBone(f, sh, o.HitPole.Bone), -1);
+                if (hitBody >= 0)
+                {
+                    int mat = f.AddString(o.HitShowMaterial!);
+                    int shader = f.Add("BSEffectShaderProperty", EffectShader(mat));
+                    int alpha = f.Add("NiAlphaProperty", AlphaAdditive());
+                    int at = f.Add("BSTriShape", PoleShape(f.AddString("ESPMakerHitArea"), shader, alpha, cap));
+                    if (SkinMarker(f, at, hitBody, o.HitPole.Bone))
+                    {
+                        if (!glowAdded.TryGetValue(beamParent, out var list)) glowAdded[beamParent] = list = new();
+                        list.Add(at);
+                        partOf[at] = GlowPart;
+                        notes.Add("hit area drawn");
+                    }
+                }
+                else if (o.HitShowMaterial != null) notes.Add("hit area not drawn (no part bound to " + o.HitPole.Bone + ")");
             }
         }
         // a part that hangs on a connection point (robot parts: "connect at C-BotCore") is not placed like a worn piece:
@@ -891,6 +923,18 @@ public static class NifPatch
             notes.Add($"item hidden ({hidden} part(s))");
         }
         if (pickNote != null) notes.Add(pickNote);
+        // Bright: the model's own parts use their private brighter material copies (done last: the glow / X-ray above
+        // look up the game's material by its real path)
+        if (o.MaterialFor != null)
+            for (int s = 0; s < originalBlocks; s++)
+            {
+                if (f.TypeOf(s) != "BSLightingShaderProperty") continue;
+                var b = f.Blocks[s].Data;
+                if (f.Strings.ElementAtOrDefault(BitConverter.ToInt32(b, 0)) is not { Length: > 0 } m || o.MaterialFor(m) is not string to) continue;
+                b = (byte[])b.Clone();
+                Put(b, 0, f.AddString(to));
+                f.Blocks[s] = (f.Blocks[s].Type, b);
+            }
         string note = string.Join(", ", notes);
         return new PatchResult(f.Write(), glowCount, beam, note);
     }
@@ -901,7 +945,9 @@ public static class NifPatch
                             float metres, byte[] donor, bool mat, string? showMaterial, bool cycle, bool rimOnly, float height, out int zoneNode)
     {
         zoneNode = -1;
-        if (shapes.Any(s => BitConverter.ToInt32(f.Blocks[s].Data, NifFile.ShapeRefs(f.Blocks[s].Data)) >= 0))
+        // only fully skinned models (bodies) are left out: an item with one animated part keeps its root collision
+        // (Brain in a Jar: skinned brain + static jar, 2026-12-02 - untested in game)
+        if (shapes.All(s => BitConverter.ToInt32(f.Blocks[s].Data, NifFile.ShapeRefs(f.Blocks[s].Data)) >= 0))
             return "no pick-up area (animated model)";
         bool capped = !mat && metres > Pickup.BallMax;
         if (capped) metres = Pickup.BallMax;
@@ -1226,7 +1272,7 @@ public static class NifPatch
 
     /// <summary>A marker shape this patch added (beam, arrow, icons, 3D model) - not a glow copy.</summary>
     static bool IsMarker(NifFile f, int k) =>
-        f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[k].Data, 0)) is "ItemFinderBeam" or "ItemFinderIcon3D" or "ItemFinderModel" or "ItemFinderIcon" or "ESPMakerLabel";
+        f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[k].Data, 0)) is "ItemFinderBeam" or "ItemFinderIcon3D" or "ItemFinderModel" or "ItemFinderIcon" or "ESPMakerLabel" or "ESPMakerPing";
 
     /// <summary>Where the game puts this model's root when it hangs it on a connection point: the transform of the node
     /// named in its BSConnectPoint::Children (in the model's own rest pose). Null when it has none.</summary>
@@ -1258,7 +1304,77 @@ public static class NifPatch
     /// <summary>Turns a marker shape (made in the creature's space, under the root) into a skinned one bound fully to the
     /// highest bone of <paramref name="body"/>'s skin: its points go back through that bone's rest transform, so the game,
     /// moving the bone, puts them where they were meant to be. Own copies of the skin blocks, as the glow copies have.</summary>
-    static bool SkinMarker(NifFile f, int shape, int body)
+    static string? NodeName(NifFile f, int node) =>
+        node >= 0 && node < f.Blocks.Count && f.Blocks[node].Data.Length >= 4 ? f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[node].Data, 0)) : null;
+
+    /// <summary>The shape is skinned and <paramref name="bone"/> is one of its bones.</summary>
+    static bool SkinHasBone(NifFile f, int shape, string bone)
+    {
+        var b = f.Blocks[shape].Data;
+        int skin = BitConverter.ToInt32(b, NifFile.ShapeRefs(b));
+        if (f.TypeOf(skin) != "BSSkin::Instance") return false;
+        var si = f.Blocks[skin].Data;
+        int count = BitConverter.ToInt32(si, 8);
+        for (int i = 0; i < count && 12 + 4 * i + 4 <= si.Length; i++)
+            if (NodeName(f, BitConverter.ToInt32(si, 12 + 4 * i)) == bone) return true;
+        return false;
+    }
+
+    /// <summary>The hit-area pole drawn: the capsule as it is in the game's hit test - a see-through tube round the segment
+    /// (model space) with half-ball ends (user 2026-12-01: the open tube looked cut off at the top), brighter rings every
+    /// few steps and at the tube's ends, grey levels for the additive pick-up-zone material.</summary>
+    static byte[] PoleShape(int name, int shader, int alpha, Hitbox.Capsule cap)
+    {
+        var (a, b, r) = (cap.A, cap.B, cap.Radius);
+        var u = b - a;
+        float len = u.Length;
+        u = len > 1e-3f ? u * (1 / len) : new Hitbox.Vec(0, 0, 1);
+        var p = MathF.Abs(u.Z) < 0.9f ? new Hitbox.Vec(-u.Y, u.X, 0) : new Hitbox.Vec(0, -u.Z, u.Y);
+        p *= 1 / p.Length;
+        var q = u.Cross(p);
+        const int sides = 16, rings = 12, ends = 6;
+        var v = new List<Vert>();
+        var t = new List<(int, int, int)>();
+        // the profile from the bottom pole to the top one: (along the segment, radius factor, along-axis normal, brightness)
+        var profile = new List<(float H, float R, float Nu, byte K)>();
+        for (int i = 0; i < ends; i++) // bottom half ball, from its tip
+        {
+            float e = MathF.PI / 2 * (1 - (float)i / ends);
+            profile.Add((-r * MathF.Sin(e), MathF.Cos(e), -MathF.Sin(e), i % 3 == 0 ? (byte)90 : (byte)40));
+        }
+        for (int i = 0; i <= rings; i++)
+            profile.Add((len * i / rings, 1, 0, i == 0 || i == rings ? (byte)220 : i % 3 == 0 ? (byte)120 : (byte)40));
+        for (int i = ends - 1; i >= 0; i--) // top half ball, to its tip
+        {
+            float e = MathF.PI / 2 * (1 - (float)i / ends);
+            profile.Add((len + r * MathF.Sin(e), MathF.Cos(e), MathF.Sin(e), i % 3 == 0 ? (byte)90 : (byte)40));
+        }
+        int rows = profile.Count - 1;
+        foreach (var (h, rf, nu, k) in profile)
+        {
+            var c = a + u * h;
+            for (int j = 0; j <= sides; j++)
+            {
+                float s = 2 * MathF.PI * j / sides;
+                var side = p * MathF.Cos(s) + q * MathF.Sin(s);
+                var n = side * rf + u * nu;
+                var at = c + side * (r * rf);
+                v.Add(ZoneVert(at.X, at.Y, at.Z, (n.X, n.Y, n.Z), j % 4 == 0 ? Math.Max(k, (byte)120) : k));
+            }
+        }
+        for (int i = 0; i < rows; i++)
+            for (int j = 0; j < sides; j++)
+            {
+                int i0 = i * (sides + 1) + j, i1 = i0 + sides + 1;
+                t.Add((i0, i0 + 1, i1 + 1)); t.Add((i0, i1 + 1, i1));
+            }
+        float lo = MathF.Min(a.Z, b.Z) - r, hi = MathF.Max(a.Z, b.Z) + r;
+        float wide = MathF.Max(MathF.Max(MathF.Abs(a.X), MathF.Abs(b.X)), MathF.Max(MathF.Abs(a.Y), MathF.Abs(b.Y))) + r;
+        return Pack(name, shader, alpha, v, TwoSided(t), lo, hi, wide);
+    }
+
+    /// <param name="boneName">Bind to this bone instead of the highest one (the hit-area pole: its weak spot's bone).</param>
+    static bool SkinMarker(NifFile f, int shape, int body, string? boneName = null)
     {
         var bb = f.Blocks[body].Data;
         int skin = BitConverter.ToInt32(bb, NifFile.ShapeRefs(bb));
@@ -1281,7 +1397,8 @@ public static class NifPatch
         for (int i = 0; i < count; i++)
         {
             int node = BitConverter.ToInt32(si, 12 + 4 * i);
-            if (!world.TryGetValue(node, out var w) || w[11] <= top) continue;
+            if (!world.TryGetValue(node, out var w)) continue;
+            if (boneName != null ? NodeName(f, node) != boneName || pick >= 0 : w[11] <= top) continue;
             int o = 4 + 68 * i + 16;
             top = w[11]; pick = i;
             bone = Mul(w, Matrix(bd, o, o + 36, BitConverter.ToSingle(bd, o + 48)));

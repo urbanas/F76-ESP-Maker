@@ -38,8 +38,9 @@ public static class Pickup
     // Nested balls: inside a ball its own surface can't be aimed at (a ray starting inside a shape doesn't hit it - the
     // gap the user found with one 15 m ball, 2026-11-16), so the next smaller ball must be well within reach (~2.1 m).
     const int NonCollidable = 15;
-    /// <summary>Largest ball in metres: 15 nested shells must stay ~1.5 m apart (beyond, gaps open up). The mat has no limit.</summary>
-    public const int BallMax = 22;
+    /// <summary>Largest ball in metres: 15 nested shells, 2 m apart at 30 m (user 2026-12-02: 30 instead of 22, which kept them
+    /// 1.5 m apart; reach is ~2.1 m, so check for drop-outs walking in). The mat has no limit.</summary>
+    public const int BallMax = 30;
     /// <summary>The mat: its top this far above the item's lowest point and its bottom this far below (metres = Havok units);
     /// round: every spare piece is a square of half side radius/√2, turned evenly (15 squares = 6 degrees apart: corners
     /// on the circle, the outline never under 95 % of it - user 2026-11-25, the 4-square mat looked like a star).</summary>
@@ -173,7 +174,7 @@ public static class Pickup
     }
 
     /// <summary>A Havok tag file's DATA start and its items (type name, offset in DATA, count). Item 0 is the null item.</summary>
-    static (int Data, List<(string Type, int Off, int Count)> Items) Read(byte[] b)
+    internal static (int Data, List<(string Type, int Off, int Count)> Items) Read(byte[] b)
     {
         var sec = new Dictionary<string, (int Start, int End)>();
         void Walk(int o, int end)

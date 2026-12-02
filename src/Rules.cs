@@ -31,6 +31,8 @@ public sealed class Rules
     public PartNameRules PartNames { get; set; } = new();
     /// <summary>Where the pick-up ball is offered and built (Pickup.Allowed) - can be widened or narrowed online.</summary>
     public PickupRules Pickup { get; set; } = new();
+    /// <summary>Creature parts with a weak spot the "Hit area" layer can move (Hitbox); none = the app's own list.</summary>
+    public List<HitboxRule> Hitboxes { get; set; } = new();
     /// <summary>Game materials (.bgsm paths "materials\...", any slashes / case) that Bright breaks in game (Razorgrain:
     /// shattered mirror shards, 2026-11-17): a model using one gets a fill glow in its own colour instead.</summary>
     public List<string> BrightGlow { get; set; } = new();
@@ -382,6 +384,9 @@ public sealed class EnemyRules
     /// <summary>EN06's parts and their names (most are shared with other robots: SharedRobotParts).</summary>
     public Dictionary<string, string> GuardianParts { get; set; } = new();
     public List<SharedParts> SharedRobotParts { get; set; } = new();
+    /// <summary>What the preview puts together for a robot (it lists 100+ part variants): one standard NPC's parts
+    /// (EncSentryBot04...), placed on its skeleton in a pose ("skeleton.hkx|animation.hkx|first").</summary>
+    public List<RobotPreview> RobotPreview { get; set; } = new();
     /// <summary>Bosses with models of their own (meshes\ paths; folders end with \). Missing files are skipped.</summary>
     public List<NamedModels> BossModels { get; set; } = new();
     /// <summary>The auras the game hangs on marked enemies (legendaries, bounty targets).</summary>
@@ -395,6 +400,13 @@ public sealed class EnemyRules
     public string HumanNoBeam { get; set; } = "(?!)";
     /// <summary>One-off location quest characters whose outfits don't count for their race.</summary>
     public string LocationNpc { get; set; } = @"^LC\d+_";
+}
+
+public sealed class RobotPreview
+{
+    public string Robot { get; set; } = "";
+    public string Skeleton { get; set; } = "";
+    public List<string> Models { get; set; } = new();
 }
 
 public sealed class KindRule

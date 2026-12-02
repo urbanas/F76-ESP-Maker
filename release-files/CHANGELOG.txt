@@ -1,6 +1,26 @@
 ESP Maker - changes
 ===================
 
+2.9
+New
+- Robots are shown whole in the 3D preview (Sentry Bot, Assaultron, Protectron, Mr. Handy,
+  Robobrain, Liberator, Bubble Turret), standing in their idle pose: the parts you didn't tick in
+  their game colours, every part in its own look. The Guardian (EN06) too, in its Guardian paint.
+- Parts that robots share are linked: tick or colour one and it changes on every robot that uses
+  it (the part's look says "Also on ...").
+- Ping, Pick-up zone and a name label that faces you now also work on items with a moving part,
+  like the Brain in a Jar.
+Changed
+- The Pick-up zone Ball reaches up to 30 m (was 22 m); the range buttons and box match it.
+- Robots list every part they wear (Sentry Bot guns, Mr. Handy top armour, Robobrain left gun,
+  lightning guns).
+Fixed
+- Bright lit up other things that use the same game materials (Protectrons near a bright Metal
+  pile, rubble piles with bright Deathclaw nests or Stash boxes): each item now gets its own
+  bright materials.
+- The new Robobrain Interpolator junk ticks together with the Robobrain part it shares.
+- Translations for recent texts (Esme's Refuge, Gearin' Up, flux plants...).
+
 2.8.1
 Changed
 - Ready for the World Pets game update: the game's new patch archives (SeventySix - 01Update*.ba2)

@@ -106,6 +106,12 @@ public static class Enemies
             {
                 e.PartNames = new(GuardianParts);
                 e.LinkParts = true;
+                // the preview shows the whole robot (user 2026-12-01: to see where the hit area goes), as guns are shown
+                e.Assembled = true;
+                // the race's bones, posed as at the end of its ambush (risen from the base, arms up - as it faces you in
+                // the fight; the skeleton's default pose looked slumped, user 2026-12-01)
+                e.Skeleton = @"actors\createabot\characterassets\skeleton.hkx|actors\createabot\animations\guardianbot\ambush\ambush.hkx|last";
+                e.MaterialSwap = "Sentrybot_Guardian"; // its paint (MSWP 0x786C5C): the shared Sentry parts showed plain grey
                 e.Detail = Tf("{0} parts - shared parts are selected together in every robot that uses them", files.Count);
             }
             bosses.Entries.Add(e);
@@ -255,17 +261,50 @@ public static class Enemies
             e.BeamModels = torso.Count > 0 ? torso : e.BeamModels is { Count: > 0 } ? e.BeamModels : new HashSet<string> { files[0] };
             e.Detail = Tf("{0} parts", e.Models.Count);
         }
+        // parts one robot type is also built with from another's set (rules sharedRobotParts, from the robots' NPC part
+        // lists: Mr. Handy with Protectron legs, the Assaultron with Sentry legs, EN06's Sentry parts...): listed under
+        // every robot using them and linked - one model in the game, so one tick and one look (user 2026-12-01)
+        var robotEntries = cats["Robots"].Entries.ToList();
+        // + generic parts no robot name owns (Sentry Bot's machine gun / cannon, Mr. Handy's torso armour ModTorsoFloat,
+        // Robobrain's lightning gun, saw / axe / flamer hands, hats): they were in no list, so the preview left them off
+        var byFile = robotEntries.SelectMany(x => x.Models).Concat(GuardianParts.Keys.Where(exists))
+                                 .Concat(partFiles.Where(f => f.Contains(@"\robot\parts\")).Where(exists)).Distinct()
+                                 .GroupBy(m => Path.GetFileNameWithoutExtension(m), StringComparer.OrdinalIgnoreCase)
+                                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var linked = new HashSet<string>();
         foreach (var (robot, parts) in SharedRobotParts)
         {
-            if (cats["Robots"].Entries.FirstOrDefault(x => x.Name == robot) is not Entry r) continue;
-            r.LinkParts = true;
-            r.PartNames ??= new();
-            foreach (var (m, label) in GuardianParts.Where(p => parts.Contains(Path.GetFileNameWithoutExtension(p.Key)) && exists(p.Key)))
+            if (robotEntries.FirstOrDefault(x => x.Name == robot) is not Entry r) continue;
+            foreach (var part in parts)
             {
+                // a full path: a part of this robot's own that its race doesn't name (the Liberator's shell, the Bubble
+                // Turret's guns - the NPC records put them on), not shared
+                if (part.Contains('\\'))
+                {
+                    var own = part.ToLowerInvariant();
+                    if (exists(own) && !r.Models.Contains(own)) r.Models.Add(own);
+                    continue;
+                }
+                if (!byFile.TryGetValue(part, out var m)) continue;
+                r.LinkParts = true;
                 if (!r.Models.Contains(m)) r.Models.Add(m);
-                r.PartNames[m] = label;
+                linked.Add(m);
+                if (GuardianParts.TryGetValue(m, out var label)) (r.PartNames ??= new())[m] = label;
             }
             r.Detail = Tf("{0} parts", r.Models.Count);
+        }
+        // the robot whose set a shared part comes from is linked too
+        foreach (var x in robotEntries.Where(x => x.Models.Any(linked.Contains))) x.LinkParts = true;
+        // the preview shows a robot whole (user 2026-12-01: "not a single part"): a standard set on its posed skeleton
+        foreach (var rp in R.RobotPreview)
+        {
+            if (cats["Robots"].Entries.FirstOrDefault(x => x.Name == rp.Robot) is not Entry r) continue;
+            // "model#1" = another copy of that part (Mr. Handy's arms): kept when the model itself is one of the robot's
+            var set = rp.Models.Select(m => m.ToLowerInvariant().Replace('/', '\\')).Where(m => r.Models.Contains(m.Split('#')[0])).Distinct().ToList();
+            if (set.Count < 2) continue;
+            r.Assembled = true;
+            r.Skeleton = rp.Skeleton is { Length: > 0 } sk ? sk : null; // none: parts on their connect points, as guns
+            r.PreviewModels = set;
         }
 
         bosses.Section = "ENEMIES";

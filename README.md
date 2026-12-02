@@ -14,7 +14,9 @@ Above the item you stack layers in any order: a beam into the sky, an arrow, a f
 
 The app speaks all 13 of the game's languages (**View → Language**). Item, enemy and category names come from your game's own text. The window text was translated with AI help, so some wording may be off; corrections are welcome.
 
-**Pickup range** (on things you can pick up) puts an invisible ball (up to 22 m) or a flat mat on the ground (up to 100 m) around the item, so you can take it from further away. It is off unless you turn it on, and you can show the zone in game to see how far it reaches. Use it at your own risk: it lets you take things from further away than the game normally allows, and the game's servers can see that.
+The 3D preview shows robots whole, standing in their idle pose, with every part in its own look. Parts that robots share are linked: colour one and it changes on every robot that uses it.
+
+**Pickup range** (on things you can pick up) puts an invisible ball (up to 30 m) or a flat mat on the ground (up to 100 m) around the item, so you can take it from further away. It is off unless you turn it on, and you can show the zone in game to see how far it reaches. Use it at your own risk: it lets you take things from further away than the game normally allows, and the game's servers can see that.
 
 ESP Maker builds the mod (`.ba2`) and installs it for you. It only changes files on your own PC. The result is a normal `.ba2` mod listed in your custom ini, like any other Fallout 76 mod.
 

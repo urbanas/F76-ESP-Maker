@@ -114,7 +114,9 @@ public static class Builder
                                             PickMat: s.PickMat, PickCycle: false /* hidden for 2.8 */, PickRimOnly: s.PickRimOnly, PickHeight: s.PickThickness / 100f,
                                             PickShowMaterial: s.PickRange > 0 && pickOk && s.PickShow ? Icon3DMaterial(s.PickColour, true, Math.Clamp(s.PickStrength, 5, 100), template, materials) : null,
                                             PingRange: main ? s.PingRange : 0,
-                                            PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null);
+                                            PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null,
+                                            HitPole: HitPoleOf(s, model),
+                                            HitShowMaterial: HitPoleOf(s, model) != null && s.HitShow ? Icon3DMaterial(s.GlowColor, true, 30, template, materials) : null);
                 }
                 // invisible enemies: their shimmer's gradient in the glow colour (a game texture: into the texture archive)
                 if (e.Gradients != null && st.Glow)
@@ -140,12 +142,17 @@ public static class Builder
                         look = look.Clone();
                         look.GlowFx.Walls = false;
                     }
-                    if (look.Brighten && Brighten(e.Name, path, look, game, brightened, log) is System.Drawing.Color treeColour)
+                    var ownMats = new Dictionary<string, string>();
+                    if (look.Brighten && !done.ContainsKey(path))
                     {
-                        look = TreeGlow(look, treeColour);
-                        log(Tf("  {0}: Bright doesn't work on it in game, so it gets a Fill glow in its own colour instead", e.Shown));
+                        (var treeColour, ownMats) = Brighten(e.Name, path, look, game, brightened, log);
+                        if (treeColour is System.Drawing.Color tc)
+                        {
+                            look = TreeGlow(look, tc);
+                            log(Tf("  {0}: Bright doesn't work on it in game, so it gets a Fill glow in its own colour instead", e.Shown));
+                        }
                     }
-                    if (!ChangesModel(look))
+                    if (!ChangesModel(look) && HitPoleOf(look, model) == null && ownMats.Count == 0)
                     {
                         // Bright without X-ray claims the model too: a linked twin's look (the Plants preset gives the twins
                         // their own copy of Bright, X-ray on) put its X-ray back on (Nexus report 2026-11-19)
@@ -154,6 +161,7 @@ public static class Builder
                     }
                     bool mainModel = own != null || beamModels == null || beamModels.Contains(model);
                     var opts = Options(look, mainModel, model);
+                    if (ownMats.Count > 0) opts = opts with { MaterialFor = m => ownMats.GetValueOrDefault(GameIndex.MaterialPath(m)) };
                     if (look.PickRange > 0 && pickOk && opts.PickDonor == null)
                         log(Tf("  {0}: no pickup range - the game's {1} can't be used ({2})", e.Shown, Pickup.DonorModel, PickDonorError ?? "?"));
                     if (done.TryGetValue(path, out var by)) { log(Tf("  {0}: {1} is also selected as {2} - that look is used", e.Shown, model, by)); continue; }
@@ -209,6 +217,7 @@ public static class Builder
                         done[path] = Tf("{0} in {1}", e.Shown, cat.Shown);
                         var parts = new List<string>();
                         if (opts.GlowFor != null) parts.Add(r.GlowShapes > 0 ? Tf("glow on {0} part(s)", r.GlowShapes) : Tr("no parts to glow"));
+                        if (ownMats.Count > 0) parts.Add($"bright ({ownMats.Count} material(s))");
                         if (r.Beam) parts.Add("beam");
                         if (r.Note.Length > 0) parts.Add(r.Note);
                         log($"  {e.Name}: {model} - {string.Join(", ", parts)}{(own != null ? " (own look)" : "")}");
@@ -306,6 +315,12 @@ public static class Builder
         return new GlowMat(path, cut ?? -1); // its own additive alpha block, as the working glows
     }
 
+    /// <summary>The hit-area pole for this model (it has a weak spot and the look has the layer), or null.</summary>
+    internal static Hitbox.Pole? HitPoleOf(Style s, string model) =>
+        s.HitHeight > 0 && Hitbox.RecipeFor(model) is { } r
+            ? new Hitbox.Pole(r.Bone, s.HitHeight / 100f, Math.Clamp(s.HitLean, 0, 500) / 100f, Math.Clamp(s.HitRadius, 5, 150) / 100f,
+                              Math.Clamp(s.HitShape, 0, 2)) : null;
+
     static bool ChangesModel(Style s) => s.ShowsOwnXray || s.Glow || s.Beam || s.Arrow || s.Copy || s.Label || s.Invisible || s.PickRange > 0 || s.PingRange > 0 || Icons.Get(s.Icon) != null || Models3D.Get(s.Icon) != null;
 
     /// <summary>The "pick up from afar" donor collision (Pickup), read once from the game; null when it can't be used.</summary>
@@ -326,44 +341,66 @@ public static class Builder
     public static string? PickDonorError;
     static byte[]? pickDonor;
     static bool pickDonorRead;
-    static bool Shows(Style s) => ChangesModel(s) || s.Brighten;
+    static bool Shows(Style s) => ChangesModel(s) || s.Brighten || s.HitHeight > 0;
 
     /// <summary>Brighter copies of the game materials a model uses, under the game's own paths. Always from the game's
     /// original: another mod's copy can be an older format (Oka's Plant Glow is v20) and already changed.</summary>
     /// <returns>For a model with a material Bright breaks in game (rules.json "brightGlow", Razorgrain): its colour
     /// texture's average colour, for the fill glow it gets instead.</returns>
-    static System.Drawing.Color? Brighten(string item, string path, Style st, GameData game, Dictionary<string, byte[]> brightened, Action<string> log)
+    static (System.Drawing.Color? Tree, Dictionary<string, string> Own) Brighten(string item, string path, Style st, GameData game, Dictionary<string, byte[]> brightened, Action<string> log)
     {
+        var own = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var src = game.FindOriginal(path) ?? game.Find(path);
-        if (src == null) return null;
+        if (src == null) return (null, own);
         System.Drawing.Color? tree = null;
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try { NifPatch.Apply(src.Archive.ReadFile(src), new PatchOptions(p => { used.Add(p.Material); return null; }, null, 0, 0, false)); }
-        catch (Exception ex) { log(Tf("  {0}: couldn't read {1} ({2}) - not brightened", item, path, ex.Message)); return null; }
-        // colour variants swap the model's materials for their own (MSWP: Rusted Vendor Bot = *_rusted.bgsm): brighten
-        // those too, or the variant shows X-ray but no Bright (user report 2026-11-24)
-        var keys = used.Select(GameIndex.MaterialPath).ToList();
-        if (GameIndex.Current?.Swaps is { Count: > 0 } swaps)
-            keys.AddRange(keys.SelectMany(k => swaps.GetValueOrDefault(k) ?? new()).ToList());
-        foreach (var key in keys.Distinct(StringComparer.OrdinalIgnoreCase))
+        catch (Exception ex) { log(Tf("  {0}: couldn't read {1} ({2}) - not brightened", item, path, ex.Message)); return (null, own); }
+        // the brighter material under 'to'; false = not brightened
+        bool Bright(string key, string to)
         {
-            if (!key.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase) || brightened.ContainsKey(key)) continue;
+            if (brightened.ContainsKey(to)) return true;
             var entry = game.FindOriginal(key);
             var mat = entry?.Archive.ReadFile(entry);
             if (mat != null && Rules.Current.BreaksBright(key))
             {
                 tree ??= AverageColour(game, Materials.DiffuseOf(mat)) ?? System.Drawing.Color.White;
-                continue;
+                return false;
             }
             if ((mat != null ? Materials.Brighten(mat, st.BrightenStrength / 100f) : null) is byte[] bright)
             {
-                brightened[key] = bright;
+                brightened[to] = bright;
                 log(Tf("  {0}: {1} brightened", item, key));
+                return true;
             }
-            else log(Tf("  {0}: {1} can't be brightened", item, key));
+            log(Tf("  {0}: {1} can't be brightened", item, key));
+            return false;
         }
-        return tree;
+        // Each model gets its own brighter copies: changing the game's material file lit up everything else using it -
+        // the robot loot pile is made of Protectron parts, so every Protectron shone; nests and stash boxes lit up the
+        // world's trash piles (Nexus report 2026-12-01).
+        // Except colour variants (MSWP: Rusted Vendor Bot = *_rusted.bgsm): the game swaps by the original path, so
+        // those stay in place, with their swaps - only for Atomic Shop objects' own materials (atx\, in the model's own
+        // folder: a scan of every game model found none of those used elsewhere; tyres, barn wood, boulders in their own
+        // folders were used by hundreds of prefabs), or the variant shows X-ray but no Bright (user report 2026-11-24).
+        // Other variants show the base colours, brightened
+        string modelDir = Folder(path.StartsWith(@"meshes\", StringComparison.OrdinalIgnoreCase) ? path[7..] : path);
+        var swaps = GameIndex.Current?.Swaps;
+        foreach (var key in used.Select(GameIndex.MaterialPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!key.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase)) continue;
+            if (swaps?.GetValueOrDefault(key) is { Count: > 0 } variants && Folder(key[10..]) == modelDir && key.StartsWith(@"materials\atx\", StringComparison.OrdinalIgnoreCase))
+            {
+                Bright(key, key);
+                foreach (var v in variants.Where(v => v.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase) && Folder(v[10..]) == modelDir)) Bright(v, v);
+            }
+            else if (Bright(key, $@"materials\itemfinder\bright\{st.BrightenStrength}\{key[10..]}"))
+                own[key] = $@"materials\itemfinder\bright\{st.BrightenStrength}\{key[10..]}";
+        }
+        return (tree, own);
     }
+
+    static string Folder(string p) => Path.GetDirectoryName(p)?.ToLowerInvariant() ?? "";
 
     /// <summary>The part's material is on rules.json "brightGlow" (a wind-sway plant Bright breaks).</summary>
     static bool BreaksBright(string material)

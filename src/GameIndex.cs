@@ -63,6 +63,16 @@ public sealed class GameIndex
     public static GameIndex? Current { get; private set; }
 
     /// <summary>A swap path as a materials\ archive path.</summary>
+    /// <summary>One material swap (MSWP by editor id): game material -> its replacement (both MaterialPath), or null.</summary>
+    public Dictionary<string, string>? SwapOf(string editorId)
+    {
+        var r = Records.FirstOrDefault(x => x.Type == "MSWP" && string.Equals(x.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
+        if (r?.Models == null) return null;
+        var d = new Dictionary<string, string>();
+        for (int k = 0; k + 1 < r.Models.Count; k += 2) d.TryAdd(MaterialPath(r.Models[k]), MaterialPath(r.Models[k + 1]));
+        return d;
+    }
+
     public static string MaterialPath(string m)
     {
         m = Ba2Path.Normalize(m);

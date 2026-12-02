@@ -13,6 +13,8 @@ enum PartKind { Solid, Blend, Effect, Glow, Beam, Icon, Icon3D, Model }
 /// <see cref="Local"/> and turns to the camera around <see cref="Anchor"/>.</summary>
 sealed class PreviewPart
 {
+    /// <summary>A look of its own (a robot part coloured apart, drawn with the whole robot); null = the scene's look.</summary>
+    public Style? Look;
     public PartKind Kind;
     public string Name = "";
     public float[] P = Array.Empty<float>();   // x, y, z per vertex
@@ -41,6 +43,8 @@ sealed class PreviewScene
     public string Note = "";
     /// <summary>A hidden worn outfit shown as the bare body / hands that replace it: drawn even with an invisible look.</summary>
     public bool Bare;
+    /// <summary>The creature part's hit capsules (Hitbox.Read; model space, game units).</summary>
+    public List<Hitbox.Capsule> Hitboxes = new();
 }
 
 /// <summary>Builds a picture of an item as the mod would show it: the game's model patched exactly like a build
@@ -79,8 +83,61 @@ static class ModelPreview
     }
 
     /// <param name="beamHere">The model carries the beam and icon (an entry's main model).</param>
+    /// <summary>A skeleton's bones in its standing pose, by name (cached; null when it can't be read).</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, Xf>?> skeletons = new(StringComparer.OrdinalIgnoreCase);
+    static Dictionary<string, Xf>? SkeletonBones(GameData game, string? skeleton) => skeleton == null ? null : skeletons.GetOrAdd(skeleton, path =>
+    {
+        try
+        {
+            // "skeleton.hkx|animation.hkx|last": the bones as that animation's first / last frame puts them (HavokPose)
+            if (path.Split('|') is [var skelHkx, var animHkx, var which])
+            {
+                byte[]? Read(string p) => game.Find(@"meshes\" + p) is { } e ? e.Archive.ReadFile(e) : null;
+                if (Read(skelHkx) is not { } sk || HavokPose.Pose(sk, Read(animHkx), which == "last") is not { } pose) return null;
+                return pose.ToDictionary(kv => kv.Key, kv => FromQuat(kv.Value.Q, kv.Value.T));
+            }
+            if (game.Find(@"meshes\" + path) is not { } src) return null;
+            var f = NifFile.Parse(src.Archive.ReadFile(src));
+            var worlds = new Dictionary<int, Xf>();
+            NodeWorlds(f, 0, Xf.Identity, worlds);
+            var d = new Dictionary<string, Xf>();
+            foreach (var (n, xf) in worlds)
+                if (f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[n].Data, 0)) is { } nm) d.TryAdd(nm, xf);
+            return d;
+        }
+        catch (Exception) { return null; }
+    });
+
+    /// <summary>A rotation (quaternion x, y, z, w) and a place as a transform.</summary>
+    static Xf FromQuat(float[] q, float[] t)
+    {
+        float x = q[0], y = q[1], z = q[2], w = q[3];
+        var r = new[]
+        {
+            1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+            2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+            2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y),
+        };
+        return new Xf(r, t[0], t[1], t[2], 1);
+    }
+
+    /// <summary>The material swap of the scene being loaded (MaterialTexture follows it).</summary>
+    [ThreadStatic] static Dictionary<string, string>? swapNow;
+
+    /// <param name="skeleton">The creature's skeleton (under meshes): its parts' bones are placed where it has them, so
+    /// parts made each in their own frame (robot arms, heads) come together as in the game.</param>
+    /// <param name="materialSwap">The MSWP (editor id) the game paints it with (EN06's Guardian paint).</param>
     public static PreviewScene Load(GameData game, string model, Style st, bool noIcon, bool harvestable, bool beamHere, bool keepOtherMods,
-                                    string? name = null, string? miniOf = null)
+                                    string? name = null, string? miniOf = null, string? skeleton = null, string? materialSwap = null)
+    {
+        var before = swapNow;
+        swapNow = materialSwap != null ? GameIndex.Current?.SwapOf(materialSwap) : null;
+        try { return LoadScene(game, model, st, noIcon, harvestable, beamHere, keepOtherMods, name, miniOf, skeleton); }
+        finally { swapNow = before; }
+    }
+
+    static PreviewScene LoadScene(GameData game, string model, Style st, bool noIcon, bool harvestable, bool beamHere, bool keepOtherMods,
+                                  string? name, string? miniOf, string? skeleton)
     {
         // "Mini item": made first (it loads a scene of its own on this thread)
         Mesh? miniMesh = beamHere && st.Copy ? Models3D.FromItem(game, miniOf ?? model, keepOtherMods) : null;
@@ -103,7 +160,8 @@ static class ModelPreview
                                     beamHere && st.Has("icon") && Models3D.Get(st.Icon) is Model3D m3 ? Models3D.MeshOf(m3) : null, ModelTag,
                                     labelTex != null ? LabelTag : null, st.LabelSize * labelRatio, st.LabelSize,
                                     Stack: st.Stack, ArrowMaterial: beamHere && st.Arrow ? Icon3DTag : null, ArrowWidth: st.ArrowWidth,
-                                    Copy: miniMesh, CopyMaterial: CopyTag, CopySize: st.CopySize, IconScale: st.IconScale / 100f, CopyScale: st.CopyScale / 100f);
+                                    Copy: miniMesh, CopyMaterial: CopyTag, CopySize: st.CopySize, IconScale: st.IconScale / 100f, CopyScale: st.CopyScale / 100f,
+                                    HitPole: Builder.HitPoleOf(st, model));
         var scene = new PreviewScene();
         byte[] patched = data;
         try { patched = NifPatch.Apply(data, opts).Data; }
@@ -127,7 +185,78 @@ static class ModelPreview
         copyTex = miniMesh == null ? null : miniMesh.Texture ?? Models3D.TextureOf(Models3D.Self); // its own picture sheet
         var worlds = new Dictionary<int, Xf>();
         NodeWorlds(f, 0, Xf.Identity, worlds);
-        Walk(f, 0, Xf.Identity, null, scene, game, iconTex, new HashSet<int>(), worlds);
+        // a creature part on its skeleton: every node where the skeleton has that bone, else where its parent puts it -
+        // the part's root on its connect point (the laser guns under a robot's forearm ride on the forearm)
+        var moved = new Dictionary<string, (Xf Own, Xf Skel)>();
+        var skel = SkeletonBones(game, skeleton);
+        if (skel != null)
+        {
+            var own = worlds;
+            worlds = new Dictionary<int, Xf>();
+            // the root: on the skeleton's bone of that name, else on a mount point an earlier part offers (the Assaultron's
+            // head armour hangs on its head, not on a skeleton bone)
+            Xf root = Xf.Identity;
+            // (a point without a copy number - Mr. Handy's arm armour "C-ModArmsSlotA" - is the one on the arm of this copy)
+            if (ConnectPoint(f) is { } cp)
+                root = skel.TryGetValue(Slot(cp), out var at) ? at
+                     : pointsNow?.TryGetValue(PointName(Slot(cp)), out var pt) == true ? pt
+                     : !cp.Contains('|') && pointsNow?.TryGetValue(PointName(cp) + "|" + (slotNow ?? "0"), out var pc) == true ? pc
+                     : Xf.Identity;
+            // the part's own node of that name goes on the point, not its root (the Robobrain's head has a "C-Head" node
+            // turned 90 degrees - its root on the bone laid the brain dome on its side and bent the neck pistons)
+            if (ConnectPoint(f) is { } cp2 && !root.Equals(Xf.Identity))
+            {
+                var own0 = new Dictionary<int, Xf>();
+                NodeWorlds(f, 0, Xf.Identity, own0);
+                if (own0.FirstOrDefault(kv => kv.Key != 0 && f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[kv.Key].Data, 0)) == cp2) is { Value.R: not null } c)
+                    root = root.Then(own0[0].Inverse().Then(c.Value).Inverse()); // the node's place under the root node
+            }
+            // a skin bone the skeleton lacks is found by name on the parts put on before, as the game does (the Protectron's
+            // hand armour is skinned to the claw's "Pt_LForearmTwist" - placed under its own root it floated by the head)
+            Dictionary<string, Xf>? fromParts = null;
+            if (nodesNow != null)
+                for (int i = 0; i < f.Blocks.Count; i++)
+                {
+                    if (f.TypeOf(i) != "BSSkin::Instance") continue;
+                    var sk = f.Blocks[i].Data;
+                    for (int k = 0, count = sk.Length >= 12 ? BitConverter.ToInt32(sk, 8) : 0; k < count && 12 + 4 * k + 4 <= sk.Length; k++)
+                    {
+                        int bn = BitConverter.ToInt32(sk, 12 + 4 * k);
+                        if (bn > 0 && bn < f.Blocks.Count && f.IsNode(bn) && f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[bn].Data, 0)) is { } bone
+                            && !skel.ContainsKey(Slot(bone)) && nodesNow.TryGetValue(Slot(bone), out var at2))
+                            (fromParts ??= new())[Slot(bone)] = at2;
+                    }
+                }
+            SkeletonWorlds(f, 0, root, skel, worlds, true, fromParts);
+            // this part's nodes, for the skin bones of the parts after it
+            if (nodesNow != null)
+                foreach (var (n, xf) in worlds)
+                    if (n != 0 && f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[n].Data, 0)) is { Length: > 0 } nn) nodesNow.TryAdd(Slot(nn), xf);
+            foreach (var (n, xf) in worlds)
+                if (own.TryGetValue(n, out var o) && f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[n].Data, 0)) is { } nm)
+                    moved.TryAdd(nm, (o, xf));
+            // the mount points this part offers to the parts after it
+            if (pointsNow != null)
+                foreach (var (node, point, local) in MountPoints(f))
+                    if (worlds.Keys.FirstOrDefault(n => f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[n].Data, 0)) == node, -1) is int ni and >= 0)
+                    {
+                        // a point on a numbered bone (Mr. Handy's "P-ModHands" on "Arm6|1") belongs to that copy: "ModHands|1"
+                        var bone = Slot(node);
+                        int bar = bone.LastIndexOf('|');
+                        string key = PointName(Slot(point)) + (!point.Contains('|') && bar >= 0 ? bone[bar..] : "");
+                        pointsNow.TryAdd(key, worlds[ni].Then(local));
+                    }
+        }
+        Walk(f, 0, Xf.Identity, null, scene, game, iconTex, new HashSet<int>(), worlds, skel != null);
+        scene.Hitboxes = Hitbox.Read(patched);
+        if (moved.Count > 0)
+            scene.Hitboxes = scene.Hitboxes.Select(c =>
+            {
+                if (!moved.TryGetValue(c.Bone, out var m)) return c;
+                var to = m.Skel.Then(m.Own.Inverse());
+                Hitbox.Vec Move(Hitbox.Vec v) { var (x, y, z) = to.Apply(v.X, v.Y, v.Z); return new(x, y, z); }
+                return c with { A = Move(c.A), B = Move(c.B), Radius = c.Radius * to.S };
+            }).ToList();
 
         // animated objects (not creatures or worn outfits) get a fill glow, as Builder makes them
         if (!noIcon) foreach (var p in scene.Parts.Where(p => p.Kind == PartKind.Glow && p.Skinned)) p.Filled = true;
@@ -144,6 +273,7 @@ static class ModelPreview
         if (item.Count == 0) throw new InvalidDataException("this model has nothing that can be drawn");
         (scene.Min, scene.Max) = Bounds(item);
         (scene.AllMin, scene.AllMax) = Bounds(scene.Parts);
+        WithPole(scene, st);
         // a plant built around its middle (Blight: 49 cm below to 49 cm above) is placed with that middle on the
         // ground - the lower half is buried in the game. Stand it on its origin and cut off what's underground
         // A landscape piece (a deathclaw nest: branches 40 cm into the ground; a disturbed grave: mostly underground,
@@ -160,8 +290,26 @@ static class ModelPreview
 
     /// <summary>A weapon put together from its parts (receiver, barrel, grip...): every model in one picture, the beam
     /// and icon on the first. Parts that can't be shown are left out.</summary>
-    public static PreviewScene LoadAll(GameData game, IList<string> models, Style st, bool noIcon, bool harvestable, bool beamHere, bool keepOtherMods)
+    /// <param name="skeleton">A creature built from parts (EN06): every part placed by this skeleton's bones instead of
+    /// connect points (Load).</param>
+    /// <param name="partLooks">Parts with a look of their own (a robot's parts coloured apart): drawn in that look.</param>
+    public static PreviewScene LoadAll(GameData game, IList<string> models, Style st, bool noIcon, bool harvestable, bool beamHere, bool keepOtherMods,
+                                       string? skeleton = null, string? materialSwap = null, IReadOnlyDictionary<string, Style>? partLooks = null)
     {
+        Style LookOf(string m)
+        {
+            if (partLooks?.GetValueOrDefault(m) is not { } own) return st;
+            var s = own.Clone();
+            if (noIcon) s.Invisible = false; // creatures are never hidden
+            return s;
+        }
+        // a part in its own look: its pieces are painted with it (Render groups parts by look)
+        void Own(PreviewScene s, string m)
+        {
+            if (partLooks?.ContainsKey(m) != true) return;
+            var look = LookOf(m);
+            foreach (var p in s.Parts) p.Look = look;
+        }
         // a part that names a connect point in its BSConnectPoint::Children sits on that point of a part before it
         // (BSConnectPoint::Parents: node, point name, rotation, place, scale); most guns are modelled in place
         var points = new Dictionary<string, Xf>(StringComparer.OrdinalIgnoreCase);
@@ -209,15 +357,40 @@ static class ModelPreview
             }
             return at;
         }
-        var scene = Load(game, models[0], st, noIcon, harvestable, beamHere, keepOtherMods);
-        Joints(models[0], Xf.Identity);
+        var (pointsBefore, slotBefore, nodesBefore) = (pointsNow, slotNow, nodesNow);
+        if (skeleton != null) (pointsNow, nodesNow) = (new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
+        // a .nif skeleton offers mount points of its own (the Liberator's "P-Body" for its shell)
+        if (skeleton != null && skeleton.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) && game.Find(@"meshes\" + skeleton) is { } skSrc)
+            try
+            {
+                var sf = NifFile.Parse(skSrc.Archive.ReadFile(skSrc));
+                var sw = new Dictionary<int, Xf>();
+                NodeWorlds(sf, 0, Xf.Identity, sw);
+                foreach (var (node, point, local) in MountPoints(sf))
+                    if (sw.Keys.FirstOrDefault(n => sf.Strings.ElementAtOrDefault(BitConverter.ToInt32(sf.Blocks[n].Data, 0)) == node, -1) is int ni and >= 0)
+                        pointsNow!.TryAdd(PointName(point), sw[ni].Then(local));
+            }
+            catch (Exception) { }
+        try
+        {
+        var scene = Load(game, models[0], LookOf(models[0]), noIcon, harvestable, beamHere, keepOtherMods, skeleton: skeleton, materialSwap: materialSwap);
+        Own(scene, models[0]);
+        if (skeleton == null) Joints(models[0], Xf.Identity);
         var (min, max) = (scene.Min, scene.Max);
-        foreach (var m in models.Skip(1))
+        foreach (var entry in models.Skip(1))
         {
             PreviewScene s;
             Xf at;
-            try { s = Load(game, m, st, noIcon, harvestable, false, keepOtherMods); at = Joints(m, Xf.Identity); }
+            // "model#1": another copy of the same part on bones "...|1" (Mr. Handy's three arms are one file)
+            var (m, slot) = entry.IndexOf('#') is int hash and > 0 ? (entry[..hash], entry[(hash + 1)..]) : (entry, (string?)null);
+            slotNow = slot;
+            try { s = Load(game, m, LookOf(m), noIcon, harvestable, false, keepOtherMods, skeleton: skeleton, materialSwap: materialSwap); at = skeleton == null ? Joints(m, Xf.Identity) : Xf.Identity; }
             catch { continue; }
+            finally { slotNow = null; }
+            // on a skeleton: a part with no bones at all isn't part of the creature's body - EN06's "Top" (guardianbottop)
+            // is a grey robot-shaped stand-in that sat over the real robot, turned the other way (user 2026-12-01:
+            // "the launchers are on its face", "the torso is grey")
+            if (skeleton != null && !s.Parts.Any(p => p.Skinned)) continue;
             if (!at.Equals(Xf.Identity))
             {
                 foreach (var p in s.Parts)
@@ -229,12 +402,31 @@ static class ModelPreview
                 var (a, b) = (at.Apply(s.Min.X, s.Min.Y, s.Min.Z), at.Apply(s.Max.X, s.Max.Y, s.Max.Z));
                 (s.Min, s.Max) = Bounds(new[] { new PreviewPart { P = new[] { a.Item1, a.Item2, a.Item3, b.Item1, b.Item2, b.Item3 } } });
             }
+            Own(s, m);
             scene.Parts.AddRange(s.Parts);
+            // the part's hit capsules move with it
+            Hitbox.Vec Moved(Hitbox.Vec v) { var (x, y, z) = at.Apply(v.X, v.Y, v.Z); return new(x, y, z); }
+            scene.Hitboxes.AddRange(s.Hitboxes.Select(c => c with { A = Moved(c.A), B = Moved(c.B), Radius = c.Radius * at.S }));
             (min, max) = Bounds(new[] { new PreviewPart { P = new[] { min.X, min.Y, min.Z, max.X, max.Y, max.Z, s.Min.X, s.Min.Y, s.Min.Z, s.Max.X, s.Max.Y, s.Max.Z } } });
         }
         (scene.Min, scene.Max) = (min, max);
         (scene.AllMin, scene.AllMax) = Bounds(scene.Parts);
+        WithPole(scene, st);
         return scene;
+        }
+        finally { (pointsNow, slotNow, nodesNow) = (pointsBefore, slotBefore, nodesBefore); }
+    }
+
+    /// <summary>The hit-area layer's pole is part of the whole picture (the "whole" framing takes it in).</summary>
+    static void WithPole(PreviewScene scene, Style st)
+    {
+        if (st.HitHeight <= 0) return;
+        foreach (var c in scene.Hitboxes.Where(c => Hitbox.IsWeakSpot(c.Bone)))
+            foreach (var p in new[] { c.A, c.B })
+            {
+                scene.AllMin = (Math.Min(scene.AllMin.X, p.X - c.Radius), Math.Min(scene.AllMin.Y, p.Y - c.Radius), Math.Min(scene.AllMin.Z, p.Z - c.Radius));
+                scene.AllMax = (Math.Max(scene.AllMax.X, p.X + c.Radius), Math.Max(scene.AllMax.Y, p.Y + c.Radius), Math.Max(scene.AllMax.Z, p.Z + c.Radius));
+            }
     }
 
     static ((float, float, float), (float, float, float)) Bounds(IEnumerable<PreviewPart> parts)
@@ -270,6 +462,16 @@ static class ModelPreview
             return new Xf(r, BitConverter.ToSingle(b, o), BitConverter.ToSingle(b, o + 4), BitConverter.ToSingle(b, o + 8), float.IsFinite(s) && s != 0 ? s : 1);
         }
 
+        /// <summary>The transform that undoes this one.</summary>
+        public Xf Inverse()
+        {
+            var r = new float[9];
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r[i * 3 + j] = R[j * 3 + i];
+            float s = 1 / S;
+            float tx = -(r[0] * Tx + r[1] * Ty + r[2] * Tz) * s, ty = -(r[3] * Tx + r[4] * Ty + r[5] * Tz) * s, tz = -(r[6] * Tx + r[7] * Ty + r[8] * Tz) * s;
+            return new Xf(r, tx, ty, tz, s);
+        }
+
         public (float, float, float) Rotate(float x, float y, float z) =>
             (R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z, R[6] * x + R[7] * y + R[8] * z);
 
@@ -302,15 +504,90 @@ static class ModelPreview
         foreach (var k in f.Children(n)) NodeWorlds(f, k, xf, worlds);
     }
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> connectPoints = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>A model's connect point by path (cached), or null.</summary>
+    public static string? ConnectPointOf(GameData game, string model) => connectPoints.GetOrAdd(model, m =>
+    {
+        try { return game.Find(@"meshes\" + m) is { } e ? ConnectPoint(NifFile.Parse(e.Archive.ReadFile(e))) : null; }
+        catch (Exception) { return null; }
+    });
+
+    /// <summary>The part's connect point (BSConnectPoint::Children: "C-ArmLeft"), or null.</summary>
+    static string? ConnectPoint(NifFile f)
+    {
+        for (int i = 0; i < f.Blocks.Count; i++)
+        {
+            if (f.TypeOf(i) != "BSConnectPoint::Children") continue;
+            var b = f.Blocks[i].Data;
+            try
+            {
+                if (BitConverter.ToInt32(b, 5) > 0) return Encoding.ASCII.GetString(b, 13, BitConverter.ToInt32(b, 9)).TrimEnd('\0');
+            }
+            catch (ArgumentException) { }
+        }
+        return null;
+    }
+
+    /// <summary>Mount points collected while a creature's parts are put together (LoadAll on a skeleton), by point name.</summary>
+    [ThreadStatic] static Dictionary<string, Xf>? pointsNow;
+    /// <summary>Node places of the parts already put on (LoadAll on a skeleton), by name: skin bones the skeleton lacks.</summary>
+    [ThreadStatic] static Dictionary<string, Xf>? nodesNow;
+    /// <summary>The copy of a part being loaded ("|1": Mr. Handy's second arm - the same file, its bones "Arm1|0" renamed
+    /// "Arm1|1"), or null.</summary>
+    [ThreadStatic] static string? slotNow;
+    static string Slot(string name) => slotNow != null && name.EndsWith("|0") ? name[..^1] + slotNow : name;
+    static string PointName(string s) => s.Length > 2 && s[1] == '-' ? s[2..] : s;
+
+    /// <summary>A part's BSConnectPoint::Parents: node, point name, place on the node.</summary>
+    static IEnumerable<(string Node, string Name, Xf Local)> MountPoints(NifFile f)
+    {
+        var list = new List<(string, string, Xf)>();
+        for (int i = 0; i < f.Blocks.Count; i++)
+        {
+            if (f.TypeOf(i) != "BSConnectPoint::Parents") continue;
+            var b = f.Blocks[i].Data;
+            int o = 8;
+            string Text() { int n = BitConverter.ToInt32(b, o); var s = Encoding.ASCII.GetString(b, o + 4, n).TrimEnd('\0'); o += 4 + n; return s; }
+            try
+            {
+                for (int k = 0, count = BitConverter.ToInt32(b, 4); k < count; k++)
+                {
+                    string node = Text(), name = Text();
+                    float F(int j) => BitConverter.ToSingle(b, o + 4 * j);
+                    float w = F(0), x = F(1), y = F(2), z = F(3);
+                    var local = FromQuat(new[] { x, y, z, w }, new[] { F(4), F(5), F(6) });
+                    o += 32;
+                    list.Add((node, name, local));
+                }
+            }
+            catch (ArgumentException) { }
+        }
+        return list;
+    }
+
+    /// <summary>Node places on a skeleton: the skeleton's bone where it has one by that name, else under the parent.</summary>
+    static void SkeletonWorlds(NifFile f, int n, Xf parent, Dictionary<string, Xf> skel, Dictionary<int, Xf> worlds, bool root = false,
+                               Dictionary<string, Xf>? fromParts = null)
+    {
+        if (!f.IsNode(n) || worlds.ContainsKey(n)) return;
+        var nm = root ? null : f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[n].Data, 0));
+        var xf = nm != null && skel.TryGetValue(Slot(nm), out var s) ? s
+               : nm != null && fromParts?.TryGetValue(Slot(nm), out var p) == true ? p
+               : root ? parent : parent.Then(Xf.Of(f.Blocks[n].Data));
+        worlds[n] = xf;
+        foreach (var k in f.Children(n)) SkeletonWorlds(f, k, xf, skel, worlds, false, fromParts);
+    }
+
+    /// <param name="fromWorlds">Nodes take their place from <paramref name="worlds"/> (a part on a skeleton).</param>
     static void Walk(NifFile f, int n, Xf parent, (float, float, float)? billboard, PreviewScene scene, GameData game, Rgba? iconTex, HashSet<int> seen,
-                     Dictionary<int, Xf> worlds)
+                     Dictionary<int, Xf> worlds, bool fromWorlds = false)
     {
         if (n < 0 || n >= f.Blocks.Count || !seen.Add(n)) return;
         var b = f.Blocks[n].Data;
         if (f.IsNode(n))
         {
             if (Hidden(b)) return;
-            var xf = parent.Then(Xf.Of(b));
+            var xf = fromWorlds && worlds.TryGetValue(n, out var wx) ? wx : parent.Then(Xf.Of(b));
             var type = f.TypeOf(n);
             if (type == "NiBillboardNode") billboard = (xf.Tx, xf.Ty, xf.Tz);
             var kids = f.Children(n);
@@ -322,7 +599,7 @@ static class ModelPreview
                 kids = new() { kids[Math.Clamp(index, 0, kids.Count - 1)] };
             }
             else if (type == "NiLODNode" && kids.Count > 0) kids = new() { kids[0] };
-            foreach (var k in kids) Walk(f, k, xf, billboard, scene, game, iconTex, seen, worlds);
+            foreach (var k in kids) Walk(f, k, xf, billboard, scene, game, iconTex, seen, worlds, fromWorlds);
             return;
         }
         if (!f.IsShape(n) || Hidden(b) || NifPatch.IsEditorOnly(f.Strings.ElementAtOrDefault(BitConverter.ToInt32(b, 0)) ?? "")) return;
@@ -465,6 +742,7 @@ static class ModelPreview
         if (!material.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase) && !material.EndsWith(".bgem", StringComparison.OrdinalIgnoreCase)) return null;
         var path = Ba2Path.Normalize(material);
         if (!path.StartsWith(@"materials\")) path = @"materials\" + path;
+        if (swapNow != null && swapNow.TryGetValue(path, out var swapped)) path = swapped; // the creature's own paint
         lock (textures) if (textures.TryGetValue("mat:" + path, out var hit)) return hit;
         Rgba? tex = null;
         try
@@ -843,7 +1121,10 @@ static class PreviewRenderer
 
         if (guide is { Grid: true }) DrawGrid(guide, cam, color);
         var plain = Paint.Of(new Style()) with { Shine = 0 };
-        var looks = new List<(IEnumerable<PreviewPart> Parts, Paint Paint, Style Look)> { (scene.Parts, Paint.Of(st), st) };
+        var looks = new List<(IEnumerable<PreviewPart> Parts, Paint Paint, Style Look)> { (scene.Parts.Where(p => p.Look == null).ToList(), Paint.Of(st), st) };
+        // parts with a look of their own (a robot's parts coloured apart)
+        foreach (var g in scene.Parts.Where(p => p.Look != null).GroupBy(p => p.Look!))
+            looks.Add((g.ToList(), Paint.Of(g.Key), g.Key));
         if (x != null) looks.AddRange(x.Others.Select(o => ((IEnumerable<PreviewPart>)o.Parts, Paint.Of(o.Look), o.Look)));
         // drawn in bands of rows on all cores (each band draws every part, clipped to its rows; user, 2026-11-09: the
         // view in the big pop-up lagged on one core)
@@ -901,8 +1182,16 @@ static class PreviewRenderer
             if (st.PickMat) PickMat(cam, color, scene, st.PickRange * StyleEditor.UnitsPerMetre, tint, rim, st.PickThickness / 100f);
             else PickBall(cam, color, scene, Math.Min(st.PickRange, Pickup.BallMax) * StyleEditor.UnitsPerMetre, tint, rim);
         }
+        // hit area layer: every hit capsule as wire, the weak spot (its pole) in the glow colour, the rest faint grey
+        // (dev: ESPM_HITBOX=1 shows them on any model)
+        if (st.HitHeight > 0 || Environment.GetEnvironmentVariable("ESPM_HITBOX") == "1")
+        {
+            var hc = Materials.Parse(st.GlowColor);
+            foreach (var cap in scene.Hitboxes)
+                CapsuleWire(cam, color, cap, Hitbox.IsWeakSpot(cap.Bone) ? (hc.R / 255f, hc.G / 255f, hc.B / 255f) : (0.45f, 0.45f, 0.45f));
+        }
         // sonar ping (NifPatch: ring at the item's foot, grows and fades, loops); a still picture shows it half way out
-        if (st.PingRange > 0 && !scene.Parts.Any(p => p.Skinned))
+        if (st.PingRange > 0 && !scene.Parts.All(p => p.Skinned)) // creatures: no ping; animated items (Brain in a Jar) do get it
         {
             float ph = time >= 0 ? time % NifPatch.PingPeriod / NifPatch.PingPeriod : 0.5f;
             PingRing(cam, color, scene, st.PingRange * StyleEditor.UnitsPerMetre, ph, Materials.Parse(st.GlowColor));
@@ -1015,6 +1304,39 @@ static class PreviewRenderer
             (float, float, float) G(float b) { var (x, y, _) = P(b, 1); return (x, y, ground); }
             for (int j = 0; j < seg; j++) Line(c, color, G(j * 2 * MathF.PI / seg), G((j + 1) * 2 * MathF.PI / seg), 0.45f, tint);
             for (int j = 0; j < 16; j++) Line(c, color, G(j * MathF.PI / 8), P(j * MathF.PI / 8, 1), 0.45f, tint);
+        }
+    }
+
+    /// <summary>A hit capsule as wire: rings round both ends and the middle, four side lines, and the end caps' arcs.</summary>
+    static void CapsuleWire(Cam c, float[] color, Hitbox.Capsule cap, (float, float, float) tint)
+    {
+        var (a, b, r) = (cap.A, cap.B, cap.Radius);
+        float ax = b.X - a.X, ay = b.Y - a.Y, az = b.Z - a.Z, len = MathF.Sqrt(ax * ax + ay * ay + az * az);
+        // axis and two sides square to it
+        var (ux, uy, uz) = len > 1e-4f ? (ax / len, ay / len, az / len) : (0f, 0f, 1f);
+        var (px, py, pz) = MathF.Abs(uz) < 0.9f ? (-uy, ux, 0f) : (0f, -uz, uy);
+        float pl = MathF.Sqrt(px * px + py * py + pz * pz); px /= pl; py /= pl; pz /= pl;
+        float qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+        (float, float, float) At(Hitbox.Vec o, float s, float t, float h) =>
+            (o.X + r * (s * px + t * qx) + h * ux, o.Y + r * (s * py + t * qy) + h * uy, o.Z + r * (s * pz + t * qz) + h * uz);
+        const int seg = 32;
+        var mid = new Hitbox.Vec((a.X + b.X) / 2, (a.Y + b.Y) / 2, (a.Z + b.Z) / 2);
+        foreach (var o in new[] { a, b, mid })
+            for (int j = 0; j < seg; j++)
+            {
+                float t0 = j * 2 * MathF.PI / seg, t1 = (j + 1) * 2 * MathF.PI / seg;
+                Line(c, color, At(o, MathF.Cos(t0), MathF.Sin(t0), 0), At(o, MathF.Cos(t1), MathF.Sin(t1), 0), 0.8f, tint);
+            }
+        for (int k = 0; k < 4; k++)
+        {
+            float t = k * MathF.PI / 2, s = MathF.Cos(t), u = MathF.Sin(t);
+            Line(c, color, At(a, s, u, 0), At(b, s, u, 0), 0.8f, tint);
+            for (int j = 0; j < seg / 4; j++) // caps: quarter arcs out past each end
+            {
+                float e0 = j * MathF.PI / 2 / (seg / 4), e1 = (j + 1) * MathF.PI / 2 / (seg / 4);
+                Line(c, color, At(a, s * MathF.Cos(e0), u * MathF.Cos(e0), -r * MathF.Sin(e0)), At(a, s * MathF.Cos(e1), u * MathF.Cos(e1), -r * MathF.Sin(e1)), 0.8f, tint);
+                Line(c, color, At(b, s * MathF.Cos(e0), u * MathF.Cos(e0), r * MathF.Sin(e0)), At(b, s * MathF.Cos(e1), u * MathF.Cos(e1), r * MathF.Sin(e1)), 0.8f, tint);
+            }
         }
     }
 
@@ -1153,7 +1475,7 @@ static class PreviewRenderer
         return new PreviewPart
         {
             Kind = p.Kind, Name = p.Name, P = pos, N = nor, Uv = p.Uv, Col = p.Col, Tri = p.Tri, Tex = p.Tex, TestRef = p.TestRef,
-            Billboard = p.Billboard, Anchor = p.Billboard ? (p.Anchor.X, p.Anchor.Y, p.Anchor.Z + lift) : p.Anchor, Skinned = p.Skinned, Filled = p.Filled,
+            Billboard = p.Billboard, Anchor = p.Billboard ? (p.Anchor.X, p.Anchor.Y, p.Anchor.Z + lift) : p.Anchor, Skinned = p.Skinned, Filled = p.Filled, Look = p.Look,
         };
     }
 
@@ -1880,6 +2202,9 @@ sealed class ModelView : UserControl
                      bool ticked = true, string? focusPart = null, IReadOnlyDictionary<string, Style>? partLooks = null)
     {
         if (e != entry && free) free = false; // another item: turn around it again
+        // a creature built on its skeleton (EN06): first seen from its front, a little from the side (user 2026-12-01:
+        // seen from behind, the launchers on its back looked like its front)
+        if (e != entry && e?.Skeleton != null) (yaw, pitch) = (MathF.PI / 2 - 0.6f, 0.3f);
         this.game = game; entry = e; style = st.Clone(); this.keepOtherMods = keepOtherMods; this.ticked = ticked;
         this.partLooks = partLooks?.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()) ?? new();
         savedOff = off?.ToHashSet() ?? new();
@@ -2062,10 +2387,28 @@ sealed class ModelView : UserControl
     {
         if (fixedTarget is { } t) return t;
         var model = picked ?? entry!.PreviewModel ?? entry.Models.FirstOrDefault();
-        var off = OffParts;
-        // a weapon with no part picked: the whole gun (its parts left in the mod)
-        var gun = entry!.Assembled && picked == null ? entry.Models.Where(m => !off.Contains(m)).ToList() : null;
+        // an unticked entry has every part unticked: it still shows whole (plain, as in the game - user 2026-12-01: an
+        // unticked robot showed one part)
+        // a weapon / robot with no part picked: the whole thing - unticked parts too, drawn plain (Load) - user 2026-12-01:
+        // "only the selected parts are rendered... show highlighted and non-highlighted parts together"
+        var gun = entry!.Assembled && picked == null ? WithOwnLooks(entry.PreviewModels ?? entry.Models) : null;
         return (model, gun, picked != null && parts.Items.Cast<ListViewItem>().FirstOrDefault(i => (string?)i.Tag == picked)?.Checked == false);
+    }
+
+    /// <summary>A robot shown whole: parts given a look of their own that aren't in its standard set take the place of the
+    /// standard part on the same mount point (a coloured second head replaces the first) - user 2026-12-01: "assembled by
+    /// the parts coloured differently".</summary>
+    List<string> WithOwnLooks(List<string> set)
+    {
+        if (entry?.PreviewModels == null || game == null || partLooks.Count == 0) return set;
+        var list = set.ToList();
+        foreach (var m in partLooks.Keys.Where(m => entry.Models.Contains(m) && !set.Contains(m)))
+        {
+            var cp = ModelPreview.ConnectPointOf(game, m);
+            if (cp != null) list.RemoveAll(s => s != list[0] && ModelPreview.ConnectPointOf(game, s.Split('#')[0]) == cp && !s.Contains('#'));
+            list.Add(m);
+        }
+        return list;
     }
 
     /// <summary>The picture in a big window: same item and look, a camera choice, the size guide on.</summary>
@@ -2238,17 +2581,21 @@ sealed class ModelView : UserControl
         }
         int v = ++version;
         var (g, e, st, keep) = (game, entry, style.Clone(), keepOtherMods);
-        bool ownLook = partLooks.TryGetValue(model, out var ownStyle);
+        bool assembled = gun is { Count: > 0 };
+        // one part shown: its own look if it has one; the whole robot: the entry's look, every part in its own (below)
+        Style? ownStyle = null;
+        bool ownLook = !assembled && partLooks.TryGetValue(model, out ownStyle);
         if (ownLook) st = ownStyle!.Clone(); // a part with its own look: that look, with its own beam / icon
         bool plain = !ticked || partOff;
         if (plain || !lookOn.Checked) { st.Glow = st.Beam = st.Brighten = st.Label = st.Invisible = false; st.Icon = ""; } // as in the game
         if (!e.CanHide) st.Invisible = false; // creatures are never hidden
         bool beamHere = ownLook || e.BeamModels == null || e.BeamModels.Contains(model);
+        var looks = assembled && !plain && lookOn.Checked ? WithPlainParts(gun!, OffParts, partLooks) : null;
         message = scene == null ? Tr("Loading...") : message;
         canvas.Invalidate();
         try
         {
-            var s = await Task.Run(() => gun is { Count: > 0 } ? ModelPreview.LoadAll(g, gun, st, e.NoIcon, e.Harvestable, beamHere, keep)
+            var s = await Task.Run(() => assembled ? ModelPreview.LoadAll(g, gun!, st, e.NoIcon, e.Harvestable, beamHere, keep, e.Skeleton, e.MaterialSwap, looks)
                                                        : ModelPreview.LoadAs(g, e, model, st, beamHere, keep));
             if (v != version) return;
             scene = s;
@@ -2408,7 +2755,7 @@ sealed class ModelView : UserControl
         return new PreviewPart
         {
             Kind = p.Kind, Name = p.Name, P = pos.ToArray(), N = nor?.ToArray() ?? p.N, Uv = uv?.ToArray() ?? p.Uv, Col = col?.ToArray() ?? p.Col,
-            Tri = tri.ToArray(), Tex = p.Tex, TestRef = p.TestRef, Billboard = p.Billboard, Anchor = p.Anchor, Skinned = p.Skinned, Filled = p.Filled,
+            Tri = tri.ToArray(), Tex = p.Tex, TestRef = p.TestRef, Billboard = p.Billboard, Anchor = p.Anchor, Skinned = p.Skinned, Filled = p.Filled, Look = p.Look,
         };
     }
 
@@ -2511,7 +2858,7 @@ sealed class ModelView : UserControl
         var q = new PreviewPart
         {
             Kind = p.Kind, Name = p.Name, N = p.N, Uv = p.Uv, Col = p.Col, Tri = p.Tri, Tex = p.Tex, TestRef = p.TestRef,
-            Billboard = p.Billboard, Skinned = p.Skinned, Filled = p.Filled, P = p.P,
+            Billboard = p.Billboard, Skinned = p.Skinned, Filled = p.Filled, Look = p.Look, P = p.P,
         };
         if (p.Billboard)
         {
@@ -2706,11 +3053,23 @@ sealed class ModelView : UserControl
     }
 
     /// <summary>The model the small preview shows first: the whole gun, else the one carrying the beam, else the biggest.</summary>
+    /// <summary>The looks of a whole robot's / gun's parts: each part's own look, and unticked parts plain as in the game
+    /// (they stay in the picture - only the selected ones light up). Null when nothing differs from the entry's look.</summary>
+    static Dictionary<string, Style>? WithPlainParts(IEnumerable<string> models, IReadOnlySet<string> off, IReadOnlyDictionary<string, Style>? own)
+    {
+        var looks = own?.ToDictionary(kv => kv.Key, kv => kv.Value) ?? new Dictionary<string, Style>();
+        var plain = Plain();
+        foreach (var m in models.Select(m => m.Split('#')[0]).Where(off.Contains)) looks[m] = plain;
+        return looks.Count > 0 ? looks : null;
+    }
+
     static PreviewScene LoadMain(GameData g, Entry e, Style st, IReadOnlySet<string> off, bool keep)
     {
-        var models = e.Models.Where(m => !off.Contains(m)).ToList();
+        // whole: unticked parts are drawn plain, not left out
+        if (e.Assembled && (e.PreviewModels ?? e.Models) is { Count: > 1 } all)
+            return ModelPreview.LoadAll(g, all, st, e.NoIcon, e.Harvestable, true, keep, e.Skeleton, e.MaterialSwap, WithPlainParts(all, off, null));
+        var models = (e.PreviewModels ?? e.Models).Where(m => !off.Contains(m)).ToList();
         if (models.Count == 0) models = e.Models;
-        if (e.Assembled && models.Count > 1) return ModelPreview.LoadAll(g, models, st, e.NoIcon, e.Harvestable, true, keep);
         var main = e.BeamModels?.FirstOrDefault(models.Contains) ?? models.OrderByDescending(m => g.Find(@"meshes\" + m)?.Size ?? 0).First();
         return ModelPreview.LoadAs(g, e, main, st, true, keep);
     }

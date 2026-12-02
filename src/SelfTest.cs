@@ -32,13 +32,23 @@ public static class SelfTest
             Directory.CreateDirectory(outDir);
             foreach (var id in ids.Split('|'))
             {
-                var c = cats.First(c => c.Entries.Any(e => e.Id == id));
-                var e = c.Entries.First(e => e.Id == id);
-                var st = project.StyleOf(e, c);
-                var model = e.BeamModels?.FirstOrDefault() ?? e.Models[0];
+                // "model:<path under meshes>" = a bare model with no look (dev: hit capsules, ESPM_HITBOX=1)
+                bool raw = id.StartsWith("model:");
+                var c = raw ? null : cats.First(c => c.Entries.Any(e => e.Id == id));
+                var e = c?.Entries.First(e => e.Id == id);
+                var st = e == null ? new Style() : project.StyleOf(e, c!);
+                // dev: the hit-area layer on (ESPM_HIT=height,lean,radius in cm)
+                if (Environment.GetEnvironmentVariable("ESPM_HIT")?.Split(',') is [var hh, var hl, var hr])
+                    (st.HitHeight, st.HitLean, st.HitRadius) = (int.Parse(hh), int.Parse(hl), int.Parse(hr));
+                if (int.TryParse(Environment.GetEnvironmentVariable("ESPM_HITSHAPE"), out var hs)) st.HitShape = hs;
+                var model = e == null ? id[6..] : e.BeamModels?.FirstOrDefault() ?? e.Models[0];
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var scene = e.Assembled ? ModelPreview.LoadAll(game, project.ModelsOf(e), st, e.NoIcon, e.Harvestable, true, project.KeepOtherMods)
+                var scene = e == null ? ModelPreview.Load(game, model, st, true, false, true, false)
+                    : e.Assembled ? ModelPreview.LoadAll(game, e.PreviewModels?.Where(m => project.ModelsOf(e).Contains(m.Split('#')[0])).ToList() ?? project.ModelsOf(e), st, e.NoIcon, e.Harvestable, true, project.KeepOtherMods, e.Skeleton, e.MaterialSwap, project.PartLooks.GetValueOrDefault(e.Id))
                     : ModelPreview.Load(game, model, st, e.NoIcon, e.Harvestable, true, project.KeepOtherMods, e.Name);
+                if (Environment.GetEnvironmentVariable("ESPM_HITBOXFILE") is { Length: > 0 } hf) scene.Hitboxes = Hitbox.Read(File.ReadAllBytes(hf));
+                foreach (var cap in scene.Hitboxes)
+                    sb.AppendLine($"   hitbox {cap.Bone} (body {cap.Body}): a ({cap.A.X:0},{cap.A.Y:0},{cap.A.Z:0}) b ({cap.B.X:0},{cap.B.Y:0},{cap.B.Z:0}) r {cap.Radius:0}");
                 sb.AppendLine($"{id}: {model} parts={scene.Parts.Count} ({string.Join(", ", scene.Parts.GroupBy(p => p.Kind).Select(g => $"{g.Key} {g.Count()}"))}) " +
                               $"textured={scene.Parts.Count(p => p.Tex != null)} box={scene.Min}..{scene.Max} load={sw.ElapsedMilliseconds}ms {scene.Note}");
                 foreach (var p in scene.Parts.Where(p => p.Kind != PartKind.Glow))
@@ -47,12 +57,18 @@ public static class SelfTest
                                   $" z {p.P.Where((_, i) => i % 3 == 2).DefaultIfEmpty().Min():0}..{p.P.Where((_, i) => i % 3 == 2).DefaultIfEmpty().Max():0}");
                 var safe = string.Concat(id.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'));
                 int k = 0;
-                foreach (var (yaw, whole) in new[] { (-0.9f, false), (1.6f, false), (-0.9f, true) })
+                // dev: own camera turns (ESPM_YAWS=0,1.57,... radians, whole picture)
+                var yaws = Environment.GetEnvironmentVariable("ESPM_YAWS") is { Length: > 0 } ys
+                    ? ys.Split(',').Select(v => (float.Parse(v, System.Globalization.CultureInfo.InvariantCulture), true)).ToArray()
+                    : new[] { (-0.9f, false), (1.6f, false), (-0.9f, true) };
+                foreach (var (yaw, whole) in yaws)
                 {
                     var (min, max) = whole ? (scene.AllMin, scene.AllMax) : (scene.Min, scene.Max);
                     float r = Math.Max(1f, 0.5f * MathF.Sqrt((max.X - min.X) * (max.X - min.X) + (max.Y - min.Y) * (max.Y - min.Y) + (max.Z - min.Z) * (max.Z - min.Z)));
                     sw.Restart();
-                    using var bmp = PreviewRenderer.Render(scene, st, 480, 480, yaw, 0.35f, ((min.X + max.X) / 2, (min.Y + max.Y) / 2, (min.Z + max.Z) / 2), r / MathF.Sin(18 * MathF.PI / 180));
+                    float pitch = float.TryParse(Environment.GetEnvironmentVariable("ESPM_PITCH"), System.Globalization.NumberStyles.Float,
+                                                 System.Globalization.CultureInfo.InvariantCulture, out var pv) ? pv : 0.35f; // dev: camera height
+                    using var bmp = PreviewRenderer.Render(scene, st, 480, 480, yaw, pitch, ((min.X + max.X) / 2, (min.Y + max.Y) / 2, (min.Z + max.Z) / 2), r / MathF.Sin(18 * MathF.PI / 180));
                     sb.AppendLine($"   view {k}: {sw.ElapsedMilliseconds}ms");
                     bmp.Save(Path.Combine(outDir, $"{safe}_{k++}.png"));
                 }

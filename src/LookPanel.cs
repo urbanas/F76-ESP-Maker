@@ -172,7 +172,7 @@ sealed class LookPanel : UserControl
     /// <param name="previewOn">Items to choose the preview from (a category); null = no choice.</param>
     /// <param name="pickOk">The pick-up ball can be set (Entry.CanPick).</param>
     public void ShowLook(string heading, string text, CheckState? ticked, string? sameAs, bool isOwn, Style look, bool icons3D, List<Entry>? previewOn,
-                         bool pickOk = true)
+                         bool pickOk = true, bool hitOk = false)
     {
         loading = true;
         title.Text = heading;
@@ -189,6 +189,7 @@ sealed class LookPanel : UserControl
         backLink.Visible = !follows;
         Editor.Icons3D = icons3D;
         Editor.PickOk = pickOk;
+        Editor.HitOk = hitOk;
         Editor.Value = look;
         Editor.Enabled = true;
         pickRow.Visible = previewOn is { Count: > 0 };

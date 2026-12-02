@@ -2574,8 +2574,10 @@ public sealed class MainForm : Form
         if (picked.Count == 1 && first.Models.Count > 1)
         {
             // parts with their own look (kept while unticked, like the look itself)
+            var before = project.PartLooks.GetValueOrDefault(first.Id)?.Keys.ToList() ?? new();
             var pl = view.PartLooks.Where(kv => first.Models.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
             if (pl.Count > 0) project.PartLooks[first.Id] = pl; else project.PartLooks.Remove(first.Id);
+            foreach (var m in before.Union(pl.Keys)) SharePartLook(first, m);
         }
         if (first.Models.Count > 1 && nowOn) // unticked: the part choice stays for next time
         {
@@ -2595,7 +2597,7 @@ public sealed class MainForm : Form
                                             out StyleEditor ed)
     {
         var dlg = Ui.Dialog(new Form { Text = title, FormBorderStyle = FormBorderStyle.Sizable, MaximizeBox = true, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent, Font = font, ShowIcon = false });
-        ed = new StyleEditor { Dock = DockStyle.Top, Value = look, Icons3D = icons3D, PickOk = entries.Any(e => e.CanPick), Sketch = false, Compact = true };
+        ed = new StyleEditor { Dock = DockStyle.Top, Value = look, Icons3D = icons3D, PickOk = entries.Any(e => e.CanPick), HitOk = entries.Any(e => e.CanHit), Sketch = false, Compact = true };
         var side = new Panel { Dock = DockStyle.Left, Width = 340 };
         side.Controls.Add(ed);
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90, Height = 30 };
@@ -2630,7 +2632,7 @@ public sealed class MainForm : Form
                                     string? focusPart = null, IReadOnlyDictionary<string, Style>? partLooks = null)
     {
         var dlg = Ui.Dialog(new Form { Text = picked.Count == 1 ? Tr("Look for: ") + picked[0].Name : Tf("Look for {0} items", picked.Count), FormBorderStyle = FormBorderStyle.Sizable, MaximizeBox = true, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent, Font = font, ShowIcon = false });
-        ed = new StyleEditor { Dock = DockStyle.Top, Value = look, Icons3D = picked.All(e => e.NoIcon), PickOk = picked.Any(e => e.CanPick), Sketch = false, Compact = true };
+        ed = new StyleEditor { Dock = DockStyle.Top, Value = look, Icons3D = picked.All(e => e.NoIcon), PickOk = picked.Any(e => e.CanPick), HitOk = picked.Any(e => e.CanHit), Sketch = false, Compact = true };
         var side = new Panel { Dock = DockStyle.Left, Width = 340 }; // the settings keep their own height
         // the same tick as in the list: the parts and the look below only matter while it is ticked
         tick = new CheckBox
@@ -2703,7 +2705,11 @@ public sealed class MainForm : Form
             var e = pr.Entry;
             var looks = project.PartLooks.GetValueOrDefault(e.Id);
             bool own = looks?.ContainsKey(pr.Model) == true;
-            inspector.ShowLook(PartLabel(pr), Tf("Part of {0} ({1})", e.Shown, Loc.Name(e.Category)), PartOn(pr) ? CheckState.Checked : CheckState.Unchecked,
+            // a part other robots are built with too: its look is theirs as well (SharePartLook)
+            var alsoOn = e.LinkParts ? LinkedWith(pr.Model).Where(o => o != e).Select(o => o.Shown).Distinct().ToList() : new();
+            string partText = Tf("Part of {0} ({1})", e.Shown, Loc.Name(e.Category))
+                            + (alsoOn.Count > 0 ? "\n" + Tf("Also on {0} - its look changes there too (one part in the game).", string.Join(", ", alsoOn)) : "");
+            inspector.ShowLook(PartLabel(pr), partText, PartOn(pr) ? CheckState.Checked : CheckState.Unchecked,
                                Tf("Same as {0}", e.Shown), own, own ? looks![pr.Model] : project.StyleOf(e, CatOf(e)), e.NoIcon, null);
             inspector.View.Show(game, e, project.StyleOf(e, CatOf(e)), project.KeepOtherMods, project.OffParts.GetValueOrDefault(e.Id), SharedWith(e),
                                 IsTicked(e), pr.Model, looks);
@@ -2729,7 +2735,7 @@ public sealed class MainForm : Form
             bool own = inspFromRecipe ? items.Any(e => project.Overrides.ContainsKey(e.Id) && !project.RecipeLooks.Contains(e.Id))
                                       : project.Overrides.ContainsKey(first.Id);
             inspector.ShowLook(heading, text, tickState, same, own, project.StyleOf(first, CatOf(first)), items.All(e => e.NoIcon), null,
-                               items.Any(e => e.CanPick));
+                               items.Any(e => e.CanPick), items.Any(e => e.CanHit));
             inspector.View.Show(game, first, project.StyleOf(first, CatOf(first)), project.KeepOtherMods, project.OffParts.GetValueOrDefault(first.Id),
                                 SharedWith(first), IsTicked(first), IngredientPart(tags.OfType<Entry>(), first), project.PartLooks.GetValueOrDefault(first.Id));
             return;
@@ -2741,7 +2747,7 @@ public sealed class MainForm : Form
             var entries = c.Entries.SelectMany(Leaves).Distinct().OrderByDescending(e => project.Selected.Contains(e.Id)).Take(500).ToList();
             inspector.ShowLook(c.Shown, Tr("The look of everything in this category. Click an item's look in the list to give it its own."),
                                null, null, true, LookOf(c), c.Entries.Count > 0 && c.Entries.All(e => e.NoIcon), entries,
-                               entries.Any(e => e.CanPick));
+                               entries.Any(e => e.CanPick), entries.Any(e => e.CanHit));
             return;
         }
         inspector.ShowEmpty(IsPicks ? Tr("Everything you selected, from all categories.\n\nClick an item to see and change its look.")
@@ -2756,6 +2762,7 @@ public sealed class MainForm : Form
         {
             if (!project.PartLooks.TryGetValue(pr.Entry.Id, out var looks)) return; // "same as the item": not editable
             looks[pr.Model] = look;
+            SharePartLook(pr.Entry, pr.Model);
             MirrorLooks(new[] { pr.Entry });
             Save();
             RefreshColours();
@@ -2800,11 +2807,32 @@ public sealed class MainForm : Form
 
     List<PartRow> SelectedPartRows() => list.SelectedItems.Cast<ListViewItem>().Select(li => li.Tag).OfType<PartRow>().ToList();
 
+    /// <summary>A part several robots are built with (Entry.LinkParts: a Sentry arm on the Sentry Bot, the Robobrain and
+    /// EN06) is one model in the game, so it can have only one look: its own look - or going back to the robot's - is
+    /// copied to every robot that uses it (user 2026-12-01). The part's look panel names them.</summary>
+    void SharePartLook(Entry e, string model)
+    {
+        if (!e.LinkParts) return;
+        var mine = project.PartLooks.GetValueOrDefault(e.Id)?.GetValueOrDefault(model);
+        foreach (var o in LinkedWith(model).Where(o => o != e).ToList())
+        {
+            if (mine != null)
+            {
+                if (!project.PartLooks.TryGetValue(o.Id, out var l)) project.PartLooks[o.Id] = l = new();
+                l[model] = mine.Clone();
+            }
+            else if (project.PartLooks.TryGetValue(o.Id, out var l2) && l2.Remove(model) && l2.Count == 0) project.PartLooks.Remove(o.Id);
+        }
+    }
+
     /// <summary>Right-click "Use the item's look" on part rows: their own looks go.</summary>
     void PartsBackToItem(List<PartRow> parts)
     {
         foreach (var pr in parts)
+        {
             if (project.PartLooks.TryGetValue(pr.Entry.Id, out var looks) && looks.Remove(pr.Model) && looks.Count == 0) project.PartLooks.Remove(pr.Entry.Id);
+            SharePartLook(pr.Entry, pr.Model);
+        }
         MirrorLooks(parts.Select(p => p.Entry).Distinct());
         Save();
         FillList(keepScroll: true);
@@ -2823,6 +2851,7 @@ public sealed class MainForm : Form
                 looks[pr.Model] = project.StyleOf(e, CatOf(e)).Clone();
             }
             else if (project.PartLooks.TryGetValue(e.Id, out var looks) && looks.Remove(pr.Model) && looks.Count == 0) project.PartLooks.Remove(e.Id);
+            SharePartLook(e, pr.Model);
             MirrorLooks(new[] { e });
             Save();
             FillList(keepScroll: true); // the part's row and the item's "◆" badge
@@ -2901,7 +2930,10 @@ public sealed class MainForm : Form
         {
             bool lit = PartLit(e, m);
             if (e.LinkParts) foreach (var o in LinkedWith(m).Where(o => o != e).ToList()) SetPart(o, m, lit, SetTicked);
-            else foreach (var o in twins.GetValueOrDefault(e.Id, new()).Where(o => o.Models.Contains(m)).ToList()) SetPart(o, m, lit, TickOnly);
+            // twins: the same model elsewhere - for a robot too, its non-robot twins (World Pets update 2026-12-01: the
+            // junk "Robobrain Interpolator" is the Robobrain's broken head; a part left out of the robot stayed lit there)
+            foreach (var o in twins.GetValueOrDefault(e.Id, new()).Where(o => o.Models.Contains(m) && !(e.LinkParts && o.LinkParts)).ToList())
+                SetPart(o, m, lit, TickOnly);
         }
     }
 

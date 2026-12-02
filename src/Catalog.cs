@@ -172,6 +172,17 @@ public sealed class Style : IJsonOnDeserialized
     /// <summary>Sonar ping (user, 2026-11-18): a ring on the ground at the item's foot grows out to this many metres and
     /// fades, every NifPatch.PingPeriod s, in the glow colour, through walls; 0 = off. Not on creatures / worn outfits.</summary>
     public int PingRange { get; set; }
+    /// <summary>"Hit area" layer (Gleaming Depths, user 2026-12-01): a creature's weak spot (Hitbox) becomes a pole this many
+    /// cm high, rising from it - shot over the creature's head from the front; 0 = off. Only on parts with a weak spot.</summary>
+    public int HitHeight { get; set; }
+    /// <summary>How far back (cm) the pole's top leans: it stays behind the body, so front shots still hit the body.</summary>
+    public int HitLean { get; set; } = 60;
+    /// <summary>The pole's / ball's radius in cm (a pole narrower than the body in front of it).</summary>
+    public int HitRadius { get; set; } = 20;
+    /// <summary>The hit area's shape (Hitbox.Shape*): 0 pole, 1 ball round the weak spot, 2 ball above (at the pole's top).</summary>
+    public int HitShape { get; set; }
+    /// <summary>The pole is drawn in game (see-through, in the glow colour), so you see where to aim.</summary>
+    public bool HitShow { get; set; } = true;
     // legacy (2.1 and the first motion build): one setting for the whole look, spread over the sections on reading,
     // never written (the getters give the default)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HideAfter { get => 0; set { foreach (var x in AllFx) x.HideAfter = value; } }
@@ -243,6 +254,12 @@ public sealed class Entry
     public bool Harvestable;
     /// <summary>Weapons: put together from all its models (receiver, barrel, grip...) - the preview shows them as one.</summary>
     public bool Assembled;
+    /// <summary>A creature built from parts (EN06): the skeleton (under meshes) the preview places its parts' bones by.</summary>
+    public string? Skeleton;
+    /// <summary>The material swap (MSWP editor id) the game paints it with (EN06: Sentrybot_Guardian) - the preview uses it.</summary>
+    public string? MaterialSwap;
+    /// <summary>The models the preview puts together (a robot: one standard set out of its many part variants); null = all.</summary>
+    public List<string>? PreviewModels;
     /// <summary>Models that get the beam (null = all). Creatures are several parts at the same spot - one beam each.</summary>
     public HashSet<string>? BeamModels;
     /// <summary>Creatures: the game drops the camera-facing node from animated (skinned) models, so no icon.</summary>
@@ -253,6 +270,8 @@ public sealed class Entry
     public bool CanHide => !NoIcon || Worn;
     /// <summary>The pick-up ball applies: something you pick up, harvest or open where it lies (Pickup.Allowed).</summary>
     public bool CanPick => !NoIcon && Pickup.Allowed(Category, Id);
+    /// <summary>The "Hit area" layer applies: one of its models has a weak spot (Hitbox, rules.json "hitboxes").</summary>
+    public bool CanHit => Hitbox.Offered(Models);
     /// <summary>Worn clothes: the bare model shown in a part's place when the look hides it (an outfit model is also the
     /// body under it - hiding it hid the whole character). Body parts → the bare body, gloves → bare hands; "" = the part
     /// stays visible (it takes the hair or head slot: hiding it would leave no hair / head). Not listed = just hidden.</summary>

@@ -69,7 +69,7 @@ public sealed class StyleEditor : UserControl
 
     static string KindName(string kind) => kind switch
     {
-        "beam" => Tr("Beam"), "arrow" => Tr("Arrow"), "icon" => Tr("Icon"), "copy" => Tr("Item copy"), "text" => Tr("Text"), "zone" => Tr("Pick-up zone"), "ping" => Tr("Ping"), _ => Tr("The item"),
+        "beam" => Tr("Beam"), "arrow" => Tr("Arrow"), "icon" => Tr("Icon"), "copy" => Tr("Item copy"), "text" => Tr("Text"), "zone" => Tr("Pick-up zone"), "ping" => Tr("Ping"), "hit" => Tr("Hit area"), _ => Tr("The item"),
     };
 
     /// <summary>One section of the look: a bold title (its hint as a tooltip) and its settings under it, framed.</summary>
@@ -243,6 +243,15 @@ public sealed class StyleEditor : UserControl
                     g.DrawEllipse(thin, x + w * 0.2f, y + h * 0.58f, w * 0.6f, h * 0.26f);
                 using (var faint = new Pen(Color.FromArgb(90, c), 1.2f))
                     g.DrawEllipse(faint, x + w * 0.36f, y + h * 0.65f, w * 0.28f, h * 0.12f);
+                break;
+            case "hit": // a target with a pole rising from it, leaning back
+                g.DrawEllipse(p, x + w * 0.1f, y + h * 0.62f, w * 0.34f, h * 0.32f);
+                g.DrawLine(p, P(0.27f, 0.78f), P(0.27f, 0.78f));
+                using (var thin = new Pen(Color.FromArgb(150, c), 1.4f))
+                {
+                    g.DrawLine(thin, P(0.36f, 0.66f), P(0.8f, 0.06f));
+                    g.DrawLine(thin, P(0.48f, 0.74f), P(0.92f, 0.14f));
+                }
                 break;
             default: // item copy
                 g.DrawRectangle(p, x + w * 0.1f, y + h * 0.45f, w * 0.5f, h * 0.48f);
@@ -446,6 +455,17 @@ public sealed class StyleEditor : UserControl
     readonly CheckBox invisibleBox = new() { Text = Tr("Invisible - only what you add shows"), AutoSize = true };
     /// <summary>"Pick up from afar": the pick-up sphere's radius in metres (Style.PickRange), 0 = off.</summary>
     readonly NumericUpDown pickRange = new() { Minimum = 1, Maximum = 100, Increment = 1, Width = 48 };
+    readonly int[] pickSteps = { 5, 15, 30 };
+    Seg? pickSeg;
+    /// <summary>The ball is built at most Pickup.BallMax m (NifPatch caps it): its range box and top step stop there, the mat
+    /// goes to 100 m (user, 2026-12-02: the box allowed 30 while the layer card said 22).</summary>
+    void PickLimits()
+    {
+        int top = style.PickMat ? 30 : Math.Min(30, Pickup.BallMax);
+        pickRange.Maximum = style.PickMat ? 100 : Pickup.BallMax;
+        pickSteps[2] = top;
+        pickSeg?.SetText(2, Tf("{0} m", top));
+    }
     readonly Seg pickShape = new(Tr("Ball"), Tr("Mat"));
     readonly CheckBox pickShow = new() { Text = Tr("Show the zone in game"), AutoSize = true };
     readonly CheckBox pickCycle = new() { Text = Tr("Comes and goes (test: 5 s on, 3 s off)"), AutoSize = true };
@@ -459,7 +479,7 @@ public sealed class StyleEditor : UserControl
     /// <summary>The ping's range before its layer was removed: adding it again brings it back.</summary>
     int lastPing = 15;
     /// <summary>Rows under the item's ground line, round the item and not in the stack (no moving).</summary>
-    static bool OnGround(string kind) => kind is "zone" or "ping";
+    static bool OnGround(string kind) => kind is "zone" or "ping" or "hit";
     Section zoneSection = null!;
     OwnColour zoneColour = null!;
     /// <summary>The range before the zone layer was removed: adding it again brings it back.</summary>
@@ -468,7 +488,18 @@ public sealed class StyleEditor : UserControl
     /// <summary>Sonar ping: the ring's range in metres (Style.PingRange), 0 = off.</summary>
     readonly NumericUpDown pingRange = new() { Minimum = 1, Maximum = 100, Increment = 1, Width = 48 };
     static readonly string PingWhy = Tr("A ring in the glow colour runs out over the ground from the item every few seconds, like sonar, and shows through walls.\nThe number is how far it runs.");
-    static readonly string PickShapeWhy = Tr("Ball: round the item, up to 22 m. Mat: flat on the floor round the item's foot, up to 100 m - look at the ground near the item to pick it up; it never hides buttons, doors or things standing on it.");
+    /// <summary>Hit area: the weak spot's pole (Style.HitHeight cm, 0 = off), its lean back and radius (cm).</summary>
+    readonly NumericUpDown hitHeight = new() { Minimum = 50, Maximum = 500, Increment = 10, Width = 48 };
+    readonly NumericUpDown hitLean = new() { Minimum = 0, Maximum = 300, Increment = 10, Width = 48 };
+    readonly NumericUpDown hitRadius = new() { Minimum = 5, Maximum = 150, Increment = 5, Width = 48 };
+    readonly Seg hitShape = new(Tr("Pole"), Tr("Ball"), Tr("Ball above"));
+    /// <summary>Height and lean rows: only for the pole and the ball above.</summary>
+    readonly List<Control> hitUpRows = new();
+    readonly CheckBox hitShow = new() { Text = Tr("Show it in game"), AutoSize = true };
+    int lastHit = 220;
+    static readonly string HitWhy = Tr("The weak spot (EN06's shield generator) gets a new, bigger hit area, so you can shoot it from the front.\nThe 3D view shows every hit area: the weak spot's in the glow colour, the rest grey.");
+    static readonly string HitShapeWhy = Tr("Pole: rises from the weak spot, up and back over the head - aim above the head. It stays behind the body, so shots at the body still hit the body (and crit).\nBall: a bigger ball round the weak spot - easy to hit from the sides, but a big one takes the body's shots.\nBall above: a ball floating where the pole's top would be - the weak spot itself then only counts there.");
+    static readonly string PickShapeWhy = Tr("Ball: round the item, up to 30 m. Mat: flat on the floor round the item's foot, up to 100 m - look at the ground near the item to pick it up; it never hides buttons, doors or things standing on it.");
     static readonly string PickWhy = Tr("Pick it up from further away: an invisible ball round the item (shown in the 3D view) that the game's aim hits - you walk straight through it.\nYou reach about 2 m past the ball's edge. The item stays where it is placed (it doesn't fall or get knocked about).\nInside the ball it may be picked instead of a door or box next to it - keep it small near those.");
 
     void BuildCards()
@@ -633,6 +664,7 @@ public sealed class StyleEditor : UserControl
             var kinds = Style.Kinds.Where(k => !on.Contains(k)).ToList();
             if (style.PickRange <= 0 || !pickOk) kinds.Add("zone");
             if (style.PingRange <= 0 || icons3D) kinds.Add("ping");
+            if (hitOk && style.HitHeight <= 0) kinds.Add("hit"); // only where there is a weak spot
             var panel = new Panel { BackColor = Ui.Window, Width = addButton.Width, Padding = new Padding(Ui.S(4)) };
             int y = Ui.S(4);
             var drop = new ToolStripDropDown { Padding = Padding.Empty, BackColor = Ui.Line };
@@ -644,7 +676,8 @@ public sealed class StyleEditor : UserControl
                     "beam" => Tr("A column of light above it"), "arrow" => Tr("Points down at it"), "icon" => Tr("A picture or 3D model"),
                     "text" => Tr("Its name or your own words"), "copy" => Tr("A copy of the item's own shape"),
                     "zone" => pickOk ? Tr("Pick it up from further away") : Tr("Not on this kind of item"),
-                    "ping" => icons3D ? Tr("Not on this kind of item") : Tr("A ring runs out over the ground"), _ => "",
+                    "ping" => icons3D ? Tr("Not on this kind of item") : Tr("A ring runs out over the ground"),
+                    "hit" => Tr("Shoot its weak spot from the front"), _ => "",
                 }, kind, kind == "zone" && !pickOk || kind == "ping" && icons3D) { Font = Font, Bounds = new Rectangle(Ui.S(4), y, panel.Width - Ui.S(8), Font.Height * 2 + Ui.S(14)) };
                 if (row.Off) fxTips.SetToolTip(row, kind == "ping" ? AnimatedWhy : NotPickWhy);
                 row.Click += (_, _) => { if (row.Off) return; drop.Close(); AddLayer(kind); };
@@ -722,8 +755,16 @@ public sealed class StyleEditor : UserControl
         // the pick-up zone: round the item, not in the stack (user, 2026-11-25: its own layer, settings under the list)
         zoneSection = layerSections["zone"] = new Section(Tr("Pick-up zone"), PickWhy + "\n" + PickShapeWhy);
         Row(zoneSection, Tr("Shape"), pickShape);
-        pickShape.Picked += i => { if (loading) return; style.PickMat = i == 1; Edited(); };
-        var rangeRow = Row(zoneSection, Tr("Range"), Steps(pickRange, new[] { "5 m", "15 m", "30 m" }, new[] { 5, 15, 30 }), pickRange, Unit("m"));
+        pickShape.Picked += i =>
+        {
+            if (loading) return;
+            style.PickMat = i == 1;
+            PickLimits();
+            if (style.PickRange > 0) style.PickRange = (int)pickRange.Value;
+            Edited();
+        };
+        pickSeg = Steps(pickRange, new[] { "5 m", "15 m", "30 m" }, pickSteps);
+        var rangeRow = Row(zoneSection, Tr("Range"), pickSeg, pickRange, Unit("m"));
         ((FlowLayoutPanel)rangeRow[1]).WrapContents = true;
         fxFlows.Add((FlowLayoutPanel)rangeRow[1]);
         foreach (var c in rangeRow) fxTips.SetToolTip(c, PickShapeWhy);
@@ -749,6 +790,26 @@ public sealed class StyleEditor : UserControl
         var pingSection = layerSections["ping"] = new Section(Tr("Ping"), PingWhy);
         foreach (var c in Row(pingSection, Tr("Range"), Steps(pingRange, new[] { "5 m", "15 m", "30 m" }, new[] { 5, 15, 30 }), pingRange, Unit("m")))
             fxTips.SetToolTip(c, PingWhy);
+
+        // the hit area: a weak spot's pole (user 2026-12-01, Gleaming Depths EN06), round the item like the zone
+        var hitSection = layerSections["hit"] = new Section(Tr("Hit area"), HitWhy + "\n" + HitShapeWhy);
+        foreach (var c in Row(hitSection, Tr("Shape"), hitShape)) fxTips.SetToolTip(c, HitShapeWhy);
+        hitShape.Picked += i => { if (loading) return; style.HitShape = i; Edited(); };
+        foreach (var c in Row(hitSection, Tr("Height"), Steps(hitHeight, new[] { "1.5 m", "2.2 m", "3 m" }, new[] { 150, 220, 300 }), hitHeight, Unit("cm")))
+        {
+            fxTips.SetToolTip(c, Tr("How high it reaches above the weak spot (before the creature's own size - EN06 is bigger)."));
+            hitUpRows.Add(c);
+        }
+        foreach (var c in Row(hitSection, Tr("Lean back"), Steps(hitLean, new[] { "0", "60 cm", "1 m" }, new[] { 0, 60, 100 }), hitLean, Unit("cm")))
+        {
+            fxTips.SetToolTip(c, Tr("How far back its top leans. Leaning back keeps it behind the body from the front."));
+            hitUpRows.Add(c);
+        }
+        foreach (var c in Row(hitSection, Tr("Size"), Steps(hitRadius, new[] { "20 cm", "50 cm", "1 m" }, new[] { 20, 50, 100 }), hitRadius, Unit("cm")))
+            fxTips.SetToolTip(c, Tr("The pole's or ball's radius. Bigger is easier to hit, but where it shows beside the body it takes the body's shots."));
+        Row(hitSection, "", hitShow);
+        fxTips.SetToolTip(hitShow, Tr("Draws the pole in game (see-through, in the glow colour), so you see where to aim."));
+        hitShow.CheckedChanged += (_, _) => { if (loading) return; style.HitShow = hitShow.Checked; Edited(); };
 
         // presets: switch the parts on / off; colours and sizes stay
         string[] names = { Tr("Glow only"), Tr("Glow + beam"), Tr("Glow + beam + name") };
@@ -791,6 +852,13 @@ public sealed class StyleEditor : UserControl
             Edit(() => style.PingRange = (int)pingRange.Value);
             return;
         }
+        if (kind == "hit")
+        {
+            picked = kind;
+            loading = true; hitHeight.Value = Math.Clamp(lastHit, (int)hitHeight.Minimum, (int)hitHeight.Maximum); loading = false;
+            Edit(() => style.HitHeight = (int)hitHeight.Value);
+            return;
+        }
         if (kind == "icon" && style.Icon.Length == 0)
         {
             if (lastIcon.Length > 0) style.Icon = lastIcon;
@@ -819,6 +887,16 @@ public sealed class StyleEditor : UserControl
                 lastPing = style.PingRange;
                 style.PingRange = 0;
                 picked = HasZone ? "zone" : style.Stack.LastOrDefault() ?? "";
+            });
+            return;
+        }
+        if (kind == "hit")
+        {
+            Edit(() =>
+            {
+                lastHit = style.HitHeight;
+                style.HitHeight = 0;
+                picked = HasZone ? "zone" : HasPing ? "ping" : style.Stack.LastOrDefault() ?? "";
             });
             return;
         }
@@ -870,6 +948,12 @@ public sealed class StyleEditor : UserControl
         "zone" => (style.PickMat ? Tr("Mat") : Tr("Ball")) + " · " + Tf("{0} m", style.PickMat ? style.PickRange : Math.Min(style.PickRange, Pickup.BallMax))
                   + (style.PickShow ? " · " + Tf("strength {0} %", style.PickStrength) : ""),
         "ping" => Tf("{0} m", style.PingRange),
+        "hit" => style.HitShape switch
+                 {
+                     Hitbox.ShapeBall => Tr("Ball") + " · " + Tf("{0} cm", style.HitRadius),
+                     Hitbox.ShapeBallAbove => Tr("Ball above") + " · " + Tf("{0} cm", style.HitRadius) + " · " + Tf("{0} cm up", style.HitHeight),
+                     _ => Tr("Pole") + " · " + Tf("{0} cm up", style.HitHeight) + " · " + Tf("{0} cm back", style.HitLean),
+                 } + (style.HitShow ? " · " + Tr("shown") : ""),
         _ => style.Glow ? (style.GlowScan ? Tr("Scanlines") : style.GlowFill ? Tr("Fill") : Tr("Outline")) : style.Brighten ? Tr("Bright") : Tr("Off"),
     };
 
@@ -882,7 +966,7 @@ public sealed class StyleEditor : UserControl
     void RefreshRows()
     {
         var stack = style.Stack;
-        var under = new[] { "zone", "ping" }.Where(k => k == "zone" ? HasZone : HasPing).ToArray();
+        var under = new[] { "zone", "ping", "hit" }.Where(k => k == "zone" ? HasZone : k == "ping" ? HasPing : HasHit).ToArray();
         bool zone = under.Length > 0;
         string key = string.Join(",", stack) + "|" + string.Join(",", under);
         if (key != listed)
@@ -960,6 +1044,8 @@ public sealed class StyleEditor : UserControl
     bool HasZone => style.PickRange > 0 && pickOk;
     /// <summary>The look has a sonar ping that applies to this item (not on creatures / worn outfits).</summary>
     bool HasPing => style.PingRange > 0 && !icons3D;
+    /// <summary>The look has a hit area and the item has a weak spot.</summary>
+    bool HasHit => style.HitHeight > 0 && hitOk;
 
     /// <summary>The section of the picked layer (the empty one without layers).</summary>
     Section PickedSection => layerSections.TryGetValue(picked, out var s) ? s : itemSection;
@@ -970,7 +1056,7 @@ public sealed class StyleEditor : UserControl
         int item = style.Glow ? (style.GlowScan ? 2 : style.GlowFill ? 1 : 0) : style.Brighten ? 3 : 4;
         itemSeg.Selected = item;
         var stack = style.Stack;
-        if (picked.Length > 0 && !stack.Contains(picked) && !(picked == "zone" && HasZone) && !(picked == "ping" && HasPing)) picked = stack.LastOrDefault() ?? "";
+        if (picked.Length > 0 && !stack.Contains(picked) && !(picked == "zone" && HasZone) && !(picked == "ping" && HasPing) && !(picked == "hit" && HasHit)) picked = stack.LastOrDefault() ?? "";
         layersSection.Title = Tr("Layers") + "   " + Tf("{0} of {1}", stack.Length, Style.Kinds.Length);
         if (!OnGround(picked) && layerSections.TryGetValue(picked, out var ps)) ps.Title = KindName(picked) + "   ·   " + Tf("layer {0} from the item", Array.IndexOf(stack, picked) + 1);
         foreach (var c in glowRows) c.Visible = item < 3;
@@ -1030,6 +1116,9 @@ public sealed class StyleEditor : UserControl
         pickDrawing.Selected = style.PickRimOnly ? 1 : 0;
         pickShow.Checked = style.PickShow;
         pickCycle.Checked = style.PickCycle;
+        hitShow.Checked = style.HitShow;
+        hitShape.Selected = Math.Clamp(style.HitShape, 0, 2);
+        foreach (var c in hitUpRows) c.Visible = style.HitShape != Hitbox.ShapeBall;
         labelCat.Checked = style.LabelCategory;
         int p = PresetOf(); // the preset the look matches is lit (none when it matches none)
         foreach (var t in presetTiles) t.Selected = t.Index == p;
@@ -1146,6 +1235,14 @@ public sealed class StyleEditor : UserControl
     }
     bool pickOk = true;
 
+    /// <summary>The look is for something with a weak spot (Entry.CanHit): the Hit area layer is offered.</summary>
+    public bool HitOk
+    {
+        get => hitOk;
+        set { hitOk = value; UpdateLook(); }
+    }
+    bool hitOk;
+
     /// <summary>The shown item has see-through cut-out parts (leaves, grass, grilles): Scanlines can't be drawn on them
     /// (their glow needs the cut-out picture, the lines need their own), so the choice is greyed (user, 2026-11-26).</summary>
     public bool Cutout
@@ -1175,7 +1272,7 @@ public sealed class StyleEditor : UserControl
     public StyleEditor()
     {
         Height = 400;
-        foreach (var box in new[] { opacity, brightStrength, length, width, beamStrength, arrowWidth, iconStrength, labelStrength, copyStrength, iconSize, copySize, labelSize, pickRange, pickStrength, pickHeight, pingRange })
+        foreach (var box in new[] { opacity, brightStrength, length, width, beamStrength, arrowWidth, iconStrength, labelStrength, copyStrength, iconSize, copySize, labelSize, pickRange, pickStrength, pickHeight, pingRange, hitHeight, hitLean, hitRadius })
             box.ValueChanged += (_, _) => Commit();
         iconButton.FlatAppearance.BorderColor = Color.FromArgb(160, 160, 160);
         iconButton.Click += (_, _) => PickIcon();
@@ -1199,11 +1296,15 @@ public sealed class StyleEditor : UserControl
             copyStrength.Value = Math.Clamp(style.CopyStrength, 10, 300);
             iconSize.Value = Math.Clamp(style.IconScale, (int)iconSize.Minimum, (int)iconSize.Maximum);
             copySize.Value = Math.Clamp(style.CopyScale, (int)copySize.Minimum, (int)copySize.Maximum);
+            PickLimits();
             if (style.PickRange > 0) pickRange.Value = Math.Clamp(style.PickRange, 1, (int)pickRange.Maximum);
             else pickRange.Value = Math.Clamp(lastPick, 1, (int)pickRange.Maximum);
             pickStrength.Value = Math.Clamp(style.PickStrength, 5, 100);
             pickHeight.Value = Math.Clamp(style.PickThickness, 5, 500);
             pingRange.Value = Math.Clamp(style.PingRange > 0 ? style.PingRange : lastPing, 1, (int)pingRange.Maximum);
+            hitHeight.Value = Math.Clamp(style.HitHeight > 0 ? style.HitHeight : lastHit, (int)hitHeight.Minimum, (int)hitHeight.Maximum);
+            hitLean.Value = Math.Clamp(style.HitLean, (int)hitLean.Minimum, (int)hitLean.Maximum);
+            hitRadius.Value = Math.Clamp(style.HitRadius, (int)hitRadius.Minimum, (int)hitRadius.Maximum);
             if (labelText.Text != style.LabelText) labelText.Text = style.LabelText;
             labelSize.Value = Math.Clamp((decimal)Math.Round(style.LabelSize * 2 / UnitsPerCm), labelSize.Minimum, labelSize.Maximum);
             sameColor.Checked = style.GlowColor.Equals(style.BeamColor, StringComparison.OrdinalIgnoreCase);
@@ -1248,6 +1349,9 @@ public sealed class StyleEditor : UserControl
         style.PickStrength = (int)pickStrength.Value;
         style.PickThickness = (int)pickHeight.Value;
         if (style.PingRange > 0) style.PingRange = (int)pingRange.Value; // 0 = no ping layer (✕)
+        if (style.HitHeight > 0) style.HitHeight = (int)hitHeight.Value; // 0 = no hit area layer (✕)
+        style.HitLean = (int)hitLean.Value;
+        style.HitRadius = (int)hitRadius.Value;
         style.LabelSize = (float)labelSize.Value * UnitsPerCm / 2; // text height in cm -> half height in game units
         if (sameColor.Checked) style.BeamColor = style.GlowColor;
         UpdateLook();
