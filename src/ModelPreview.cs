@@ -1806,7 +1806,7 @@ sealed class ModelView : UserControl
     readonly ToolStripMenuItem addPerson = new(Tr("Person and floor grid (1.8 m)")) { CheckOnClick = true };
     readonly ToolStripMenuItem addHouse = new(Tr("A house around it - the item on its floor")) { CheckOnClick = true };
     readonly ToolStripMenuItem addShed = new(Tr("Shed around it, with a door and windows - test X-ray")) { CheckOnClick = true };
-    /// <summary>One wall behind the item (as the view starts): turn round to see the look through it - on by default in the look pop-up.</summary>
+    /// <summary>One wall behind the item (as the view starts): turn round to see the look through it - off by default (user, 2026-12-02).</summary>
     readonly ToolStripMenuItem addWall = new(Tr("A wall behind it - turn the view to test X-ray")) { CheckOnClick = true };
     readonly ToolStripMenuItem addJunk = new(Tr("Scatter junk around it (rubble, grass, a few game items)")) { CheckOnClick = true };
     readonly ToolStripMenuItem hideLabels = new(Tr("Hide the name labels")) { CheckOnClick = true };
@@ -2512,7 +2512,7 @@ sealed class ModelView : UserControl
     {
         if (isBig) return;
         isBig = true;
-        addWall.Checked = true; // a wall behind the item from the start: turn round to check X-ray (user, 2026-11-09)
+        // no wall behind the item by default any more (user, 2026-12-02); the Wall icon on the right adds it
         BuildToolbar();
         BeamCheck();
         Redraw();
