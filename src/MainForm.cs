@@ -2556,7 +2556,8 @@ public sealed class MainForm : Form
         int tickedNow = picked.Count(e => project.Selected.Contains(e.Id));
         var tickState = tickedNow == picked.Count ? CheckState.Checked : tickedNow == 0 ? CheckState.Unchecked : CheckState.Indeterminate;
         if (picked.Count == 1 && tickState == CheckState.Checked && IsPartial(first)) tickState = CheckState.Indeterminate; // some parts left out
-        using var dlg = LookDialog(game, picked, project.StyleOf(first, CatOf(first)), project.KeepOtherMods, Font, out var ed, out var view,
+        var lookBefore = project.StyleOf(first, CatOf(first)).Clone();
+        using var dlg = LookDialog(game, picked, lookBefore.Clone(), project.KeepOtherMods, Font, out var ed, out var view,
                                    project.OffParts.GetValueOrDefault(first.Id), m => (entriesByModel.GetValueOrDefault(m) ?? new())
                                        .Where(o => o != first).Select(o => $"{o.Name} ({o.Category})").Distinct().ToList(), tickState, out var tick,
                                    partLooks: picked.Count == 1 ? project.PartLooks.GetValueOrDefault(first.Id) : null);
@@ -2570,7 +2571,12 @@ public sealed class MainForm : Form
             if (IsPicks) ShowCategory();
             FillList(keepScroll: true);
         }
-        foreach (var e in picked) { project.Overrides[e.Id] = ed.Value; project.RecipeLooks.Remove(e.Id); } // now their own
+        // several: only what was changed goes to each, their other settings (colours...) stay (Nexus report 2026-12-03)
+        foreach (var e in picked)
+        {
+            project.Overrides[e.Id] = picked.Count == 1 ? ed.Value : project.StyleOf(e, CatOf(e)).WithChanges(lookBefore, ed.Value);
+            project.RecipeLooks.Remove(e.Id); // now their own
+        }
         if (picked.Count == 1 && first.Models.Count > 1)
         {
             // parts with their own look (kept while unticked, like the look itself)
@@ -2679,6 +2685,8 @@ public sealed class MainForm : Form
     /// <summary>What the look panel shows: a category (nothing picked in the list), items, or one part.</summary>
     Category? inspCat;
     List<Entry> inspItems = new();
+    /// <summary>The panel's look before the latest change (several items get only what changed).</summary>
+    Style? inspBase;
     /// <summary>inspItems were picked from XP recipes rows: their "Same as" is the XP recipes look.</summary>
     bool inspFromRecipe;
     PartRow? inspPart;
@@ -2720,6 +2728,7 @@ public sealed class MainForm : Form
         {
             inspItems = items;
             var first = items[0];
+            inspBase = project.StyleOf(first, CatOf(first)).Clone();
             int tickedNow = items.Count(e => project.Selected.Contains(e.Id));
             var tickState = tickedNow == items.Count ? CheckState.Checked : tickedNow == 0 ? CheckState.Unchecked : CheckState.Indeterminate;
             if (items.Count == 1 && tickState == CheckState.Checked && IsPartial(first)) tickState = CheckState.Indeterminate; // some parts left out
@@ -2772,7 +2781,14 @@ public sealed class MainForm : Form
         }
         if (inspItems.Count > 0)
         {
-            foreach (var e in inspItems) { project.Overrides[e.Id] = look.Clone(); project.RecipeLooks.Remove(e.Id); } // their own now
+            // several: only what was just changed goes to each, their other settings (colours...) stay
+            var before = inspBase ?? look;
+            foreach (var e in inspItems)
+            {
+                project.Overrides[e.Id] = inspItems.Count == 1 ? look.Clone() : project.StyleOf(e, CatOf(e)).WithChanges(before, look);
+                project.RecipeLooks.Remove(e.Id); // their own now
+            }
+            inspBase = look.Clone();
             MirrorLooks(inspItems);
             if (inspItems.Any(e => !IsTicked(e))) { Save(); TickSwitched(true); return; } // changing the look selects it (the pop-up has no tick)
         }

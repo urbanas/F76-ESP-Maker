@@ -1,6 +1,13 @@
 ESP Maker - changes
 ===================
 
+2.9.1
+Fixed
+- Changing the look of several items at once gave them all the first item's whole look (their
+  colours were lost). Now only the setting you change goes to each item; the rest stays theirs.
+Changed
+- The 3D preview no longer puts a wall behind the item by default.
+
 2.9
 New
 - Robots are shown whole in the 3D preview (Sentry Bot, Assaultron, Protectron, Mr. Handy,

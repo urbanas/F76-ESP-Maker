@@ -213,6 +213,27 @@ public sealed class Style : IJsonOnDeserialized
         c.ArrowFx = ArrowFx.Clone(); c.CopyFx = CopyFx.Clone(); c.Layers = new List<string>(Layers);
         return c;
     }
+
+    /// <summary>Several items' look edited at once (Nexus report 2026-12-03: one change reset all their colours): a copy of
+    /// this look with only the settings that differ between <paramref name="before"/> and <paramref name="after"/> taken over.</summary>
+    public Style WithChanges(Style before, Style after)
+    {
+        var c = Clone();
+        foreach (var p in typeof(Style).GetProperties())
+        {
+            if (!p.CanWrite || !p.CanRead || p.IsDefined(typeof(JsonIgnoreAttribute), false) || p.Name == nameof(Layers)) continue;
+            if (p.PropertyType == typeof(PartFx))
+            {
+                PartFx b = (PartFx)p.GetValue(before)!, a = (PartFx)p.GetValue(after)!, mine = (PartFx)p.GetValue(c)!;
+                foreach (var q in typeof(PartFx).GetProperties())
+                    if (q.CanWrite && !Equals(q.GetValue(b), q.GetValue(a))) q.SetValue(mine, q.GetValue(a));
+            }
+            else if (!Equals(p.GetValue(before), p.GetValue(after))) p.SetValue(c, p.GetValue(after));
+        }
+        // layer order: the edited order, then this look's other layers
+        if (!before.Layers.SequenceEqual(after.Layers)) c.Layers = after.Layers.Concat(Layers.Except(after.Layers)).ToList();
+        return c;
+    }
 }
 
 /// <summary>One section's extras: through walls, motion, hide timer.</summary>
