@@ -2,9 +2,10 @@
   "schema": 1,
   "version": 24,
   "minApp": "2.5",
-  "latestApp": "2.10",
+  "latestApp": "2.10.1",
   "updated": "2026-12-04",
   "changes": [
+    { "version": 24, "text": [ "ESP Maker 2.10.1 is out: Install mod now installs settings and loose Interface files too (your own settings file is kept) and lists anything it can't install, and the new In: button narrows a search to one section or category" ] },
     { "version": 23, "text": [ "ESP Maker 2.10 is out: the Mod manager shows which of your mods have an update on Nexus (no account needed), a red badge on the Mods button counts them, and you can pick several mods to move, turn on / off or delete together" ] },
     { "version": 22, "text": [ "ESP Maker 2.9.1 is out: changing the look of several items at once no longer resets their colours - only the setting you change goes to each item" ] },
     { "version": 21, "text": [ "ESP Maker 2.9 is out: robots shown whole in the 3D preview with linked shared parts, Ping / Pick-up zone / facing name on items with a moving part (Brain in a Jar), Pick-up zone Ball up to 30 m, and Bright no longer lights up other things using the same materials" ] },
