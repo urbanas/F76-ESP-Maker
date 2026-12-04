@@ -62,11 +62,21 @@ pick one yourself; the app restarts in the new language. The translations are ne
 with AI help - some wording may be off. Please report anything that reads wrong.
 Options -> Mod manager (or the Mods button at the bottom of the left bar): every mod in your Data
 folder - tick to turn it on or off, drag to change the load order (lower wins), see which mods
-change the same files, delete a mod. Your ini is backed up before saving. "Install mod..." (or drag
+change the same files, delete a mod. Pick several (Ctrl / Shift + click) to move, turn on / off or
+delete them together; right-click a mod for everything you can do with it. Your ini is backed up
+before saving. "Install mod..." (or drag
 a downloaded .zip / .7z / .rar / .ba2 onto the list) puts a downloaded mod into Data for you.
 Vortex users: Vortex removes mods copied in by hand from the game's mod list when it deploys, so
 "Build & save" and "Install mod..." hand your mod to Vortex instead (confirm the install in
 Vortex). "Hand to Vortex" in the Mod manager does the same for a mod already in Data.
+Uninstalled Vortex? Its mods stay in the game as links into the folder Vortex leaves behind. The
+Mod manager says so above the list: "Make them normal files" copies the real files into Data.
+Mod updates: the Mod manager's Version column shows when a mod has a newer version on Nexus (with
+the online check allowed, or press "Check for updates"). No Nexus account is needed. Mods installed
+from a Nexus download or by Vortex are linked to Nexus by themselves; "Link to Nexus..." links any
+other. "Nexus page" opens the mod's Files tab - download the update there, then drag it onto the
+list: a newer version replaces the old one and keeps its place. A red badge on the Mods button
+counts the mods with an update.
 Edit -> "Colour by priority..." colours your picks by how much they matter (white rare, gold worth
 a detour, green useful, red junk).
 
@@ -103,9 +113,11 @@ GOOD TO KNOW
 - Enemies that turn invisible (cloaking) can't be highlighted while cloaked.
 - Plants lose their beam once harvested, but keep their pickup range - it can get in the way of
   using things right next to them.
-- Item list updates: only if you allow it (asked once, Options to change). At start the app
+- Online checks: only if you allow it (asked once, Options to change). At start the app
   downloads one small text file from GitHub (github.com/urbanas/F76-ESP-Maker) with updates to its
-  item lists (new events, fixed items). Nothing is sent. New updates apply after a restart.
+  item lists (new events, fixed items), and asks Nexus Mods (api.nexusmods.com) for the newest
+  versions of your mods that come from Nexus, sending only their Nexus mod numbers. Nothing else
+  is sent. New item list updates apply after a restart.
 - Bright colours changes the game's material, not the item: everything using that material brightens.
 - NPC vendors can't be highlighted: they share their models with ordinary robots and players' clothes.
 - If you also use other ESP mods: when two mods change the same model, the one listed later in the

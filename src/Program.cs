@@ -104,6 +104,7 @@ static class Program
             sheet.Save(args[1]);
             return;
         }
+        if (args.Length is 2 or 3 && args[0] == "--modupdatestest") { Environment.Exit(ModUpdatesTest.Run(args[1], args.Length == 3 && args[2] == "online")); return; }
         if (args.Length is 3 or 4 && args[0] == "--preview") { Environment.Exit(SelfTest.Preview(args[1], args[2], args.Length == 4 ? args[3] : null)); return; }
         if (args.Length == 3 && args[0] == "--scene") { Environment.Exit(SelfTest.Scene(args[1], args[2])); return; }
         if (args.Length == 2 && args[0] == "--partnames") { Environment.Exit(SelfTest.PartNamesDump(args[1])); return; }
@@ -142,6 +143,28 @@ static class Program
             wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunUiTest(args[1]); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
             Application.Run(form);
+            return;
+        }
+        if (args.Length is 3 or 4 && args[0] == "--modmanagershot")
+        {
+            // dev: pictures of the mod manager for the game folder args[2] ("dark" = dark mode): <png> with rows 2-3
+            // picked, <png>-menu.png with the right-click menu items listed in the log. Changes nothing.
+            ApplicationConfiguration.Initialize();
+            if (args.Length == 4 && args[3] == "dark") { Ui.Dark = true; Ui.Menus(); }
+            var g = GameData.Load(args[2], new List<string>(), _ => { });
+            var mm = Ui.Dialog(new ModManager(g, new Font(Loc.UiFont, 9f), _ => { }, new Settings()));
+            var t = new System.Windows.Forms.Timer { Interval = 6000 };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                mm.DevPick(1, 2, 9, 17);
+                Application.DoEvents();
+                using var bmp = new Bitmap(mm.Width, mm.Height); mm.DrawToBitmap(bmp, new Rectangle(Point.Empty, mm.Size)); bmp.Save(args[1]);
+                File.WriteAllText(Path.ChangeExtension(args[1], ".txt"), mm.DevMenu());
+                Environment.Exit(0);
+            };
+            mm.Shown += (_, _) => t.Start();
+            Application.Run(mm);
             return;
         }
         if (args.Length is 2 or 3 or 4 && args[0] == "--mainshot")

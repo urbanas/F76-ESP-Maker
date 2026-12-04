@@ -1045,3 +1045,92 @@ public static class SelfTest
         return unexpected.Count == 0 ? 0 : 1;
     }
 }
+
+#if DEVTOOLS
+/// <summary>--modupdatestest &lt;log&gt; [online]: ModUpdates' download-name parsing and update rule on made-up Nexus data;
+/// with "online" also one real check of a few public mods. Last line "ALL PASSED".</summary>
+static class ModUpdatesTest
+{
+    public static int Run(string logPath, bool online)
+    {
+        var lines = new List<string>();
+        int fail = 0;
+        void Ok(bool ok, string what) { lines.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fail++; }
+
+        // download names (Nexus' newer and older patterns, a browser's "(1)" copy, not-Nexus names)
+        var a = ModUpdates.ParseDownloadName(@"C:\dl\BetterContainers 4485 0.1.5 2026-11-10T20-16Z b326pf2RF.zip");
+        Ok(a is { ModId: 4485, Version: "0.1.5" } && a.Uploaded == new DateTimeOffset(2026, 11, 10, 20, 16, 0, TimeSpan.Zero).ToUnixTimeSeconds(), "new name");
+        var b = ModUpdates.ParseDownloadName("AdressLibrary 1 7 27 11 4298 6 2026-11-07T22-23Z QemLENmFW (1).zip");
+        Ok(b is { ModId: 4298, Version: "6" }, "new name with numbers in the mod name, browser copy");
+        var c = ModUpdates.ParseDownloadName("Clean player body (with tan line)-811-1-1-1605559612.zip");
+        Ok(c is { ModId: 811, Version: "1.1", Uploaded: 1605559612 }, "old name");
+        Ok(ModUpdates.ParseDownloadName("MyMod.zip") == null && ModUpdates.ParseDownloadName("MyMod v2.7z") == null, "not a Nexus name");
+        // a download over an installed file: newer / same / older (user 2026-12-04: a newer version was asked about like any file)
+        var v16 = new ModUpdates.Source { ModId = 3177, FileId = 24272, Version = "1.0.16", Uploaded = 1792517246, Via = "vortex" };
+        var dl17 = ModUpdates.ParseDownloadName("EasyHackingLockpicking 3177 1.0.17 2026-12-01T17-26Z GKtjPmtGK.zip");
+        var dl16 = ModUpdates.ParseDownloadName("EasyHackingLockpicking 3177 1.0.16 2026-10-20T17-27Z QemLENmFW.zip");
+        var dl15 = ModUpdates.ParseDownloadName("EasyHackingLockpicking 3177 1.0.15 2026-09-15T17-58Z 2jWPCOWab.zip");
+        Ok(ModUpdates.Compare(v16, dl17) == 1 && ModUpdates.Compare(v16, dl16) == 0 && ModUpdates.Compare(v16, dl15) == -1, "download newer / same / older than the installed file");
+        Ok(ModUpdates.Compare(new() { ModId = 3177, Version = "1.0.9" }, dl17) == 1 && ModUpdates.Compare(new() { ModId = 3177, Version = "1.0.17" }, dl17) == 0
+           && ModUpdates.Compare(null, dl17) == null && ModUpdates.Compare(v16, null) == null && ModUpdates.Compare(new() { ModId = 1, Uploaded = 5 }, dl17) == null, "versions when upload times are unknown; can't tell otherwise");
+        // Vortex's record doesn't overwrite a file copied in over its mod
+        ModUpdates.RecordDownload("EasyHackingLockpicking 3177 1.0.17 2026-12-01T17-26Z GKtjPmtGK.zip", new[] { "t-eh.ba2" }, _ => { });
+        var vm = new Vortex.Mod("eh", new() { "t-eh.ba2", "t-ehv.ba2" }, true) { Nexus = new Vortex.NexusSource(3177, 24272, "1.0.16", 1792517246) };
+        ModUpdates.RecordVortex(new[] { vm }, a => a != "t-eh.ba2");
+        Ok(ModUpdates.SourceOf("t-eh.ba2") is { Version: "1.0.17", Via: "download" } && ModUpdates.SourceOf("t-ehv.ba2") is { Version: "1.0.16", Via: "vortex" },
+           "Vortex record only for Vortex's own files");
+        ModUpdates.Link(new[] { "t-eh.ba2", "t-ehv.ba2" }, 0);
+        Ok(ModUpdates.ParseModId("https://www.nexusmods.com/fallout76/mods/4445?tab=files") == 4445 && ModUpdates.ParseModId(" 811 ") == 811
+           && ModUpdates.ParseModId("https://www.nexusmods.com/skyrim/mods/12") == 0, "mod page address");
+
+        // the update rule, on a made-up mod 990001: 1.0 (old), 1.1 (old, same name), 2.0 (main), Patch (optional)
+        const int id = 990001;
+        long t0 = 1790000000;
+        ModUpdates.PutForTest(new ModUpdates.NexusMod
+        {
+            ModId = id, Name = "Test Mod", Version = "2.0",
+            Files =
+            {
+                new() { FileId = 1, Name = "Test Mod", Version = "1.0", Category = "OLD_VERSION", Date = t0 },
+                new() { FileId = 2, Name = "Test Mod", Version = "1.1", Category = "OLD_VERSION", Date = t0 + 1000 },
+                new() { FileId = 3, Name = "Test Mod", Version = "2.0", Category = "MAIN", Date = t0 + 2000, Changelog = new() { "New stuff" } },
+                new() { FileId = 4, Name = "Patch", Version = "1.0", Category = "OPTIONAL", Date = t0 + 3000 },
+            },
+        });
+        string Dl(string ver, long ts) => $"Test Mod {id} {ver} {DateTimeOffset.FromUnixTimeSeconds(ts).UtcDateTime:yyyy-MM-dd'T'HH-mm'Z'} abcDEF123.zip";
+        ModUpdates.RecordDownload(Dl("1.1", t0 + 1000), new[] { "t-old.ba2" }, _ => { });
+        var s = ModUpdates.For("t-old.ba2");
+        Ok(s is { State: ModUpdates.State.Update, Installed.FileId: 2, New.FileId: 3 } && s.NewVersion == "2.0", "installed file moved to old versions -> update to the main file of that name");
+        ModUpdates.RecordDownload(Dl("2.0", t0 + 2000), new[] { "t-new.ba2" }, _ => { });
+        Ok(ModUpdates.For("t-new.ba2") is { State: ModUpdates.State.Current, Installed.FileId: 3 }, "installed main file -> up to date (a newer optional file isn't an update)");
+        ModUpdates.RecordDownload($"Test Mod {id} 0.9 2020-01-01T00-00Z abcDEF123.zip", new[] { "t-gone.ba2" }, _ => { });
+        Ok(ModUpdates.For("t-gone.ba2") is { State: ModUpdates.State.Update, Installed: null, New.FileId: 3 }, "installed file not listed -> versions compared");
+        ModUpdates.Link(new[] { "t-link.ba2" }, id);
+        Ok(ModUpdates.For("t-link.ba2") is { State: ModUpdates.State.Current, Installed.FileId: 3 }, "linked by hand -> newest main file counts as installed");
+        ModUpdates.RecordDownload(@"C:\x\t-old.ba2", new[] { "t-old.ba2" }, _ => { });
+        Ok(ModUpdates.For("t-old.ba2") == null, "replaced by a non-Nexus file -> record dropped");
+        var ups = ModUpdates.Updates(new[] { "t-gone.ba2", "t-new.ba2", "t-link.ba2" });
+        Ok(ups.Count == 1 && ups[0].Ba2 == "t-gone.ba2", "updates list");
+        ModUpdates.Link(new[] { "t-new.ba2", "t-gone.ba2", "t-link.ba2" }, 0);
+
+        if (online)
+        {
+            // real mods: Challenge Navigator 1.3-beta (now an old version) and ESP Maker itself
+            ModUpdates.RecordDownload("Challenge Navigator 4487 1.3-beta 2026-11-04T08-36Z mD6rTM6JN.zip", new[] { "t-cn.ba2" }, _ => { });
+            ModUpdates.Link(new[] { "t-esp.ba2" }, 4445);
+            var error = ModUpdates.Check(new[] { 4487, 4445 }, true).GetAwaiter().GetResult();
+            Ok(error == null, "Nexus answered" + (error != null ? ": " + error : ""));
+            var cn = ModUpdates.For("t-cn.ba2");
+            lines.Add($"     4487: {cn?.State} {cn?.InstalledVersion} -> {cn?.NewVersion} ({cn?.Mod?.Name}); changelog: {string.Join(" | ", cn?.New?.Changelog ?? new())}");
+            Ok(cn is { State: ModUpdates.State.Update, Installed.Version: "1.3-beta" }, "Challenge Navigator 1.3-beta has an update");
+            var esp = ModUpdates.For("t-esp.ba2");
+            lines.Add($"     4445: {esp?.State} {esp?.InstalledVersion} ({esp?.Mod?.Name})");
+            Ok(esp is { State: ModUpdates.State.Current } && esp.Mod?.Name == "ESP Maker", "ESP Maker linked by hand is up to date");
+            ModUpdates.Link(new[] { "t-cn.ba2", "t-esp.ba2" }, 0);
+        }
+        lines.Add(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
+        File.WriteAllLines(logPath, lines);
+        return fail;
+    }
+}
+#endif

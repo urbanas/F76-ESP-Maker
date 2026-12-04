@@ -17,6 +17,9 @@ sealed class ModManager : Form
         public bool VortexOff;
         /// <summary>Missing from Data but a file with this name sits in a subfolder of Data (the game doesn't load it there).</summary>
         public string? FoundAt;
+        /// <summary>A link: the file it points at (Target), and whether that file is gone (the link is broken).</summary>
+        public string? Target;
+        public bool Broken;
         public long Size;
         public DateTime Changed;
         public HashSet<string>? Files;
@@ -28,12 +31,21 @@ sealed class ModManager : Form
     readonly ListView list = new()
     {
         Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false,
-        MultiSelect = false, AllowDrop = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true,
+        MultiSelect = true, AllowDrop = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, ShowItemToolTips = true,
     };
     readonly Label note = new() { Dock = DockStyle.Fill, ForeColor = Color.DimGray, TextAlign = ContentAlignment.MiddleLeft };
     readonly Button save = new() { Text = Tr("Save"), AutoSize = true, Height = 34, Enabled = false };
-    Button moveToData = null!;
+    /// <summary>Buttons that work on the picked mods (off while none is picked).</summary>
+    readonly List<Control> forPicked = new();
+    Button nexusPage = null!;
+    /// <summary>Over the list: mods that are links into a folder a mod manager left behind (Vortex uninstalled).</summary>
+    readonly Panel banner = new() { Dock = DockStyle.Top, Height = 46, Visible = false, Padding = new Padding(12, 6, 12, 6) };
+    readonly LinkLabel bannerText = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+    /// <summary>Vortex is installed and manages the game: its links are Vortex mods (else they are leftovers).</summary>
+    readonly bool vortexHere = Vortex.ManagesGame;
     bool loading, dirty, shown;
+    /// <summary>The Nexus update check's state for the note under the list (null = show the result).</summary>
+    string? nexusNote;
     /// <summary>Vortex's mods (read while it was closed): ticks / deletes of Vortex mods are done in Vortex too,
     /// or its next deploy would undo them.</summary>
     (string Profile, List<Vortex.Mod> Mods)? vortex;
@@ -61,41 +73,98 @@ sealed class ModManager : Form
         {
             Dock = DockStyle.Top, Height = 48, ForeColor = Color.DimGray,
             Text = Tf("Mods in {0}, as listed in {1}. Ticked = the game loads it; unticked stays in Data but is off.\n", game.DataFolder, game.IniName) +
-                   Tr("Top loads first - when two mods change the same file, the LOWER one wins. Drag rows, or Ctrl+Up / Ctrl+Down."),
+                   Tr("Top loads first - when two mods change the same file, the LOWER one wins. Drag rows, or Ctrl+Up / Ctrl+Down.") + " " +
+                   Tr("Ctrl / Shift + click picks several; right-click for more."),
         };
-        list.Columns.Add("#", Ui.S(44));
+        list.Columns.Add("#", Ui.S(54)); // the tick box and up to 3 digits
         list.Columns.Add("Mod", Ui.S(290));
         list.Columns.Add("Size", Ui.S(80), HorizontalAlignment.Right);
         list.Columns.Add("Changed", Ui.S(100));
+        list.Columns.Add(Tr("Version"), Ui.S(120));
         list.Columns.Add("Shares files with", Ui.S(380));
-
-        var side = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 150, FlowDirection = FlowDirection.TopDown, Padding = new Padding(10, 0, 0, 0) };
-        Button Side(string text, Action act)
+        // rows drawn here: Windows paints a picked row's text in its own highlight colour, which hid the row's
+        // meaning (orange = update on Nexus, grey = off, red = missing); a soft highlight keeps those colours
+        list.OwnerDraw = true;
+        list.DrawColumnHeader += (_, e) => e.DrawDefault = true;
+        list.DrawItem += (_, _) => { };
+        list.DrawSubItem += (_, e) =>
         {
-            var b = new Button { Text = text, Width = 130, Height = 34, Margin = new Padding(0, 0, 0, 6) };
+            if (e.Item == null || e.SubItem == null) { e.DrawDefault = true; return; }
+            var g = e.Graphics;
+            var back = e.Item.Selected
+                ? list.Focused ? (Ui.Dark ? Color.FromArgb(38, 79, 120) : Color.FromArgb(204, 232, 255)) : Ui.Sel
+                : list.BackColor;
+            var fore = e.Item.ForeColor;
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+            var cell = e.Bounds;
+            int left = cell.Left + Ui.S(6);
+            if (e.ColumnIndex == 0)
+            {
+                // the first cell: the tick box, then the number
+                var row = e.Item.Bounds;
+                cell = new Rectangle(row.Left, row.Top, list.Columns[0].Width, row.Height);
+                using (var bg = new SolidBrush(back)) g.FillRectangle(bg, cell);
+                var state = e.Item.Checked ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal;
+                var box = CheckBoxRenderer.GetGlyphSize(g, state);
+                var label = e.Item.GetBounds(ItemBoundsPortion.Label);
+                CheckBoxRenderer.DrawCheckBox(g, new Point(cell.Left + Math.Max(2, (label.Left - cell.Left - box.Width) / 2), row.Top + (row.Height - box.Height) / 2), state);
+                left = label.Left;
+                flags &= ~TextFormatFlags.EndEllipsis; // a number: never "1..."
+            }
+            else using (var bg = new SolidBrush(back)) g.FillRectangle(bg, cell);
+            if (list.Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right) flags |= TextFormatFlags.Right;
+            TextRenderer.DrawText(g, e.SubItem.Text, list.Font, Rectangle.FromLTRB(left, cell.Top, cell.Right - Ui.S(6), cell.Bottom), fore, flags);
+        };
+        // the picked rows' shade follows the focus (strong while the list has it)
+        list.GotFocus += (_, _) => list.Invalidate();
+        list.LostFocus += (_, _) => list.Invalidate();
+
+        // one toolbar over the list (the old column of buttons down the side didn't fit the window): the common
+        // actions as buttons, the rest under More and on the list's right-click menu; Delete on its own at the right
+        var tips = new ToolTip();
+        var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty };
+        Button Tool(string text, string? tip, Action act, bool picked = false, int width = 0)
+        {
+            var b = new Button { Text = text, Height = 32, Margin = new Padding(0, 0, 6, 6) };
+            if (width > 0) b.Width = width; else { b.AutoSize = true; b.Padding = new Padding(6, 0, 6, 0); }
             b.Click += (_, _) => act();
-            side.Controls.Add(b);
+            if (tip != null) { tips.SetToolTip(b, tip); if (text == "") b.AccessibleName = tip; }
+            if (picked) forPicked.Add(b);
+            tools.Controls.Add(b);
             return b;
         }
-        Side(Tr("Install mod..."), InstallPicked);
-        side.Controls.Add(new Label { Width = 130, Height = 10 });
-        Side(Tr("▲  Up"), () => Move(-1));
-        Side(Tr("▼  Down"), () => Move(1));
-        Side(Tr("To the top"), () => Move(-mods.Count));
-        Side(Tr("To the bottom"), () => Move(mods.Count));
-        Side("Open Data folder", () => Process.Start("explorer.exe", game.DataFolder));
-        Side("Open ini folder", () => Process.Start("explorer.exe", Path.GetDirectoryName(game.IniPath)!));
-        moveToData = Side(Tr("Move to Data"), MoveToData);
-        moveToData.Enabled = false;
-        Button? toVortex = Vortex.ManagesGame ? Side(Tr("Hand to Vortex"), HandToVortex) : null;
-        if (toVortex != null) toVortex.Enabled = false;
-        list.SelectedIndexChanged += (_, _) =>
-        {
-            moveToData.Enabled = Selected()?.FoundAt != null;
-            if (toVortex != null) toVortex.Enabled = Selected() is { Missing: false, Link: false };
-        };
-        side.Controls.Add(new Label { Width = 130, Height = 18 });
-        Side(Tr("Delete mod..."), Delete).ForeColor = Color.Firebrick;
+        void Gap() => tools.Controls.Add(new Label { Width = 1, Height = 24, BackColor = Color.FromArgb(192, 197, 190), Margin = new Padding(6, 4, 12, 6) });
+        Tool(Tr("Install mod..."), Tr("Install a downloaded mod (.zip / .7z / .rar / .ba2) - or drag it onto the list"), InstallPicked);
+        Tool(Tr("Check for updates"), null, () => _ = CheckUpdates(true));
+        Gap();
+        Arrow(Tool("", Tr("▲  Up") + "  (Ctrl+Up)", () => Move(-1), true, 36), true, false);
+        Arrow(Tool("", Tr("▼  Down") + "  (Ctrl+Down)", () => Move(1), true, 36), false, false);
+        Arrow(Tool("", Tr("To the top") + "  (Ctrl+Home)", () => Move(-mods.Count), true, 36), true, true);
+        Arrow(Tool("", Tr("To the bottom") + "  (Ctrl+End)", () => Move(mods.Count), true, 36), false, true);
+        Gap();
+        nexusPage = Tool(Tr("Nexus page"), Tr("Opens the mod's Files page on Nexus, where the update is"), OpenNexusPage);
+        var more = Tool(Tr("More") + "  ▾", null, () => { });
+        var moreMenu = new ContextMenuStrip();
+        more.Click += (_, _) => { Menu(moreMenu, false); moreMenu.Show(more, new Point(0, more.Height)); };
+        var delete = new Button { Text = Tr("Delete mod..."), AutoSize = true, Height = 32, Padding = new Padding(6, 0, 6, 0), Margin = new Padding(12, 0, 0, 6), ForeColor = Color.Firebrick, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        delete.Click += (_, _) => Delete();
+        tips.SetToolTip(delete, Tr("Delete") + "  (Del)");
+        forPicked.Add(delete);
+        var toolbar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 0, 0, 4) };
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.Controls.Add(tools, 0, 0);
+        toolbar.Controls.Add(delete, 1, 0);
+
+        // right-click on the list: everything that works on the picked mods
+        var rowMenu = new ContextMenuStrip();
+        list.ContextMenuStrip = rowMenu;
+        rowMenu.Opening += (_, e) => { Menu(rowMenu, true); e.Cancel = rowMenu.Items.Count == 0; };
+        list.SelectedIndexChanged += (_, _) => { if (!loading) UpdateButtons(); };
+
+        banner.BackColor = Ui.AccentSoft;
+        bannerText.LinkClicked += (_, _) => MakeNormalFiles();
+        banner.Controls.Add(bannerText);
 
         var cancel = new Button { Text = Tr("Cancel"), AutoSize = true, Height = 34, DialogResult = DialogResult.Cancel };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
@@ -111,26 +180,53 @@ sealed class ModManager : Form
 
         var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 10, 16, 0) };
         page.Controls.Add(list);
-        page.Controls.Add(side);
+        page.Controls.Add(banner);
+        page.Controls.Add(toolbar);
         page.Controls.Add(head);
         Controls.Add(page);
+        // the text over the list as tall as it needs (longer languages take three lines)
+        void Fit()
+        {
+            static int Tall(Control c, int pad) => TextRenderer.MeasureText(c.Text, c.Font, new Size(Math.Max(100, c.Width - pad), 0), TextFormatFlags.WordBreak).Height;
+            var h = Tall(head, 0) + 8;
+            if (head.Height != h) head.Height = h;
+            var b = Tall(bannerText, 0) + banner.Padding.Vertical + 2;
+            if (banner.Height != b) banner.Height = b;
+        }
+        page.Resize += (_, _) => Fit();
+        bannerText.TextChanged += (_, _) => Fit();
+        Load += (_, _) => Fit();
         Controls.Add(bottom);
 
         list.ItemChecked += (_, e) =>
         {
             // the list also raises this for every row while it is first created (each queued a whole refill: ~1 s at opening)
             if (loading || !shown || e.Item.Tag is not Mod m || m.On == e.Item.Checked) return;
-            m.On = e.Item.Checked;
+            // a tick on one of several picked mods: all of them follow
+            var all = e.Item.Selected && list.SelectedItems.Count > 1 ? Selection() : new List<Mod> { m };
+            foreach (var x in all) x.On = e.Item.Checked;
             Changed();
-            BeginInvoke(() => Fill(m)); // not while the list is in its own event
+            var keep = Selection();
+            BeginInvoke(() => Fill(keep)); // not while the list is in its own event
         };
         list.KeyDown += (_, e) =>
         {
-            if (!e.Control || e.KeyCode is not (Keys.Up or Keys.Down)) return;
-            Move(e.KeyCode == Keys.Up ? -1 : 1);
+            if (e.Control && e.KeyCode is Keys.Up or Keys.Down or Keys.Home or Keys.End)
+                Move(e.KeyCode switch { Keys.Up => -1, Keys.Down => 1, Keys.Home => -mods.Count, _ => mods.Count });
+            else if (e.Control && e.KeyCode == Keys.A)
+            {
+                loading = true;
+                foreach (ListViewItem it in list.Items) it.Selected = true;
+                loading = false;
+                UpdateButtons();
+            }
+            else if (e.KeyCode == Keys.Delete && e.Modifiers == Keys.None) Delete();
+            else if (e.KeyCode == Keys.Space && e.Modifiers == Keys.None && list.SelectedItems.Count > 1) SetOn(Selection(), !Selection().All(x => x.On));
+            else return;
             e.Handled = true;
+            e.SuppressKeyPress = true;
         };
-        // drag a row onto another: it takes that row's place
+        // drag rows onto another: they take that row's place (several picked rows move together, in their order)
         list.ItemDrag += (_, e) => { if (e.Item is ListViewItem it) list.DoDragDrop(it, DragDropEffects.Move); };
         // ...or drop downloaded mods (.zip / .7z / .rar / .ba2) from Explorer: installs them
         list.DragOver += (_, e) => e.Effect =
@@ -147,12 +243,13 @@ sealed class ModManager : Form
             }
             if (e.Data?.GetData(typeof(ListViewItem)) is not ListViewItem it || it.Tag is not Mod m) return;
             var at = list.PointToClient(new Point(e.X, e.Y));
-            int to = list.GetItemAt(at.X, at.Y) is ListViewItem target ? target.Index : mods.Count - 1;
-            int from = mods.IndexOf(m);
-            if (to == from) return;
-            mods.RemoveAt(from);
-            mods.Insert(to, m);
-            Fill(m);
+            var target = list.GetItemAt(at.X, at.Y)?.Tag as Mod ?? mods[^1];
+            var moving = it.Selected ? Selection() : new List<Mod> { m };
+            if (moving.Contains(target)) return;
+            bool down = mods.IndexOf(moving[0]) < mods.IndexOf(target);
+            mods.RemoveAll(moving.Contains);
+            mods.InsertRange(mods.IndexOf(target) + (down ? 1 : 0), moving);
+            Fill(moving);
             Changed();
         };
         FormClosing += (_, e) =>
@@ -167,17 +264,24 @@ sealed class ModManager : Form
             shown = true;
             var vortexRead = Vortex.ManagesGame && !Vortex.Running ? Task.Run(Vortex.ReadMods) : null;
             await Task.Run(ReadFiles);
-            Fill(Selected());
-            if (vortexRead == null || (vortex = await vortexRead) is not { } v || IsDisposed) return;
-            // Vortex mods that are off: listed at the bottom so they can be ticked on from here
-            foreach (var vm in v.Mods.Where(x => !x.Enabled))
-                foreach (var a in vm.Archives)
-                {
-                    var row = mods.FirstOrDefault(o => o.Name.Equals(a, StringComparison.OrdinalIgnoreCase));
-                    if (row == null) mods.Add(new Mod { Name = a, Missing = true, VortexOff = true });
-                    else if (row.Missing) row.VortexOff = true;
-                }
-            Fill(Selected());
+            Fill(Selection());
+            if (vortexRead != null && (vortex = await vortexRead) is { } v && !IsDisposed)
+            {
+                // Vortex knows which Nexus file each of its mods is - for the files it put in Data (links) or that are
+                // off in Vortex; a file copied in over a Vortex mod (e.g. a newer version) keeps its own record
+                ModUpdates.RecordVortex(v.Mods, a => mods.FirstOrDefault(o => o.Name.Equals(a, StringComparison.OrdinalIgnoreCase)) is not { Missing: false, Link: false });
+                // Vortex mods that are off: listed at the bottom so they can be ticked on from here
+                foreach (var vm in v.Mods.Where(x => !x.Enabled))
+                    foreach (var a in vm.Archives)
+                    {
+                        var row = mods.FirstOrDefault(o => o.Name.Equals(a, StringComparison.OrdinalIgnoreCase));
+                        if (row == null) mods.Add(new Mod { Name = a, Missing = true, VortexOff = true });
+                        else if (row.Missing) row.VortexOff = true;
+                    }
+                Fill(Selection());
+            }
+            // updates on Nexus: only when the user allows ESP Maker online (Options), at most every few hours
+            if (!IsDisposed && settings.OnlineRules == true) await CheckUpdates(false);
         };
 
         LoadMods();
@@ -191,7 +295,7 @@ sealed class ModManager : Form
         foreach (var n in game.ModArchivesInData())
             if (!listed.Contains(n, StringComparer.OrdinalIgnoreCase)) mods.Add(Info(n, false));
         original = Current();
-        Fill(null);
+        Fill((Mod?)null);
     }
 
     Mod Info(string name, bool on)
@@ -201,7 +305,13 @@ sealed class ModManager : Form
         if (!fi.Exists) { m.Missing = true; return m; }
         m.Link = fi.Attributes.HasFlag(FileAttributes.ReparsePoint); // Vortex deploys with links
         // a link: the size and date of the real file it points at
-        var real = m.Link ? fi.ResolveLinkTarget(true) as FileInfo ?? fi : fi;
+        FileInfo real = fi;
+        if (m.Link)
+        {
+            try { real = fi.ResolveLinkTarget(true) as FileInfo ?? fi; } catch { }
+            m.Target = real != fi ? real.FullName : fi.LinkTarget;
+            m.Broken = real != fi && !real.Exists;
+        }
         if (!real.Exists) real = fi;
         m.Size = real.Length;
         m.Changed = real.LastWriteTime;
@@ -271,33 +381,38 @@ sealed class ModManager : Form
         catch { }
     }
 
-    /// <summary>Moves the picked mod's file from its subfolder straight into Data, where the game loads it.</summary>
+    /// <summary>Moves the picked mods' files from their subfolders straight into Data, where the game loads them.</summary>
     void MoveToData()
     {
-        if (Selected() is not Mod m || m.FoundAt == null) return;
+        var picked = Selection().Where(m => m.FoundAt != null).ToList();
+        if (picked.Count == 0) return;
         if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
-        try
-        {
-            var from = m.FoundAt;
-            File.Move(from, Path.Combine(game.DataFolder, m.Name)); // a Vortex link moves as a link
-            log(Tf("Moved {0} to Data (was in {1}).", m.Name, Path.GetRelativePath(game.DataFolder, Path.GetDirectoryName(from)!)));
-            var fresh = Info(m.Name, m.On);
+        var moved = new List<Mod>();
+        foreach (var m in picked)
             try
             {
-                var a = Ba2Archive.Open(Path.Combine(game.DataFolder, m.Name));
-                fresh.Files = a.Entries.Select(e => e.Name).ToHashSet();
-                fresh.Own = GameData.IsOwn(a);
+                var from = m.FoundAt!;
+                File.Move(from, Path.Combine(game.DataFolder, m.Name)); // a Vortex link moves as a link
+                log(Tf("Moved {0} to Data (was in {1}).", m.Name, Path.GetRelativePath(game.DataFolder, Path.GetDirectoryName(from)!)));
+                var fresh = Info(m.Name, m.On);
+                try
+                {
+                    var a = Ba2Archive.Open(Path.Combine(game.DataFolder, m.Name));
+                    fresh.Files = a.Entries.Select(e => e.Name).ToHashSet();
+                    fresh.Own = GameData.IsOwn(a);
+                }
+                catch { fresh.Files = new(); }
+                mods[mods.IndexOf(m)] = fresh;
+                moved.Add(fresh);
+                Saved = true;
             }
-            catch { fresh.Files = new(); }
-            mods[mods.IndexOf(m)] = fresh;
-            Saved = true;
-            Fill(fresh);
-        }
-        catch (Exception ex)
-        {
-            log(Tr("Move failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Move failed: ") + ex.Message, Text);
-        }
+            catch (Exception ex)
+            {
+                log(Tr("Move failed: ") + ex.Message);
+                MessageBox.Show(this, Tr("Move failed: ") + ex.Message, Text);
+                break;
+            }
+        if (moved.Count > 0) Fill(moved);
     }
 
     void InstallPicked()
@@ -356,9 +471,9 @@ sealed class ModManager : Form
             finally { UseWaitCursor = false; }
             foreach (var n in names)
             {
+                // a replaced mod (an update) keeps its place and tick; a new one goes to the bottom, ticked (it wins over the others)
                 var old = mods.FindIndex(m => m.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
-                if (old >= 0) mods.RemoveAt(old); // a replaced mod moves to the bottom too
-                var m = Info(n, true);
+                var m = Info(n, old < 0 || mods[old].Missing || mods[old].On);
                 try
                 {
                     var a = Ba2Archive.Open(Path.Combine(game.DataFolder, n));
@@ -366,7 +481,7 @@ sealed class ModManager : Form
                     m.Own = GameData.IsOwn(a);
                 }
                 catch { m.Files = new(); }
-                mods.Add(m);
+                if (old >= 0) mods[old] = m; else mods.Add(m);
                 last = m;
             }
         }
@@ -374,12 +489,200 @@ sealed class ModManager : Form
         Saved = true;
         Fill(last);
         Changed();
+        if (settings.OnlineRules == true) _ = CheckUpdates(false); // a newly linked mod is read from Nexus
     }
 
-    Mod? Selected() => list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as Mod : null;
+    Mod? Selected() => list.FocusedItem is { Selected: true, Tag: Mod f } ? f : list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as Mod : null;
 
-    void Fill(Mod? select)
+#if DEVTOOLS
+    /// <summary>Dev (--modmanagershot): picks these rows.</summary>
+    internal void DevPick(params int[] rows)
     {
+        foreach (var r in rows) if (r < list.Items.Count) list.Items[r].Selected = true;
+        list.Focus();
+        UpdateButtons();
+    }
+
+    /// <summary>Dev: the right-click and More menus' items (disabled ones in brackets).</summary>
+    internal string DevMenu()
+    {
+        var lines = new List<string>();
+        foreach (var rows in new[] { true, false })
+        {
+            var m = new ContextMenuStrip();
+            Menu(m, rows);
+            lines.Add(rows ? "[right-click]" : "[More]");
+            foreach (ToolStripItem i in m.Items) lines.Add(i is ToolStripSeparator ? "  ---" : i.Enabled ? "  " + i.Text : "  (" + i.Text + ")");
+        }
+        lines.Add("[banner] " + (banner.Visible ? bannerText.Text : "hidden"));
+        return string.Join(Environment.NewLine, lines);
+    }
+#endif
+
+    /// <summary>A drawn arrow on a toolbar button (the arrow characters for to the top / bottom were tiny and unclear):
+    /// a triangle pointing up or down, with a bar at its tip for to the top / to the bottom.</summary>
+    static void Arrow(Button b, bool up, bool bar)
+    {
+        b.Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var c = b.Enabled ? b.ForeColor : Ui.Muted;
+            float cx = b.Width / 2f, cy = b.Height / 2f + (bar ? (up ? 2f : -2f) * b.Height / 32f : 0), w = b.Height * 0.2f, h = b.Height * 0.15f;
+            float s = up ? -1 : 1; // up: the tip is above
+            using var br = new SolidBrush(c);
+            g.FillPolygon(br, new[] { new PointF(cx, cy + s * h), new PointF(cx - w, cy - s * h), new PointF(cx + w, cy - s * h) });
+            if (!bar) return;
+            using var pen = new Pen(c, Math.Max(2f, b.Height / 16f));
+            float y = cy + s * (h + b.Height * 0.1f);
+            g.DrawLine(pen, cx - w, y, cx + w, y);
+        };
+    }
+
+    /// <summary>The picked mods, in list order.</summary>
+    List<Mod> Selection() => list.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag).OfType<Mod>().OrderBy(mods.IndexOf).ToList();
+
+    /// <summary>Buttons that need a picked mod: on only while one is picked.</summary>
+    void UpdateButtons()
+    {
+        var sel = Selection();
+        foreach (var c in forPicked) c.Enabled = sel.Count > 0;
+        nexusPage.Enabled = sel.Any(m => ModUpdates.SourceOf(m.Name) != null);
+    }
+
+    /// <summary>Ticks (on) or unticks the picked mods.</summary>
+    void SetOn(List<Mod> sel, bool on)
+    {
+        foreach (var m in sel) m.On = on;
+        Changed();
+        Fill(sel);
+    }
+
+    /// <summary>The More menu (rows = false) or the list's right-click menu (rows = true), for what is picked now.</summary>
+    void Menu(ContextMenuStrip menu, bool rows)
+    {
+        menu.Items.Clear();
+        var sel = Selection();
+        void Add(string text, Action act, bool on = true, string? keys = null)
+        {
+            var it = new ToolStripMenuItem(text, null, (_, _) => act()) { Enabled = on };
+            if (keys != null) it.ShortcutKeyDisplayString = keys;
+            menu.Items.Add(it);
+        }
+        void Line() { if (menu.Items.Count > 0 && menu.Items[menu.Items.Count - 1] is not ToolStripSeparator) menu.Items.Add(new ToolStripSeparator()); }
+        if (rows)
+        {
+            if (sel.Count == 0) return;
+            Add(Tr("Turn on"), () => SetOn(sel, true), sel.Any(m => !m.On), "Space");
+            Add(Tr("Turn off"), () => SetOn(sel, false), sel.Any(m => m.On), "Space");
+            Line();
+            Add(Tr("▲  Up"), () => Move(-1), keys: "Ctrl+Up");
+            Add(Tr("▼  Down"), () => Move(1), keys: "Ctrl+Down");
+            Add(Tr("To the top"), () => Move(-mods.Count), keys: "Ctrl+Home");
+            Add(Tr("To the bottom"), () => Move(mods.Count), keys: "Ctrl+End");
+            Line();
+            Add(Tr("Nexus page"), OpenNexusPage, sel.Any(m => ModUpdates.SourceOf(m.Name) != null));
+        }
+        Add(Tr("Link to Nexus..."), LinkToNexus, sel.Count == 1);
+        Line();
+        if (rows) Add(Tr("Show in folder"), ShowInFolder, sel.Count == 1 && (!sel[0].Missing || sel[0].FoundAt != null));
+        else
+        {
+            Add(Tr("Open Data folder"), () => Process.Start("explorer.exe", game.DataFolder));
+            Add(Tr("Open ini folder"), () => Process.Start("explorer.exe", Path.GetDirectoryName(game.IniPath)!));
+        }
+        if (!rows || sel.Any(m => m.FoundAt != null)) Add(Tr("Move to Data"), MoveToData, sel.Any(m => m.FoundAt != null));
+        if (vortexHere) Add(Tr("Hand to Vortex"), HandToVortex, sel.Count == 1 && sel[0] is { Missing: false, Link: false });
+        if (mods.Any(LeftLink)) Add(Tr("Make links normal files"), MakeNormalFiles);
+        if (rows)
+        {
+            Line();
+            menu.Items.Add(new ToolStripMenuItem(Tr("Delete mod..."), null, (_, _) => Delete()) { ShortcutKeyDisplayString = "Del", ForeColor = Ui.ToTheme(Color.Firebrick) });
+        }
+        if (menu.Items.Count > 0 && menu.Items[menu.Items.Count - 1] is ToolStripSeparator) menu.Items.RemoveAt(menu.Items.Count - 1);
+    }
+
+    void ShowInFolder()
+    {
+        if (Selection() is not [var m]) return;
+        var path = m.FoundAt ?? Path.Combine(game.DataFolder, m.Name);
+        try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
+    }
+
+    /// <summary>A link left in Data by a mod manager that is no longer installed (Vortex uninstalled): it works while the
+    /// folder it points into is there.</summary>
+    bool LeftLink(Mod m) => !vortexHere && m.Link && !m.Broken && m.Target != null;
+
+    /// <summary>The note over the list about leftover links, with the link that makes them normal files.</summary>
+    void UpdateBanner()
+    {
+        var left = mods.Where(LeftLink).ToList();
+        banner.Visible = left.Count > 0;
+        if (left.Count == 0) return;
+        // the folder they all point into (Vortex: ...\Vortex\fallout76\mods)
+        var dirs = left.Select(m => Path.GetDirectoryName(m.Target!)!.Split(Path.DirectorySeparatorChar)).ToList();
+        int n = 0;
+        while (dirs.All(d => d.Length > n && d[n].Equals(dirs[0][n], StringComparison.OrdinalIgnoreCase))) n++;
+        var folder = n > 0 ? string.Join(Path.DirectorySeparatorChar, dirs[0].Take(n)) : "?";
+        bool vortexLeft = left.All(m => m.Target!.Contains(@"\Vortex\", StringComparison.OrdinalIgnoreCase));
+        var text = (vortexLeft
+            ? Tf("{0} mod(s) in Data are only links into the folder Vortex left behind ({1}). Vortex is no longer installed - if that folder is deleted, these mods stop working.", left.Count, folder)
+            : Tf("{0} mod(s) in Data are only links to files in another folder ({1}). If that folder is deleted, these mods stop working.", left.Count, folder)) + "  ";
+        var link = Tr("Make them normal files");
+        if (bannerText.Text == text + link) return;
+        bannerText.Text = text + link;
+        bannerText.LinkArea = new LinkArea(text.Length, link.Length);
+    }
+
+    /// <summary>Leftover links become real files in Data: a copy of the file each points at replaces the link (the mod,
+    /// its place, tick and Nexus link stay).</summary>
+    async void MakeNormalFiles()
+    {
+        var left = mods.Where(LeftLink).ToList();
+        if (left.Count == 0) return;
+        if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (MessageBox.Show(this, Tf("Copy the {0} linked mod(s) into the Data folder as normal files ({1} in all)?\n\nEach link is replaced by a copy of the file it points at. The mods keep their place, tick and Nexus link.", left.Count, Kb(left.Sum(m => m.Size))),
+                Tr("Make links normal files"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        UseWaitCursor = true;
+        Enabled = false;
+        int done = 0;
+        try
+        {
+            foreach (var m in left)
+            {
+                var at = Path.Combine(game.DataFolder, m.Name);
+                var target = m.Target!;
+                await Task.Run(() =>
+                {
+                    var tmp = at + ".copying";
+                    File.Copy(target, tmp, true);
+                    File.Delete(at); // the link, not the file it points at
+                    File.Move(tmp, at);
+                });
+                m.Link = false;
+                m.Target = null;
+                done++;
+                log(Tf("{0}: now a normal file in Data (was a link to {1}).", m.Name, target));
+            }
+        }
+        catch (Exception ex)
+        {
+            log(Tr("Copy failed: ") + ex.Message);
+            MessageBox.Show(this, Tr("Copy failed: ") + ex.Message, Text);
+        }
+        finally { UseWaitCursor = false; Enabled = true; }
+        if (done == 0 || IsDisposed) return;
+        Saved = true;
+        Fill(Selection());
+    }
+
+
+    void Fill(Mod? select) => Fill(select == null ? new List<Mod>() : new List<Mod> { select });
+
+    /// <summary>Shows the list again, with these mods picked.</summary>
+    void Fill(List<Mod> select)
+    {
+        var first = select.Count > 0 ? select[0] : null;
         loading = true;
         list.BeginUpdate();
         // rows are updated in place when the count is the same (tick / move): clearing the list
@@ -390,29 +693,34 @@ sealed class ModManager : Form
         int n = 0, row = 0;
         foreach (var m in mods)
         {
-            string what = m.Name + (m.Own ? Tr("   (ESP Maker)") : "") + (m.Link || m.VortexOff ? Tr("   (Vortex)") : "");
+            string what = m.Name + (m.Own ? Tr("   (ESP Maker)") : "") + (m.Link && vortexHere || m.VortexOff ? Tr("   (Vortex)") : m.Link ? Tr("   (link)") : "");
             string info = m.VortexOff
                 ? m.On ? Tr("Turned on in Vortex on Save - Vortex adds it to the game when it deploys") : Tr("Off in Vortex - tick to turn it on")
+                : m.Broken ? Tf("Broken link: the file it points at is gone ({0})", m.Target ?? "?")
                 : m.Missing
                 ? m.FoundAt != null
                     ? Tf("Found in Data\\{0} - press Move to Data", Path.GetRelativePath(game.DataFolder, Path.GetDirectoryName(m.FoundAt)!))
                     : Tr("File not found in Data folder - untick to drop it from the list")
                 : Shares(m);
+            var up = ModUpdates.For(m.Name);
+            bool update = up?.State == ModUpdates.State.Update;
             var it = new ListViewItem(new[]
             {
                 m.On && !m.Missing ? (++n).ToString() : "",
                 what,
                 m.Missing ? "" : Kb(m.Size),
                 m.Missing ? "" : m.Changed.ToString("yyyy-MM-dd"),
+                up == null ? "" : update ? $"{up.InstalledVersion ?? "?"}  →  {up.NewVersion ?? "?"}" : up.InstalledVersion ?? Tr("linked"),
                 info,
             }) { Checked = m.On, Tag = m };
             // the whole row on hover: long names and notes don't fit their columns
-            it.ToolTipText = m.FoundAt != null
+            it.ToolTipText = (m.FoundAt != null
                 ? what + "\n" + info + "\n" + Tr("The game only loads archives that sit directly in the Data folder.")
-                : what + (info is "" or "..." ? "" : "\n" + info);
+                : what + (info is "" or "..." ? "" : "\n" + info)) + (m.Link && !m.Broken && m.Target != null ? "\n" + Tf("Link to {0}", m.Target) : "") + UpdateTip(up);
             Color? fc = m.VortexOff ? Ui.ToTheme(m.On ? Color.SteelBlue : Color.Gray)
-                : m.Missing ? Ui.ToTheme(Color.Firebrick)
-                : !m.On ? Ui.ToTheme(Color.Gray) : null;
+                : m.Missing || m.Broken ? Ui.ToTheme(Color.Firebrick)
+                : !m.On ? Ui.ToTheme(Color.Gray)
+                : update ? Ui.Accent : null;
             if (fc != null) it.ForeColor = fc.Value;
             if (reuse)
             {
@@ -422,22 +730,124 @@ sealed class ModManager : Form
                 old.Tag = m;
                 old.ToolTipText = it.ToolTipText;
                 old.ForeColor = fc ?? list.ForeColor;
-                if (m == select) { old.Selected = true; old.Focused = true; }
+                if (select.Contains(m)) { old.Selected = true; if (m == first) old.Focused = true; }
                 else if (old.Selected) old.Selected = false;
             }
             else
             {
                 list.Items.Add(it);
-                if (m == select) { it.Selected = true; it.Focused = true; }
+                if (select.Contains(m)) { it.Selected = true; if (m == first) it.Focused = true; }
             }
             row++;
         }
         list.EndUpdate();
         if (!reuse && top > 0 && top < list.Items.Count) list.TopItem = list.Items[top];
-        if (select != null && list.SelectedItems.Count > 0) list.SelectedItems[0].EnsureVisible();
-        moveToData.Enabled = Selected()?.FoundAt != null;
+        if (first != null && list.Items.Cast<ListViewItem>().FirstOrDefault(i => i.Tag == first) is { } fi) fi.EnsureVisible();
+        UpdateButtons();
+        UpdateBanner();
         loading = false;
         ShowNote();
+    }
+
+    /// <summary>The Nexus lines of a row's tooltip: which mod, and for an update its file, date and changelog.</summary>
+    static string UpdateTip(ModUpdates.Status? up)
+    {
+        if (up == null) return "";
+        var name = up.Mod?.Name is { Length: > 0 } nm ? nm : Tf("Nexus mod {0}", up.Source.ModId);
+        if (up.State != ModUpdates.State.Update)
+            return "\n" + (up.State == ModUpdates.State.Current ? Tf("{0} on Nexus: up to date", name) : Tf("{0} on Nexus: not checked yet", name));
+        var tip = "\n" + Tf("{0} on Nexus: update {1}", name, up.NewVersion ?? "?");
+        if (up.New is { } f)
+        {
+            tip += Tf(" - \"{0}\", uploaded {1:yyyy-MM-dd}", f.Name, DateTimeOffset.FromUnixTimeSeconds(f.Date).LocalDateTime);
+            if (f.Changelog is { Count: > 0 } log)
+                tip += "\n" + string.Join("\n", log.Distinct().Take(6).Select(l => "  • " + (l.Length > 90 ? l[..90] + "..." : l)));
+        }
+        return tip;
+    }
+
+    /// <summary>Reads the linked mods' files from Nexus (manual: always; else at most every few hours) and shows the result.</summary>
+    async Task CheckUpdates(bool manual)
+    {
+        var ids = ModUpdates.Linked(mods.Select(m => m.Name));
+        if (ids.Count == 0)
+        {
+            if (manual)
+                MessageBox.Show(this, Tr("None of these mods is linked to Nexus yet.\n\nMods installed here from a Nexus download (or by Vortex) are linked by themselves. For the others: pick one and press Link to Nexus..."),
+                    Tr("Check for updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        nexusNote = Tr("Checking Nexus for updates...");
+        ShowNote();
+        var error = await ModUpdates.Check(ids, manual);
+        if (IsDisposed) return;
+        nexusNote = error == null ? null : Tf("Couldn't check Nexus for updates: {0}", error);
+        if (error != null) log(nexusNote!);
+        else if (manual) log(Tf("Checked {0} mod(s) on Nexus: {1} update(s).", ids.Count, Updates().Count));
+        Fill(Selection());
+    }
+
+    List<(string Ba2, ModUpdates.Status Status)> Updates() =>
+        ModUpdates.Updates(mods.Where(m => !m.Missing || m.VortexOff).Select(m => m.Name));
+
+    void OpenNexusPage()
+    {
+        foreach (var id in Selection().Select(m => ModUpdates.SourceOf(m.Name)?.ModId).OfType<int>().Distinct().Take(8))
+            try { Process.Start(new ProcessStartInfo(ModUpdates.FilesUrl(id)) { UseShellExecute = true }); } catch { }
+    }
+
+    /// <summary>Links the picked mod (and its sibling archives, e.g. "X - Main" + "X - Textures") to a Nexus mod by hand.</summary>
+    async void LinkToNexus()
+    {
+        if (Selected() is not Mod m) { MessageBox.Show(this, Tr("Pick a mod in the list first."), Text); return; }
+        if (list.SelectedItems.Count > 1) { MessageBox.Show(this, Tr("Link to Nexus works on one mod at a time - pick just one."), Tr("Link to Nexus")); return; }
+        var now = ModUpdates.SourceOf(m.Name);
+        using var f = new Form
+        {
+            Text = Tr("Link to Nexus"), ShowIcon = false, MinimizeBox = false, MaximizeBox = false, FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(560, 170), Font = Font,
+        };
+        var head = new Label { Dock = DockStyle.Top, Height = 64, Padding = new Padding(12, 10, 12, 0),
+            Text = Tf("{0}: paste the mod's Nexus page address (or its number). Empty = not linked.\nThe mod's newest file on Nexus counts as the one you have - newer uploads then show as updates.", m.Name) };
+        var box = new TextBox { Dock = DockStyle.Top, Text = now != null ? $"https://www.nexusmods.com/fallout76/mods/{now.ModId}" : "" };
+        var mid = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(12, 6, 12, 0) };
+        mid.Controls.Add(box);
+        var ok = new Button { Text = Tr("OK"), AutoSize = true, Height = 34, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Tr("Cancel"), AutoSize = true, Height = 34, DialogResult = DialogResult.Cancel };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(12, 8, 12, 8) };
+        bar.Controls.AddRange(new Control[] { cancel, ok });
+        f.Controls.Add(mid);
+        f.Controls.Add(head);
+        f.Controls.Add(bar);
+        f.AcceptButton = ok;
+        f.CancelButton = cancel;
+        if (Ui.Dialog(f).ShowDialog(this) != DialogResult.OK) return;
+        int id = box.Text.Trim().Length == 0 ? 0 : ModUpdates.ParseModId(box.Text);
+        if (id == 0 && box.Text.Trim().Length > 0)
+        {
+            MessageBox.Show(this, Tr("That isn't a Fallout 76 Nexus mod address (like https://www.nexusmods.com/fallout76/mods/4445) or number."), Tr("Link to Nexus"));
+            return;
+        }
+        if (id > 0 && now?.ModId == id) return; // unchanged: keep what is known about the installed file
+        var names = Siblings(m);
+        ModUpdates.Link(names, id);
+        log(id > 0 ? Tf("Linked {0} to Nexus mod {1}.", string.Join(" + ", names), id) : Tf("{0}: no longer linked to Nexus.", string.Join(" + ", names)));
+        Fill(m);
+        if (id > 0) await CheckUpdates(false); // reads the new mod (the check skips mods it already knows)
+    }
+
+    /// <summary>The mod and the archives that belong with it ("X - Main.ba2" / "X - Textures.ba2", "X.ba2" / "X - Textures.ba2").</summary>
+    List<string> Siblings(Mod m)
+    {
+        static string Stem(string n)
+        {
+            var s = Path.GetFileNameWithoutExtension(n);
+            foreach (var suffix in new[] { " - Main", " - Textures" })
+                if (s.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return s[..^suffix.Length];
+            return s;
+        }
+        var stem = Stem(m.Name);
+        return mods.Where(o => o == m || (!o.Missing && Stem(o.Name).Equals(stem, StringComparison.OrdinalIgnoreCase))).Select(o => o.Name).ToList();
     }
 
     static string Kb(long b) => b >= 1 << 20 ? Tf("{0:0.0} MB", b / 1048576.0) : Tf("{0} KB", Math.Max(1, b / 1024));
@@ -470,19 +880,43 @@ sealed class ModManager : Form
     {
         var lines = new List<string>();
         if (GameData.GameRunning) lines.Add("Fallout 76 is running: a saved list is used the next time the game starts.");
-        if (mods.Any(m => m.Link)) lines.Add(Tr("Vortex manages some of these mods - when it deploys, it keeps only its own mods in the list. Use Hand to Vortex for the others."));
+        if (vortexHere && mods.Any(m => m.Link)) lines.Add(Tr("Vortex manages some of these mods - when it deploys, it keeps only its own mods in the list. Use Hand to Vortex for the others."));
+        if (nexusNote != null) lines.Add(nexusNote);
+        else if (ModUpdates.LastChecked is DateTime at && ModUpdates.Linked(mods.Select(m => m.Name)).Count > 0)
+        {
+            var ups = Updates().Count;
+            var when = at.ToLocalTime().ToString("g");
+            lines.Add(ups > 0 ? Tf("{0} mod(s) have an update on Nexus (checked {1}) - pick one and press Nexus page.", ups, when)
+                              : Tf("Mods linked to Nexus are up to date (checked {0}).", when));
+        }
         note.Text = string.Join("\n", lines);
         note.ForeColor = Ui.ToTheme(GameData.GameRunning ? Color.Firebrick : Color.DimGray);
     }
 
+    /// <summary>Moves the picked mods up / down (a block moves as one; ±the list's length = to the top / bottom).</summary>
     void Move(int by)
     {
-        if (Selected() is not Mod m) return;
-        int from = mods.IndexOf(m), to = Math.Clamp(from + by, 0, mods.Count - 1);
-        if (to == from) return;
-        mods.RemoveAt(from);
-        mods.Insert(to, m);
-        Fill(m);
+        var sel = Selection();
+        if (sel.Count == 0) return;
+        var before = mods.ToList();
+        if (Math.Abs(by) >= mods.Count)
+        {
+            mods.RemoveAll(sel.Contains);
+            mods.InsertRange(by < 0 ? 0 : mods.Count, sel);
+        }
+        else
+            for (int step = 0; step < Math.Abs(by); step++)
+                // a picked row swaps with the unpicked one next to it; a picked row already at the edge stays
+                if (by < 0)
+                {
+                    for (int i = 1; i < mods.Count; i++)
+                        if (sel.Contains(mods[i]) && !sel.Contains(mods[i - 1])) (mods[i], mods[i - 1]) = (mods[i - 1], mods[i]);
+                }
+                else
+                    for (int i = mods.Count - 2; i >= 0; i--)
+                        if (sel.Contains(mods[i]) && !sel.Contains(mods[i + 1])) (mods[i], mods[i + 1]) = (mods[i + 1], mods[i]);
+        if (mods.SequenceEqual(before)) return;
+        Fill(sel);
         Changed();
         list.Focus();
     }
@@ -497,17 +931,60 @@ sealed class ModManager : Form
     /// (Vortex's deploy adds them to the list itself).</summary>
     List<string> Current() => mods.Where(m => m.On && !(m.VortexOff && !original.Contains(m.Name, StringComparer.OrdinalIgnoreCase))).Select(m => m.Name).ToList();
 
-    /// <summary>Deletes the picked mod's file from Data for good and takes it out of the ini (after asking).</summary>
+    /// <summary>Deletes the picked mods (one: the questions below; several: one question listing them).</summary>
     void Delete()
     {
-        if (Selected() is not Mod m) { MessageBox.Show(this, Tr("Pick a mod in the list first."), Text); return; }
+        var sel = Selection();
+        if (sel.Count == 0) { MessageBox.Show(this, Tr("Pick a mod in the list first."), Text); return; }
+        if (sel.Count == 1) { Delete(sel[0]); return; }
+        var off = sel.Where(m => m.VortexOff).ToList();
+        var del = sel.Except(off).ToList();
+        if (del.Count == 0) { MessageBox.Show(this, Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", string.Join(", ", off.Select(m => m.Name))), Tr("Delete mod")); return; }
+        if (del.Any(m => !m.Missing) && GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        var inVortex = vortexHere ? del.Where(m => m.Link).ToList() : new List<Mod>();
+        if (inVortex.Count > 0 && Vortex.Running) { MessageBox.Show(this, Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
+        var names = string.Join("\n", del.Take(12).Select(m => "   " + m.Name + (m.Missing ? "" : $"  ({Kb(m.Size)})")))
+                    + (del.Count > 12 ? "\n   " + Tf("...and {0} more", del.Count - 12) : "");
+        var ask = Tf("Delete these {0} mods from the Data folder for good and take them out of {1}?\n\n{2}\n\nThis can't be undone.", del.Count, game.IniName, names);
+        if (inVortex.Count > 0) ask += "\n\n" + Tr("Vortex mods among them are turned off in Vortex too - they stay in its list (off); remove them there to delete them for good.");
+        if (off.Count > 0) ask += "\n\n" + Tf("Left out (already off in Vortex): {0}", string.Join(", ", off.Select(m => m.Name)));
+        if (MessageBox.Show(this, ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try
+        {
+            if (inVortex.Count > 0 && (vortex ??= Vortex.ReadMods()) is { } v)
+            {
+                var changes = inVortex.Select(m => Vortex.Owner(v.Mods, m.Name)).OfType<Vortex.Mod>().Select(o => o.Id).Distinct().Select(id => (id, false)).ToList();
+                if (changes.Count > 0 && !Vortex.SetEnabled(v.Profile, changes, log))
+                {
+                    MessageBox.Show(this, Tr("Vortex didn't take the change - nothing was deleted. Turn the mod off in Vortex instead."), Tr("Delete mod"));
+                    return;
+                }
+            }
+            game.Uninstall(del.Select(m => m.Name).ToArray(), log);
+            int at = mods.IndexOf(del[0]);
+            mods.RemoveAll(del.Contains);
+            original.RemoveAll(n => del.Any(m => m.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
+            Saved = true;
+            Fill(mods.Count == 0 ? null : mods[Math.Min(at, mods.Count - 1)]);
+            Changed();
+        }
+        catch (Exception ex)
+        {
+            log(Tr("Delete failed: ") + ex.Message);
+            MessageBox.Show(this, Tr("Delete failed: ") + ex.Message, Text);
+        }
+    }
+
+    /// <summary>Deletes one mod's file from Data for good and takes it out of the ini (after asking).</summary>
+    void Delete(Mod m)
+    {
         if (m.VortexOff) { MessageBox.Show(this, Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", m.Name), Tr("Delete mod")); return; }
         if (!m.Missing && GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         var ask = m.Missing
             ? Tf("{0} is not in Data. Take it out of {1}?", m.Name, game.IniName)
             : Tf("Delete {0} ({1}) from the Data folder for good and take it out of {2}?\n\nThis can't be undone.", m.Name, Kb(m.Size), game.IniName);
         Vortex.Mod? owner = null;
-        if (m.Link)
+        if (m.Link && vortexHere)
         {
             if (Vortex.Running) { MessageBox.Show(this, Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
             owner = vortex is { } v ? Vortex.Owner(v.Mods, m.Name) : null;
@@ -560,7 +1037,7 @@ sealed class ModManager : Form
             mods.RemoveAll(o => names.Contains(o.Name, StringComparer.OrdinalIgnoreCase));
             original.RemoveAll(n => names.Contains(n, StringComparer.OrdinalIgnoreCase));
             Saved = true;
-            Fill(null);
+            Fill((Mod?)null);
             Changed();
             Vortex.Install(zip, log);
         }
@@ -575,7 +1052,7 @@ sealed class ModManager : Form
     {
         var names = Current();
         // Vortex mods ticked on / off: the same in Vortex, or its next deploy undoes it
-        var flipped = mods.Where(m => (m.Link && m.On != original.Contains(m.Name, StringComparer.OrdinalIgnoreCase)) || (m.VortexOff && m.On)).ToList();
+        var flipped = mods.Where(m => (m.Link && vortexHere && m.On != original.Contains(m.Name, StringComparer.OrdinalIgnoreCase)) || (m.VortexOff && m.On)).ToList();
         if (flipped.Count > 0)
         {
             if (Vortex.Running)

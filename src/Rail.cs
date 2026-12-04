@@ -310,6 +310,8 @@ sealed class RailButton : Control
 {
     public string Icon = "";
     public int Count;
+    /// <summary>The badge is a notification (red, like a phone app's) rather than an amber count.</summary>
+    public bool Alert;
     public bool On;
     bool hover;
 
@@ -362,7 +364,7 @@ sealed class RailButton : Control
             using var bf = new Font(Loc.UiFont, 7.5f, FontStyle.Bold);
             var sz = TextRenderer.MeasureText(g, s, bf, Size.Empty, TextFormatFlags.NoPadding);
             var badge = new RectangleF(Width / 2f + Ui.S(4f), Ui.S(4f), sz.Width + Ui.S(9f), sz.Height + Ui.S(2f));
-            using var bb = new SolidBrush(Ui.Accent);
+            using var bb = new SolidBrush(Alert ? Color.FromArgb(220, 53, 69) : Ui.Accent);
             using var bp = Ui.Round(badge, badge.Height / 2);
             g.FillPath(bb, bp);
             TextRenderer.DrawText(g, s, bf, Rectangle.Round(badge), Color.White,

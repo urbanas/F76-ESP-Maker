@@ -97,7 +97,13 @@ static class Vortex
     public static bool Running => Process.GetProcessesByName("Vortex").Length > 0;
 
     /// <summary>A Vortex mod of Fallout 76: its id in Vortex, its .ba2 files and whether the active profile has it on.</summary>
-    public sealed record Mod(string Id, List<string> Archives, bool Enabled);
+    public sealed record Mod(string Id, List<string> Archives, bool Enabled)
+    {
+        /// <summary>The Nexus mod and file Vortex downloaded it from (null: not from Nexus).</summary>
+        public NexusSource? Nexus { get; init; }
+    }
+
+    public sealed record NexusSource(int ModId, int? FileId, string? Version, long Uploaded);
 
     /// <summary>Reads Vortex's Fallout 76 mods (Vortex must be closed; takes a few seconds - Vortex starts headless).
     /// Null when it can't be read.</summary>
@@ -113,6 +119,9 @@ static class Vortex
         string statePre = $"persistent.profiles.{profile}.modState.", en = ".enabled = ";
         var on = new Dictionary<string, bool>(StringComparer.Ordinal);
         var archives = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        // the Nexus attributes Vortex keeps per mod (for ModUpdates): id -> attribute -> value
+        string[] nexusAttrs = { "modId", "fileId", "version", "uploadedTimestamp" };
+        var nexus = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var l in lines)
         {
             int i;
@@ -121,8 +130,24 @@ static class Vortex
             else if (l.StartsWith(modPre, StringComparison.Ordinal) && (i = l.LastIndexOf(ba2, StringComparison.Ordinal)) > modPre.Length)
                 try { archives[l[modPre.Length..i]] = System.Text.Json.JsonSerializer.Deserialize<List<string>>(l[(i + ba2.Length)..]) ?? new(); }
                 catch { }
+            else if (l.StartsWith(modPre, StringComparison.Ordinal))
+                foreach (var attr in nexusAttrs)
+                {
+                    var key = ".attributes." + attr + " = ";
+                    if ((i = l.LastIndexOf(key, StringComparison.Ordinal)) <= modPre.Length) continue;
+                    var id = l[modPre.Length..i];
+                    if (!nexus.TryGetValue(id, out var d)) nexus[id] = d = new(StringComparer.Ordinal);
+                    d[attr] = l[(i + key.Length)..].Trim().Trim('"');
+                    break;
+                }
         }
-        return (profile, archives.Select(a => new Mod(a.Key, a.Value, on.TryGetValue(a.Key, out var e) && e)).ToList());
+        static NexusSource? Source(Dictionary<string, string>? d) =>
+            d != null && d.TryGetValue("modId", out var m) && int.TryParse(m, out var modId) && modId > 0
+                ? new NexusSource(modId, d.TryGetValue("fileId", out var f) && int.TryParse(f, out var fid) && fid > 0 ? fid : null,
+                    d.GetValueOrDefault("version"), d.TryGetValue("uploadedTimestamp", out var u) && long.TryParse(u, out var up) ? up : 0)
+                : null;
+        return (profile, archives.Select(a => new Mod(a.Key, a.Value, on.TryGetValue(a.Key, out var e) && e)
+            { Nexus = Source(nexus.GetValueOrDefault(a.Key)) }).ToList());
     }
 
     /// <summary>Turns mods on / off in Vortex's active profile (Vortex must be closed). Vortex's next deploy then

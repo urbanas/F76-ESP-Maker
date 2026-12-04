@@ -57,7 +57,9 @@ public sealed class MainForm : Form
     /// <summary>Which game install is used (Steam or Microsoft Store / Game Pass) - click to pick another.</summary>
     readonly ToolStripMenuItem gameItem = new(Tr("Game folder..."));
     /// <summary>Options: item list updates (Rules.cs) - check online at start, check now, load a file, and which ones are in use.</summary>
-    readonly ToolStripMenuItem onlineItem = new(Tr("Check online for item list updates at start")) { CheckOnClick = true };
+    /// <summary>The rail's Mods button: opens the mod manager; a red badge counts the mods with an update on Nexus.</summary>
+    readonly RailButton modsButton = new() { Icon = "mods", Dock = DockStyle.Fill, AccessibleName = "Mod manager", Alert = true };
+    readonly ToolStripMenuItem onlineItem = new(Tr("Check online at start (item list updates, mod updates on Nexus)")) { CheckOnClick = true };
     readonly ToolStripMenuItem rulesInfo = new() { Enabled = false };
     /// <summary>The link at the right of the status bar: "Restart to use them" after new item list updates, "Nexus page" for a
     /// new version.</summary>
@@ -214,7 +216,6 @@ public sealed class MainForm : Form
         // the rail's bottom: the mod manager (not a section, so it never shows as picked)
         var railBox = new Panel { Dock = DockStyle.Left, Width = rail.Width, BackColor = Ui.Panel };
         rail.Dock = DockStyle.Fill;
-        var modsButton = new RailButton { Icon = "mods", Dock = DockStyle.Fill, AccessibleName = "Mod manager" };
         modsButton.Set(Tr("Mods"), 0, false);
         modsButton.Click += (_, _) => OpenModManager();
         new ToolTip().SetToolTip(modsButton, Tr("Mod manager: turn the game's mods on / off and set their load order"));
@@ -678,7 +679,7 @@ public sealed class MainForm : Form
         notice.LinkClicked += (_, _) => noticeClick();
         onlineItem.Checked = settings.OnlineRules == true;
         onlineItem.CheckedChanged += (_, _) => { settings.OnlineRules = onlineItem.Checked; settings.Save(); };
-        onlineItem.ToolTipText = Tr("When ESP Maker starts, it downloads one text file with item list updates from GitHub. Nothing is sent.");
+        onlineItem.ToolTipText = Tr("When ESP Maker starts, it downloads one text file with item list updates from GitHub and asks Nexus Mods for the newest versions of your mods that come from Nexus (it sends only their Nexus mod numbers).");
         ShowRulesInfo();
         Controls.Add(menuBar); // added last: docks above everything
         Ui.ScaleTree(this); // built in 100 % pixels: to the screen's display scale
@@ -876,6 +877,17 @@ public sealed class MainForm : Form
         var mods = OwnMods();
         installState.Text = mods.Count == 0 ? Tr("Select what you want to find, then click \"Build & save\".") : Tr("In the game: ") + string.Join(", ", mods);
         installState.ForeColor = mods.Count == 0 ? Color.DimGray : Color.SeaGreen;
+        ShowModUpdateBadge();
+    }
+
+    /// <summary>The Mods button's badge: mods in Data with an update on Nexus, as the last check found (kept between starts).</summary>
+    void ShowModUpdateBadge()
+    {
+        int n = 0;
+        if (game != null)
+            try { n = ModUpdates.Updates(game.ModArchivesInData()).Count; } catch { }
+        modsButton.Set(Tr("Mods"), n, false);
+        modsButton.AccessibleDescription = n > 0 ? Tf("{0} mod update(s) on Nexus - open the mod manager", n) : null;
     }
 
     /// <summary>Another game install (e.g. the Microsoft Store version next to Steam's): remembered, then the app
@@ -1052,13 +1064,31 @@ public sealed class MainForm : Form
         if (Environment.GetCommandLineArgs().Length > 1) return; // dev and test commands never go online or ask
         if (settings.OnlineRules == null)
         {
-            bool yes = Box(Tr("Check online for item list updates when ESP Maker starts?\n\nIt downloads one small text file from GitHub - the lists of which models belong to which enemy, event and item - and sends nothing. Updates then arrive without a new version.\n\nYou can change this any time in Options."),
+            bool yes = Box(Tr("Check online for updates when ESP Maker starts?\n\nItem lists: it downloads one small text file from GitHub - the lists of which models belong to which enemy, event and item. Updates then arrive without a new version.\n\nMod updates: it asks Nexus Mods for the newest versions of your mods that come from Nexus, sending only their Nexus mod numbers.\n\nNothing else is sent. You can change this any time in Options."),
                            Text, MessageBoxButtons.YesNo) == DialogResult.Yes;
             onlineItem.Checked = yes; // saves the setting
             settings.OnlineRules = yes;
             settings.Save();
         }
-        if (settings.OnlineRules == true) _ = CheckRules(false);
+        if (settings.OnlineRules == true) { _ = CheckRules(false); _ = CheckModUpdates(); }
+    }
+
+    /// <summary>Updates on Nexus for the mods the game loads (ModUpdates: at most every few hours); a status bar link
+    /// opens the mod manager, where they are marked.</summary>
+    async Task CheckModUpdates()
+    {
+        if (game == null) return;
+        List<string> loaded;
+        try { loaded = game.ReadArchiveList(); } catch { return; }
+        var ids = ModUpdates.Linked(loaded);
+        if (ids.Count == 0) return;
+        var error = await ModUpdates.Check(ids, false);
+        if (error != null) { Log(Tf("Couldn't check Nexus for updates: {0}", error)); return; }
+        var ups = ModUpdates.Updates(loaded);
+        ShowModUpdateBadge();
+        if (ups.Count == 0) return;
+        Log(Tf("Mod updates on Nexus: {0}", string.Join(", ", ups.Select(u => $"{u.Status.Mod?.Name ?? u.Ba2} {u.Status.NewVersion}"))));
+        if (!notice.Visible) ShowNotice(Tf("{0} mod update(s) on Nexus - open the mod manager", ups.Count), OpenModManager);
     }
 
     /// <summary>One download of the item list updates; newer ones are saved and apply after a restart (status bar link).</summary>
@@ -3440,6 +3470,7 @@ public sealed class MainForm : Form
         if (game == null) { Box(Tr("Pick the game folder first (Options - Game folder...)."), Text); return; }
         using var f = Ui.Dialog(new ModManager(game, Font, Log, settings));
         f.ShowDialog(this);
+        ShowModUpdateBadge(); // updates checked or installed there
         if (!f.Saved) return;
         game.OwnInstalled.RemoveAll(n => !File.Exists(Path.Combine(game.DataFolder, n))); // deleted there
         ShowInstallState();

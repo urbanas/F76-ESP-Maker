@@ -23,10 +23,13 @@ static class ModInstall
         string file = Path.GetFileName(path);
         if (Path.GetExtension(path).Equals(".ba2", StringComparison.OrdinalIgnoreCase))
         {
-            if (!MayReplace(owner, game, file)) return done;
-            File.Copy(path, Path.Combine(game.DataFolder, file), true);
+            if (!MayReplace(owner, game, file, path, log)) return done;
+            var dest = Path.Combine(game.DataFolder, file);
+            if (Vortex.IsLink(dest)) File.Delete(dest); // a link: copying over it would write into the file it points at
+            File.Copy(path, dest, true);
             log(Tf("Installed {0} to {1}", file, game.DataFolder));
             done.Add(file);
+            ModUpdates.RecordDownload(path, done, log); // not from a Nexus download: an older Nexus record no longer fits
             return done;
         }
 
@@ -50,7 +53,7 @@ static class ModInstall
                 Tr("Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return done;
         }
-        var want = pick.Where(k => MayReplace(owner, game, Path.GetFileName(k))).ToHashSet(StringComparer.Ordinal);
+        var want = pick.Where(k => MayReplace(owner, game, Path.GetFileName(k), path, log)).ToHashSet(StringComparer.Ordinal);
         if (want.Count == 0) return done;
 
         // one pass through the archive: a solid .7z is slow to open entry by entry
@@ -67,17 +70,38 @@ static class ModInstall
             log(Tf("Installed {0} from {1}", name, file));
             done.Add(name);
         }
+        if (done.Count > 0) ModUpdates.RecordDownload(path, done, log); // a Nexus download: its updates show in the mod manager
         return done;
     }
 
-    static bool MayReplace(IWin32Window owner, GameData game, string name)
+    /// <summary>The .ba2 is already in Data: a newer version of the same Nexus mod replaces it without asking (an update);
+    /// the same or an older version, or a file ESP Maker knows nothing about, is asked about first.</summary>
+    static bool MayReplace(IWin32Window owner, GameData game, string name, string download, Action<string> log)
     {
         var at = Path.Combine(game.DataFolder, name);
         if (!File.Exists(at)) return true;
-        var link = new FileInfo(at).Attributes.HasFlag(FileAttributes.ReparsePoint)
-            ? Tr("\n\nIt is a Vortex mod: Vortex may put its own version back when it deploys.") : "";
-        return MessageBox.Show(owner, Tf("{0} is already in Data. Replace it with the one from the download?", name) + link,
-            Tr("Install mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        bool isLink = new FileInfo(at).Attributes.HasFlag(FileAttributes.ReparsePoint) && Vortex.ManagesGame; // a link Vortex left behind is just a file
+        var link = isLink ? Tr("\n\nIt is a Vortex mod: Vortex may put its own version back when it deploys.") : "";
+        var have = ModUpdates.SourceOf(name);
+        var got = ModUpdates.ParseDownloadName(download);
+        string question;
+        switch (ModUpdates.Compare(have, got))
+        {
+            case > 0:
+                log(Tf("Updating {0}: version {1} -> {2}", name, have!.Version ?? "?", got!.Version ?? "?"));
+                if (isLink) log(Tr("It is a Vortex mod: Vortex may put its own version back when it deploys."));
+                return true;
+            case 0:
+                question = Tf("{0} version {1} is already installed - the download is the same version. Install it again?", name, have!.Version ?? "?");
+                break;
+            case < 0:
+                question = Tf("{0} version {1} is installed - the download has the OLDER version {2}. Replace it anyway?", name, have!.Version ?? "?", got!.Version ?? "?");
+                break;
+            default:
+                question = Tf("{0} is already in Data. Replace it with the one from the download?", name);
+                break;
+        }
+        return MessageBox.Show(owner, question + link, Tr("Install mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     }
 
     /// <summary>Several .ba2 in one download: tick the ones to install (all ticked, but only the first of a repeated name).</summary>

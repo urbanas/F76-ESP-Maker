@@ -1,6 +1,31 @@
 ESP Maker - changes
 ===================
 
+2.10
+New
+- The Mod manager shows when your mods have an update on Nexus, like Vortex does. A new Version
+  column shows the version you have and the newer one (highlighted); hover a mod for the file
+  name, upload date and changelog. No Nexus account needed.
+- Mods installed with Install mod... from a Nexus download, and mods from Vortex, are linked to
+  Nexus by themselves. Link to Nexus... links any other mod (paste its Nexus page or number).
+- Check for updates and Nexus page (opens the mod's Files tab) buttons in the Mod manager, and a
+  notice at start when updates are waiting.
+- Installing a newer version of a mod you have replaces it without asking and keeps its place
+  and tick in the list. The same or an older version is asked about first.
+- The Mods button shows a red badge with the number of mods that have an update on Nexus.
+- Pick several mods in the Mod manager (Ctrl / Shift + click) to move, turn on / off or delete
+  them together. Right-click a mod for everything you can do with it.
+Changed
+- The online check at start (Options) now also asks Nexus Mods for the newest versions of your
+  mods that come from Nexus. It sends only their Nexus mod numbers; turn it off in Options.
+- The Mod manager has a toolbar over the list instead of a column of buttons down the side, so
+  Delete mod is no longer hidden at the default window size; the rarer actions are under More.
+  A picked mod keeps its colour (orange = update on Nexus).
+Fixed
+- After Vortex was uninstalled, the mods it had put in the game still showed as Vortex mods. They
+  are links into the folder Vortex leaves behind: the Mod manager now says so, and "Make them
+  normal files" copies the real files into Data, so they keep working if that folder is deleted.
+
 2.9.1
 Fixed
 - Changing the look of several items at once gave them all the first item's whole look (their
