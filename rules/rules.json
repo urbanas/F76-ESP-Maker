@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 22,
+  "version": 23,
   "minApp": "2.5",
-  "latestApp": "2.9.1",
-  "updated": "2026-12-03",
+  "latestApp": "2.10",
+  "updated": "2026-12-04",
   "changes": [
+    { "version": 23, "text": [ "ESP Maker 2.10 is out: the Mod manager shows which of your mods have an update on Nexus (no account needed), a red badge on the Mods button counts them, and you can pick several mods to move, turn on / off or delete together" ] },
     { "version": 22, "text": [ "ESP Maker 2.9.1 is out: changing the look of several items at once no longer resets their colours - only the setting you change goes to each item" ] },
     { "version": 21, "text": [ "ESP Maker 2.9 is out: robots shown whole in the 3D preview with linked shared parts, Ping / Pick-up zone / facing name on items with a moving part (Brain in a Jar), Pick-up zone Ball up to 30 m, and Bright no longer lights up other things using the same materials" ] },
     { "version": 20, "text": [ "EVENTS > Brain in a Jar can now have a Pick-up zone" ] },
@@ -583,14 +584,14 @@
               "atx\\clothes\\santabeard\\santabeardm.nif",
               "atx\\clothes\\santabeard\\santabeardfemale.nif"
             ],
-            "detail": "Santa suits & hats, Mrs. Claus dresses, elf outfits, snowflake pant suits, Santa beards · players wearing them glow too"
+            "detail": "Santa suits & hats, Mrs. Claus dresses, elf outfits, snowflake pant suits, Santa beards Â· players wearing them glow too"
           },
           {
             "name": "Holiday gifts",
             "models": [
               "atx\\setdressing\\giftboxes\\giftbox.nif"
             ],
-            "detail": "gifts on the ground (also waterlogged and handmade ones) · the Atlantic City gift-box clue lights up too"
+            "detail": "gifts on the ground (also waterlogged and handmade ones) Â· the Atlantic City gift-box clue lights up too"
           },
           {
             "name": "Gift wrap",
@@ -1027,7 +1028,7 @@
             "models": [
               "setdressing\\powerbox\\powerbox_activator.nif"
             ],
-            "detail": "Tax Evasion · a few power boxes elsewhere light up too"
+            "detail": "Tax Evasion Â· a few power boxes elsewhere light up too"
           },
           {
             "name": "Slot machines",
@@ -1035,7 +1036,7 @@
               "setdressing\\ac_slotmachines\\ac_slotmachine01.nif",
               "setdressing\\ac_slotmachines\\ac_slotmachine02.nif"
             ],
-            "detail": "Tax Evasion · every casino slot machine lights up, the game has no separate objective model"
+            "detail": "Tax Evasion Â· every casino slot machine lights up, the game has no separate objective model"
           },
           {
             "name": "Cap stash drop-off",
@@ -1071,7 +1072,7 @@
             "models": [
               "setdressing\\tunnelofloveprops\\tol_confetticannon.nif"
             ],
-            "detail": "The Most Sensational Game · Tunnel of Love's cannons too"
+            "detail": "The Most Sensational Game Â· Tunnel of Love's cannons too"
           },
           {
             "name": "Secret teddy bears",
@@ -1082,7 +1083,7 @@
               "setdressing\\teddybear\\toyteddybeardirty01_polar.nif",
               "setdressing\\teddybear\\toyteddybeardirty01_blue.nif"
             ],
-            "detail": "The Most Sensational Game · these teddy bears elsewhere light up too"
+            "detail": "The Most Sensational Game Â· these teddy bears elsewhere light up too"
           },
           {
             "name": "Muni Supplies",
@@ -1103,14 +1104,14 @@
             "models": [
               "setdressing\\firstaidkit\\firstaidkitvandalized.nif"
             ],
-            "detail": "The Human Condition · first aid kits elsewhere light up too"
+            "detail": "The Human Condition Â· first aid kits elsewhere light up too"
           },
           {
             "name": "Lost Dossiers",
             "models": [
               "setdressing\\office\\folderpapers02.nif"
             ],
-            "detail": "The Human Condition · these folders elsewhere light up too"
+            "detail": "The Human Condition Â· these folders elsewhere light up too"
           },
           {
             "name": "City Hall metal detectors",
@@ -1514,75 +1515,75 @@
   "translations": {
     "de": {
       "Nuked flora (Stable Flux)": "Verstrahlte Flora (Stabiler Flux)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen, die nur in Atombomben-Einschlagzonen wachsen (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ihre Ernte gibt rohen Flux, der an einer Chemiestation zu stabilem Flux wird. Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt.",
-      "Flux plants outside blast zones": "Flux-Pflanzen außerhalb von Einschlagzonen",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen außerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den Stürmen im Skyline Valley...). Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt."
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen, die nur in Atombomben-Einschlagzonen wachsen (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ihre Ernte gibt rohen Flux, der an einer Chemiestation zu stabilem Flux wird. Dieselben EintrÃ¤ge wie in Plants (all) - wÃ¤hlst du einen hier, ist er dort auch gewÃ¤hlt.",
+      "Flux plants outside blast zones": "Flux-Pflanzen auÃŸerhalb von Einschlagzonen",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen auÃŸerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den StÃ¼rmen im Skyline Valley...). Dieselben EintrÃ¤ge wie in Plants (all) - wÃ¤hlst du einen hier, ist er dort auch gewÃ¤hlt."
     },
     "es": {
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al recolectarlas obtienes flujo en bruto, que se convierte en flujo estable en una mesa de química. Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al recolectarlas obtienes flujo en bruto, que se convierte en flujo estable en una mesa de quÃ­mica. Las mismas entradas que en Plants (all): si eliges una aquÃ­, tambiÃ©n se elige allÃ­.",
       "Flux plants outside blast zones": "Plantas de flujo fuera de zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que tambiÃ©n pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de quÃ­mica (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquÃ­, tambiÃ©n se elige allÃ­."
     },
     "esmx": {
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al cosecharlas obtienes flujo en bruto, que se convierte en flujo estable en una estación de química. Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al cosecharlas obtienes flujo en bruto, que se convierte en flujo estable en una estaciÃ³n de quÃ­mica. Las mismas entradas que en Plants (all): si eliges una aquÃ­, tambiÃ©n se elige allÃ¡.",
       "Flux plants outside blast zones": "Plantas de flujo fuera de zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una estación de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que tambiÃ©n pueden dar flujo en bruto, que se convierte en flujo estable en una estaciÃ³n de quÃ­mica (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquÃ­, tambiÃ©n se elige allÃ¡."
     },
     "fr": {
-      "Nuked flora (Stable Flux)": "Flore irradiée (Flux stable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes qui ne poussent que dans les zones d'impact nucléaire (Blast Berry, Geiger Blossom, Gamma Dogwood...). Les récolter donne du flux brut, transformé en flux stable à un établi de chimie. Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas.",
-      "Flux plants outside blast zones": "Plantes à flux hors zones d'impact",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nucléaire dont la récolte peut aussi donner du flux brut, transformé en flux stable à un établi de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempêtes de Skyline Valley...). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
+      "Nuked flora (Stable Flux)": "Flore irradiÃ©e (Flux stable)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes qui ne poussent que dans les zones d'impact nuclÃ©aire (Blast Berry, Geiger Blossom, Gamma Dogwood...). Les rÃ©colter donne du flux brut, transformÃ© en flux stable Ã  un Ã©tabli de chimie. Les mÃªmes entrÃ©es que dans Plants (all) - en choisir une ici la choisit aussi lÃ -bas.",
+      "Flux plants outside blast zones": "Plantes Ã  flux hors zones d'impact",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nuclÃ©aire dont la rÃ©colte peut aussi donner du flux brut, transformÃ© en flux stable Ã  un Ã©tabli de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempÃªtes de Skyline Valley...). Les mÃªmes entrÃ©es que dans Plants (all) - en choisir une ici la choisit aussi lÃ -bas."
     },
     "it": {
       "Nuked flora (Stable Flux)": "Flora nuclearizzata (Flusso stabile)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Piante che crescono solo nelle zone d'impatto nucleare (Blast Berry, Geiger Blossom, Gamma Dogwood...). Raccoglierle dà flusso grezzo, trasformato in flusso stabile a un banco di chimica. Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Piante che crescono solo nelle zone d'impatto nucleare (Blast Berry, Geiger Blossom, Gamma Dogwood...). Raccoglierle dÃ  flusso grezzo, trasformato in flusso stabile a un banco di chimica. Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lÃ¬.",
       "Flux plants outside blast zones": "Piante di flusso fuori dalle zone d'impatto",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta può dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta puÃ² dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lÃ¬."
     },
     "ja": {
-      "Nuked flora (Stable Flux)": "核汚染植物 (安定フラックス)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンにだけ生える植物 (Blast Berry、Geiger Blossom、Gamma Dogwood など)。収穫すると未加工のフラックスが手に入り、ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。",
-      "Flux plants outside blast zones": "核爆発ゾーン外のフラックス植物",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンの外で、収穫すると未加工のフラックスも手に入る植物 (Flash Fern、Afterwind Vine、Skyline Valley の嵐の Lightning Flux など)。ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
+      "Nuked flora (Stable Flux)": "æ ¸æ±šæŸ“æ¤ç‰© (å®‰å®šãƒ•ãƒ©ãƒƒã‚¯ã‚¹)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "æ ¸çˆ†ç™ºã‚¾ãƒ¼ãƒ³ã«ã ã‘ç”Ÿãˆã‚‹æ¤ç‰© (Blast Berryã€Geiger Blossomã€Gamma Dogwood ãªã©)ã€‚åŽç©«ã™ã‚‹ã¨æœªåŠ å·¥ã®ãƒ•ãƒ©ãƒƒã‚¯ã‚¹ãŒæ‰‹ã«å…¥ã‚Šã€ã‚±ãƒŸã‚¹ãƒˆãƒªãƒ¼ã‚¹ãƒ†ãƒ¼ã‚·ãƒ§ãƒ³ã§å®‰å®šãƒ•ãƒ©ãƒƒã‚¯ã‚¹ã«ã§ãã¾ã™ã€‚Plants (all) ã¨åŒã˜é …ç›®ã§ã™ - ã“ã“ã§é¸ã¶ã¨ãã¡ã‚‰ã§ã‚‚é¸ã°ã‚Œã¾ã™ã€‚",
+      "Flux plants outside blast zones": "æ ¸çˆ†ç™ºã‚¾ãƒ¼ãƒ³å¤–ã®ãƒ•ãƒ©ãƒƒã‚¯ã‚¹æ¤ç‰©",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "æ ¸çˆ†ç™ºã‚¾ãƒ¼ãƒ³ã®å¤–ã§ã€åŽç©«ã™ã‚‹ã¨æœªåŠ å·¥ã®ãƒ•ãƒ©ãƒƒã‚¯ã‚¹ã‚‚æ‰‹ã«å…¥ã‚‹æ¤ç‰© (Flash Fernã€Afterwind Vineã€Skyline Valley ã®åµã® Lightning Flux ãªã©)ã€‚ã‚±ãƒŸã‚¹ãƒˆãƒªãƒ¼ã‚¹ãƒ†ãƒ¼ã‚·ãƒ§ãƒ³ã§å®‰å®šãƒ•ãƒ©ãƒƒã‚¯ã‚¹ã«ã§ãã¾ã™ã€‚Plants (all) ã¨åŒã˜é …ç›®ã§ã™ - ã“ã“ã§é¸ã¶ã¨ãã¡ã‚‰ã§ã‚‚é¸ã°ã‚Œã¾ã™ã€‚"
     },
     "ko": {
-      "Nuked flora (Stable Flux)": "핵 오염 식물 (안정 플럭스)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역에서만 자라는 식물 (Blast Berry, Geiger Blossom, Gamma Dogwood...). 수확하면 원료 플럭스를 얻고, 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다.",
-      "Flux plants outside blast zones": "핵 폭발 지역 밖의 플럭스 식물",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역 밖에서 수확해도 원료 플럭스를 얻을 수 있는 식물 (Flash Fern, Afterwind Vine, Skyline Valley 폭풍의 Lightning Flux...). 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다."
+      "Nuked flora (Stable Flux)": "í•µ ì˜¤ì—¼ ì‹ë¬¼ (ì•ˆì • í”ŒëŸ­ìŠ¤)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "í•µ í­ë°œ ì§€ì—­ì—ì„œë§Œ ìžë¼ëŠ” ì‹ë¬¼ (Blast Berry, Geiger Blossom, Gamma Dogwood...). ìˆ˜í™•í•˜ë©´ ì›ë£Œ í”ŒëŸ­ìŠ¤ë¥¼ ì–»ê³ , í™”í•™ ìž‘ì—…ëŒ€ì—ì„œ ì•ˆì • í”ŒëŸ­ìŠ¤ë¡œ ë§Œë“­ë‹ˆë‹¤. Plants (all)ê³¼ ê°™ì€ í•­ëª©ìž…ë‹ˆë‹¤ - ì—¬ê¸°ì„œ ì„ íƒí•˜ë©´ ê·¸ê³³ì—ì„œë„ ì„ íƒë©ë‹ˆë‹¤.",
+      "Flux plants outside blast zones": "í•µ í­ë°œ ì§€ì—­ ë°–ì˜ í”ŒëŸ­ìŠ¤ ì‹ë¬¼",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "í•µ í­ë°œ ì§€ì—­ ë°–ì—ì„œ ìˆ˜í™•í•´ë„ ì›ë£Œ í”ŒëŸ­ìŠ¤ë¥¼ ì–»ì„ ìˆ˜ ìžˆëŠ” ì‹ë¬¼ (Flash Fern, Afterwind Vine, Skyline Valley í­í’ì˜ Lightning Flux...). í™”í•™ ìž‘ì—…ëŒ€ì—ì„œ ì•ˆì • í”ŒëŸ­ìŠ¤ë¡œ ë§Œë“­ë‹ˆë‹¤. Plants (all)ê³¼ ê°™ì€ í•­ëª©ìž…ë‹ˆë‹¤ - ì—¬ê¸°ì„œ ì„ íƒí•˜ë©´ ê·¸ê³³ì—ì„œë„ ì„ íƒë©ë‹ˆë‹¤."
     },
     "pl": {
-      "Nuked flora (Stable Flux)": "Napromieniowana flora (Stabilny strumień)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny rosnące tylko w strefach wybuchu atomowego (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ich zbiór daje surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień. Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam.",
-      "Flux plants outside blast zones": "Rośliny strumienia poza strefami wybuchu",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny poza strefami wybuchu atomowego, których zbiór też może dać surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
+      "Nuked flora (Stable Flux)": "Napromieniowana flora (Stabilny strumieÅ„)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "RoÅ›liny rosnÄ…ce tylko w strefach wybuchu atomowego (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ich zbiÃ³r daje surowy strumieÅ„, z ktÃ³rego przy stole chemicznym powstaje stabilny strumieÅ„. Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam.",
+      "Flux plants outside blast zones": "RoÅ›liny strumienia poza strefami wybuchu",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "RoÅ›liny poza strefami wybuchu atomowego, ktÃ³rych zbiÃ³r teÅ¼ moÅ¼e daÄ‡ surowy strumieÅ„, z ktÃ³rego przy stole chemicznym powstaje stabilny strumieÅ„ (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
     },
     "ptbr": {
-      "Nuked flora (Stable Flux)": "Flora nuclear (Fluxo estável)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que só crescem em zonas de explosão nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Colhê-las dá fluxo bruto, transformado em fluxo estável numa estação de química. As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá.",
+      "Nuked flora (Stable Flux)": "Flora nuclear (Fluxo estÃ¡vel)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que sÃ³ crescem em zonas de explosÃ£o nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). ColhÃª-las dÃ¡ fluxo bruto, transformado em fluxo estÃ¡vel numa estaÃ§Ã£o de quÃ­mica. As mesmas entradas de Plants (all) - selecionar uma aqui tambÃ©m a seleciona lÃ¡.",
       "Flux plants outside blast zones": "Plantas de fluxo fora das zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosão nuclear cuja colheita também pode dar fluxo bruto, transformado em fluxo estável numa estação de química (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosÃ£o nuclear cuja colheita tambÃ©m pode dar fluxo bruto, transformado em fluxo estÃ¡vel numa estaÃ§Ã£o de quÃ­mica (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui tambÃ©m a seleciona lÃ¡."
     },
     "ru": {
-      "Nuked flora (Stable Flux)": "Облучённая флора (Стабильный флюс)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Растения, растущие только в зонах ядерного удара (Blast Berry, Geiger Blossom, Gamma Dogwood...). Их сбор даёт сырой флюс, из которого на химической станции делают стабильный флюс. Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там.",
-      "Flux plants outside blast zones": "Растения с флюсом вне зон удара",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения вне зон ядерного удара, сбор которых тоже может дать сырой флюс, из которого на химической станции делают стабильный флюс (Flash Fern, Afterwind Vine, Lightning Flux из бурь Skyline Valley...). Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там."
+      "Nuked flora (Stable Flux)": "ÐžÐ±Ð»ÑƒÑ‡Ñ‘Ð½Ð½Ð°Ñ Ñ„Ð»Ð¾Ñ€Ð° (Ð¡Ñ‚Ð°Ð±Ð¸Ð»ÑŒÐ½Ñ‹Ð¹ Ñ„Ð»ÑŽÑ)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Ð Ð°ÑÑ‚ÐµÐ½Ð¸Ñ, Ñ€Ð°ÑÑ‚ÑƒÑ‰Ð¸Ðµ Ñ‚Ð¾Ð»ÑŒÐºÐ¾ Ð² Ð·Ð¾Ð½Ð°Ñ… ÑÐ´ÐµÑ€Ð½Ð¾Ð³Ð¾ ÑƒÐ´Ð°Ñ€Ð° (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ð˜Ñ… ÑÐ±Ð¾Ñ€ Ð´Ð°Ñ‘Ñ‚ ÑÑ‹Ñ€Ð¾Ð¹ Ñ„Ð»ÑŽÑ, Ð¸Ð· ÐºÐ¾Ñ‚Ð¾Ñ€Ð¾Ð³Ð¾ Ð½Ð° Ñ…Ð¸Ð¼Ð¸Ñ‡ÐµÑÐºÐ¾Ð¹ ÑÑ‚Ð°Ð½Ñ†Ð¸Ð¸ Ð´ÐµÐ»Ð°ÑŽÑ‚ ÑÑ‚Ð°Ð±Ð¸Ð»ÑŒÐ½Ñ‹Ð¹ Ñ„Ð»ÑŽÑ. Ð¢Ðµ Ð¶Ðµ Ð¿ÑƒÐ½ÐºÑ‚Ñ‹, Ñ‡Ñ‚Ð¾ Ð¸ Ð² Plants (all) - Ð²Ñ‹Ð±Ð¾Ñ€ Ð·Ð´ÐµÑÑŒ Ð²Ñ‹Ð±Ð¸Ñ€Ð°ÐµÑ‚ Ð¸Ñ… Ð¸ Ñ‚Ð°Ð¼.",
+      "Flux plants outside blast zones": "Ð Ð°ÑÑ‚ÐµÐ½Ð¸Ñ Ñ Ñ„Ð»ÑŽÑÐ¾Ð¼ Ð²Ð½Ðµ Ð·Ð¾Ð½ ÑƒÐ´Ð°Ñ€Ð°",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Ð Ð°ÑÑ‚ÐµÐ½Ð¸Ñ Ð²Ð½Ðµ Ð·Ð¾Ð½ ÑÐ´ÐµÑ€Ð½Ð¾Ð³Ð¾ ÑƒÐ´Ð°Ñ€Ð°, ÑÐ±Ð¾Ñ€ ÐºÐ¾Ñ‚Ð¾Ñ€Ñ‹Ñ… Ñ‚Ð¾Ð¶Ðµ Ð¼Ð¾Ð¶ÐµÑ‚ Ð´Ð°Ñ‚ÑŒ ÑÑ‹Ñ€Ð¾Ð¹ Ñ„Ð»ÑŽÑ, Ð¸Ð· ÐºÐ¾Ñ‚Ð¾Ñ€Ð¾Ð³Ð¾ Ð½Ð° Ñ…Ð¸Ð¼Ð¸Ñ‡ÐµÑÐºÐ¾Ð¹ ÑÑ‚Ð°Ð½Ñ†Ð¸Ð¸ Ð´ÐµÐ»Ð°ÑŽÑ‚ ÑÑ‚Ð°Ð±Ð¸Ð»ÑŒÐ½Ñ‹Ð¹ Ñ„Ð»ÑŽÑ (Flash Fern, Afterwind Vine, Lightning Flux Ð¸Ð· Ð±ÑƒÑ€ÑŒ Skyline Valley...). Ð¢Ðµ Ð¶Ðµ Ð¿ÑƒÐ½ÐºÑ‚Ñ‹, Ñ‡Ñ‚Ð¾ Ð¸ Ð² Plants (all) - Ð²Ñ‹Ð±Ð¾Ñ€ Ð·Ð´ÐµÑÑŒ Ð²Ñ‹Ð±Ð¸Ñ€Ð°ÐµÑ‚ Ð¸Ñ… Ð¸ Ñ‚Ð°Ð¼."
     },
     "zhhans": {
-      "Nuked flora (Stable Flux)": "核爆植物 (稳定通量)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "只生长在核爆区的植物（Blast Berry、Geiger Blossom、Gamma Dogwood……）。采集可得到原始通量，在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。",
-      "Flux plants outside blast zones": "核爆区外的通量植物",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆区外、采集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 风暴中的 Lightning Flux……），在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。"
+      "Nuked flora (Stable Flux)": "æ ¸çˆ†æ¤ç‰© (ç¨³å®šé€šé‡)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "åªç”Ÿé•¿åœ¨æ ¸çˆ†åŒºçš„æ¤ç‰©ï¼ˆBlast Berryã€Geiger Blossomã€Gamma Dogwoodâ€¦â€¦ï¼‰ã€‚é‡‡é›†å¯å¾—åˆ°åŽŸå§‹é€šé‡ï¼Œåœ¨åŒ–å­¦å·¥ä½œå°å¯åˆ¶æˆç¨³å®šé€šé‡ã€‚ä¸Ž Plants (all) ä¸­çš„æ¡ç›®ç›¸åŒ - åœ¨è¿™é‡Œé€‰ä¸­ï¼Œé‚£é‡Œä¹Ÿä¼šé€‰ä¸­ã€‚",
+      "Flux plants outside blast zones": "æ ¸çˆ†åŒºå¤–çš„é€šé‡æ¤ç‰©",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "æ ¸çˆ†åŒºå¤–ã€é‡‡é›†ä¹Ÿå¯èƒ½å¾—åˆ°åŽŸå§‹é€šé‡çš„æ¤ç‰©ï¼ˆFlash Fernã€Afterwind Vineã€Skyline Valley é£Žæš´ä¸­çš„ Lightning Fluxâ€¦â€¦ï¼‰ï¼Œåœ¨åŒ–å­¦å·¥ä½œå°å¯åˆ¶æˆç¨³å®šé€šé‡ã€‚ä¸Ž Plants (all) ä¸­çš„æ¡ç›®ç›¸åŒ - åœ¨è¿™é‡Œé€‰ä¸­ï¼Œé‚£é‡Œä¹Ÿä¼šé€‰ä¸­ã€‚"
     },
     "zhhant": {
-      "Nuked flora (Stable Flux)": "核爆植物 (穩定通量)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "只生長在核爆區的植物（Blast Berry、Geiger Blossom、Gamma Dogwood……）。採集可得到原始通量，在化學工作台可製成穩定通量。與 Plants (all) 中的項目相同 - 在這裡選取，那裡也會選取。",
-      "Flux plants outside blast zones": "核爆區外的通量植物",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆區外、採集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 風暴中的 Lightning Flux……），在化學工作台可製成穩定通量。與 Plants (all) 中的項目相同 - 在這裡選取，那裡也會選取。"
+      "Nuked flora (Stable Flux)": "æ ¸çˆ†æ¤ç‰© (ç©©å®šé€šé‡)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "åªç”Ÿé•·åœ¨æ ¸çˆ†å€çš„æ¤ç‰©ï¼ˆBlast Berryã€Geiger Blossomã€Gamma Dogwoodâ€¦â€¦ï¼‰ã€‚æŽ¡é›†å¯å¾—åˆ°åŽŸå§‹é€šé‡ï¼Œåœ¨åŒ–å­¸å·¥ä½œå°å¯è£½æˆç©©å®šé€šé‡ã€‚èˆ‡ Plants (all) ä¸­çš„é …ç›®ç›¸åŒ - åœ¨é€™è£¡é¸å–ï¼Œé‚£è£¡ä¹Ÿæœƒé¸å–ã€‚",
+      "Flux plants outside blast zones": "æ ¸çˆ†å€å¤–çš„é€šé‡æ¤ç‰©",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "æ ¸çˆ†å€å¤–ã€æŽ¡é›†ä¹Ÿå¯èƒ½å¾—åˆ°åŽŸå§‹é€šé‡çš„æ¤ç‰©ï¼ˆFlash Fernã€Afterwind Vineã€Skyline Valley é¢¨æš´ä¸­çš„ Lightning Fluxâ€¦â€¦ï¼‰ï¼Œåœ¨åŒ–å­¸å·¥ä½œå°å¯è£½æˆç©©å®šé€šé‡ã€‚èˆ‡ Plants (all) ä¸­çš„é …ç›®ç›¸åŒ - åœ¨é€™è£¡é¸å–ï¼Œé‚£è£¡ä¹Ÿæœƒé¸å–ã€‚"
     }
   }
 }
