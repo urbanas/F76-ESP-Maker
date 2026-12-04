@@ -70,6 +70,16 @@ public sealed class MainForm : Form
     /// at the end of the search box that opens them as a menu.</summary>
     readonly FilterButton filterChips = new(Tr("All"), Tr("Selected"), Tr("Own look"), Tr("Has parts")) { Selected = 0, Dock = DockStyle.Right };
     int ListFilter => Math.Max(0, filterChips.Selected);
+    /// <summary>"In: ..." next to the search box: narrows a search to a section or a category (only shown while searching).</summary>
+    readonly ScopeButton scopeButton = new() { Dock = DockStyle.Right, Visible = false };
+    /// <summary>The categories (English names) a list that mixes categories is narrowed to - from the "In:" button or the
+    /// Category column's menu; empty = all. Cleared when a category or view is picked in the tree.</summary>
+    readonly HashSet<string> catFilter = new(StringComparer.Ordinal);
+    /// <summary>The categories in the list before <see cref="catFilter"/> (search hits, Your picks, a section), with how
+    /// many rows each: for the "In:" button and the Category column's menu. In the tree's order.</summary>
+    List<(Category Cat, int Count)> catHits = new();
+    /// <summary>The list mixes categories (a search, Your picks, a whole section): the Category column shows and filters.</summary>
+    bool MixedList => search.Text.Trim().Length > 0 || IsPicks || CurrentSection != null;
     /// <summary>Under the list when several rows are picked: what to do with all of them.</summary>
     readonly FlowLayoutPanel bulkBar = new() { Dock = DockStyle.Bottom, Height = 36, Visible = false, WrapContents = false, Padding = new Padding(2, 3, 0, 0) };
     readonly Label bulkCount = new() { AutoSize = true, Font = new Font(Loc.UiFont, 9.5f, FontStyle.Bold), Margin = new Padding(4, 7, 10, 0), UseMnemonic = false };
@@ -515,10 +525,20 @@ public sealed class MainForm : Form
         };
         list.SelectedIndexChanged += (_, _) => { if (!filling) { pickTimer.Stop(); pickTimer.Start(); } };
         new ToolTip().SetToolTip(filterChips, Tr("Show: all, only selected, only own looks, or only items with parts"));
-        // docked from the last added: the funnel at the right, a gap, the search box fills the rest
+        new ToolTip().SetToolTip(scopeButton, Tr("Search only in a section or category (e.g. berry in Plants)"));
+        // docked from the last added: the funnel at the right, a gap, "In: ..." (while searching), a gap, the search box fills the rest
         top.Controls.Add(search);
         top.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 6 });
+        top.Controls.Add(scopeButton);
+        top.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 6 });
         top.Controls.Add(filterChips);
+        scopeButton.Picked += scope =>
+        {
+            catFilter.Clear();
+            if (scope.StartsWith("cat:")) catFilter.Add(scope[4..]);
+            else if (scope.StartsWith("sec:")) catFilter.UnionWith(cats.Where(c => c.Section == scope[4..]).Select(c => c.Name));
+            keepShown.Clear(); FillList();
+        };
         // several rows picked: one bar for all of them
         Button BulkButton(string text, Action act)
         {
@@ -548,11 +568,12 @@ public sealed class MainForm : Form
                 TickShown(HeaderTick() != CheckState.Checked);
                 return;
             }
+            // the Category column (shown when the list mixes categories): a menu to sort or to show only some categories
+            if (e.Column == 1 && MixedList) { CategoryColumnMenu(); return; }
             if (sortCol != e.Column) (sortCol, sortDesc) = (e.Column, false);
             else if (!sortDesc) sortDesc = true;
             else sortCol = -1;
-            for (int i = 0; i < list.Columns.Count; i++)
-                list.Columns[i].Text = ColumnNames[i] + (i == sortCol ? (sortDesc ? "  ▼" : "  ▲") : "");
+            ColumnTexts();
             FillList();
         };
         list.Resize += (_, _) => { if (list.Columns.Count > 3) list.Columns[3].Width = -2; };
@@ -704,10 +725,16 @@ public sealed class MainForm : Form
         search.Width = Ui.S(230);
         var searchTimer = new System.Windows.Forms.Timer { Interval = 250 };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); FillList(); ShowInspector(); };
-        search.TextChanged += (_, _) => { searchTimer.Stop(); if (!clearingSearch) searchTimer.Start(); };
+        search.TextChanged += (_, _) =>
+        {
+            searchTimer.Stop();
+            if (clearingSearch) return;
+            if (search.Text.Trim().Length == 0) catFilter.Clear(); // the search emptied: its narrowing goes with it
+            searchTimer.Start();
+        };
         // picking a category ends a search: back to that category's list (also when clicking the one already picked)
-        void ClearSearch() { clearingSearch = true; search.Text = ""; clearingSearch = false; searchTimer.Stop(); }
-        categoryPicked = () => { keepShown.Clear(); ClearSearch(); filterChips.Selected = 0; ShowCategory(); FillList(); ShowInspector(); };
+        void ClearSearch() { clearingSearch = true; search.Text = ""; clearingSearch = false; searchTimer.Stop(); catFilter.Clear(); }
+        categoryPicked = () => { keepShown.Clear(); catFilter.Clear(); ClearSearch(); filterChips.Selected = 0; ShowCategory(); FillList(); ShowInspector(); };
         catTree.AfterSelect += (_, e) =>
         {
             if (switchingRoot) return;
@@ -1965,6 +1992,18 @@ public sealed class MainForm : Form
             bool In(string n) => words.All(w => n.Contains(w, StringComparison.OrdinalIgnoreCase));
             src = src.Where(e => e.SearchNames.Any(In) || e.EditorIds?.Any(In) == true);
         }
+        // narrowed to some categories ("In:" button / Category column): count each category's rows first, for their menus
+        bool mixed = MixedList;
+        var hits = src.ToList();
+        if (mixed)
+        {
+            var counts = hits.GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count());
+            catHits = cats.Where(c => counts.ContainsKey(c.Name)).Select(c => (c, counts[c.Name])).ToList();
+        }
+        else catHits = new();
+        src = mixed && catFilter.Count > 0 ? hits.Where(e => catFilter.Contains(e.Category)) : hits;
+        UpdateScopeButton(q.Length > 0);
+        ColumnTexts();
         // the filter chips: each with how many of what's shown it keeps
         var scope = src.ToList();
         bool Sel(Entry e) => Leaves(e).Any(x => project.Selected.Contains(x.Id)) || keepShown.Contains(e.Id);
@@ -2011,7 +2050,7 @@ public sealed class MainForm : Form
             return li;
         }
         // a search: the categories whose name matches come first (a click opens one), then the items
-        if (q.Length > 0 && ListFilter == 0)
+        if (q.Length > 0 && ListFilter == 0 && catFilter.Count == 0)
         {
             var qw = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             foreach (var c in ShownCats.Where(c => qw.All(w => c.Name.Contains(w, StringComparison.OrdinalIgnoreCase)) || qw.All(w => c.Shown.Contains(w, StringComparison.OrdinalIgnoreCase))))
@@ -2063,7 +2102,81 @@ public sealed class MainForm : Form
         list.RefreshHeader(); // its tick box is for the rows shown now
         if (Ui.Dark) ThemeRows();
         listInfo.Text = (all.Count > MaxShown ? Tf("Showing the first {0:N0} of {1:N0} - type in the search box to narrow it down.", MaxShown, all.Count)
-                      : Tf("{0:N0} shown. Hover an item to see what else shares its model.", all.Count));
+                      : Tf("{0:N0} shown. Hover an item to see what else shares its model.", all.Count))
+                      + (mixed && catFilter.Count > 0 ? Tf(" Only in: {0} (click the Category column to change).", ScopeName()) : "");
+    }
+
+    /// <summary>The narrowing in words: a section's title when it is a whole section, a category's name, or "3 categories".</summary>
+    string ScopeName()
+    {
+        if (catFilter.Count == 1) return Loc.Name(catFilter.First());
+        var sec = cats.Select(c => c.Section).Distinct().FirstOrDefault(s => catFilter.SetEquals(cats.Where(c => c.Section == s).Select(c => c.Name)));
+        return sec != null ? Title(sec) : Tf("{0} categories", catFilter.Count);
+    }
+
+    /// <summary>"In: ..." beside the search box: shown while searching; its menu has All, then each section with hits and its
+    /// categories (with how many hits).</summary>
+    void UpdateScopeButton(bool searching)
+    {
+        scopeButton.Visible = searching;
+        if (!searching) return;
+        var opts = new List<ScopeButton.Option> { new(Tf("All  ({0:N0})", catHits.Sum(h => h.Count)), "", false, catFilter.Count == 0) };
+        foreach (var sec in catHits.GroupBy(h => h.Cat.Section))
+        {
+            var secCats = cats.Where(c => c.Section == sec.Key).Select(c => c.Name);
+            opts.Add(new(Tf("{0}  ({1:N0})", Title(sec.Key), sec.Sum(h => h.Count)), "sec:" + sec.Key, false, catFilter.Count > 1 && catFilter.SetEquals(secCats)));
+            foreach (var (c, n) in sec)
+                opts.Add(new(Tf("{0}  ({1:N0})", c.Shown, n), "cat:" + c.Name, true, catFilter.Count == 1 && catFilter.Contains(c.Name)));
+        }
+        scopeButton.Set(opts, catFilter.Count == 0 ? Tr("In: all") : Tr("In: ") + ScopeName(), catFilter.Count > 0);
+    }
+
+    /// <summary>The column headers: the sort arrow, and the Category column's "▾" (a menu) and "(filtered)" while narrowed.</summary>
+    void ColumnTexts()
+    {
+        if (list.Columns.Count < 4) return;
+        for (int i = 0; i < list.Columns.Count; i++)
+        {
+            var t = ColumnNames[i];
+            if (i == 1 && MixedList) t += (catFilter.Count > 0 ? Tr(" (filtered)") : "") + " ▾";
+            t += i == sortCol ? (sortDesc ? "  ▼" : "  ▲") : "";
+            if (list.Columns[i].Text != t) list.Columns[i].Text = t;
+        }
+    }
+
+    /// <summary>The Category column clicked: sort by it, or tick the categories to show (with how many rows each). The menu
+    /// stays open while ticking; the list follows each tick.</summary>
+    void CategoryColumnMenu()
+    {
+        var menu = new ContextMenuStrip { Font = list.Font };
+        void Sort(bool desc) { (sortCol, sortDesc) = (1, desc); ColumnTexts(); FillList(); }
+        menu.Items.Add(new ToolStripMenuItem(Tr("Sort A to Z"), null, (_, _) => Sort(false)) { Checked = sortCol == 1 && !sortDesc });
+        menu.Items.Add(new ToolStripMenuItem(Tr("Sort Z to A"), null, (_, _) => Sort(true)) { Checked = sortCol == 1 && sortDesc });
+        menu.Items.Add(new ToolStripSeparator());
+        var allItem = new ToolStripMenuItem(Tf("All categories  ({0:N0})", catHits.Sum(h => h.Count))) { Checked = catFilter.Count == 0 };
+        menu.Items.Add(allItem);
+        var catItems = new List<ToolStripMenuItem>();
+        foreach (var (c, n) in catHits)
+        {
+            var it = new ToolStripMenuItem(Tf("{0}  ({1:N0})", c.Shown, n)) { Tag = c.Name, Checked = catFilter.Contains(c.Name) };
+            catItems.Add(it);
+            menu.Items.Add(it);
+        }
+        void Apply()
+        {
+            allItem.Checked = catFilter.Count == 0;
+            foreach (var it in catItems) it.Checked = catFilter.Contains((string)it.Tag!);
+            keepShown.Clear(); FillList();
+        }
+        allItem.Click += (_, _) => { catFilter.Clear(); Apply(); };
+        foreach (var it in catItems)
+            it.Click += (_, _) => { var n = (string)it.Tag!; if (!catFilter.Remove(n)) catFilter.Add(n); Apply(); };
+        // ticking a category keeps the menu open (to tick several); a sort or a click outside closes it
+        menu.Closing += (_, e) => { if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && menu.Items.Cast<ToolStripItem>().Any(i => i.Selected && (i == allItem || catItems.Contains(i)))) e.Cancel = true; };
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        // under the Category header
+        int x = list.Columns.Cast<ColumnHeader>().Where(c => c.DisplayIndex < list.Columns[1].DisplayIndex).Sum(c => c.Width);
+        menu.Show(list, new Point(x, Ui.S(24)));
     }
 
     /// <summary>The rows in the header-click order: name; category; own looks first, then by the look's text;
@@ -3909,7 +4022,17 @@ public sealed class MainForm : Form
             var pie = list.Items.Cast<ListViewItem>().Select(li => li.Tag).OfType<Entry>().ToList();
             Check(pie.Any(x => x.Category == Catalog.CampItemsName) &&pie.All(x => x.ItemNames.Append(x.Name).Any(n => n.Contains("Pumpkin Pie Stand", StringComparison.OrdinalIgnoreCase))),
                   $"search: words in one name, Pumpkin Pie Stand in CAMP items ({cats.First(x => x.Name == Catalog.CampItemsName).Entries.Count} entries; {string.Join(", ", pie.Select(x => x.Category).Distinct())})");
+            search.Text = "berry"; FillList();
+            int berryAll = list.Items.Cast<ListViewItem>().Count(li => li.Tag is Entry);
+            Check(catHits.Any(h => h.Cat.Name == "Plants (all)") && catHits.Count > 1,
+                  $"search scope: berry hits in {catHits.Count} categories ({string.Join(", ", catHits.Select(h => h.Cat.Name + " " + h.Count))})");
+            catFilter.Add("Plants (all)"); FillList();
+            var berryPlants = list.Items.Cast<ListViewItem>().Select(li => li.Tag).ToList();
+            Check(berryPlants.Count > 0 && berryPlants.Count < berryAll && berryPlants.All(t => t is Entry { Category: "Plants (all)" }),
+                  $"search scope: berry in Plants (all) only: {berryPlants.Count} of {berryAll} rows, no category rows");
+            Check(list.Columns[1].Text.Contains("▾") && listInfo.Text.Contains(Loc.Name("Plants (all)")), "search scope: Category header and the line under the list say it is narrowed");
             search.Text = ""; FillList();
+            Check(catFilter.Count == 0, "search scope: emptying the search ends the narrowing");
             Check(list.Columns[1].Width == 0, "in a category: category column hidden");
             list.SelectedItems.Clear(); ShowInspector();
             Check(inspCat == bosses, "nothing picked again: back to the category");

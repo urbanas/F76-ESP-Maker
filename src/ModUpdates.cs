@@ -63,6 +63,8 @@ static class ModUpdates
         public Dictionary<string, Source> Sources { get; set; } = new();
         public DateTime? Checked { get; set; }
         public Dictionary<int, NexusMod> Mods { get; set; } = new();
+        /// <summary>Loose files (paths in Data) that came with a .ba2 from the same download: deleted with it.</summary>
+        public Dictionary<string, List<string>> Loose { get; set; } = new();
     }
 
     static readonly object gate = new();
@@ -78,6 +80,7 @@ static class ModUpdates
             store ??= new();
             store.Sources = new(store.Sources ?? new(), StringComparer.OrdinalIgnoreCase);
             store.Mods ??= new();
+            store.Loose = new(store.Loose ?? new(), StringComparer.OrdinalIgnoreCase);
             return store;
         }
     }
@@ -136,6 +139,35 @@ static class ModUpdates
             Save();
         }
         if (src != null) log(Tf("Nexus mod {0}, version {1}: ESP Maker shows when it has an update.", src.ModId, src.Version));
+    }
+
+    /// <summary>The loose files installed with these .ba2 (one download): replaces the older record (an update).</summary>
+    public static void RecordLoose(IEnumerable<string> ba2Names, IReadOnlyList<string> files)
+    {
+        lock (gate)
+        {
+            foreach (var n in ba2Names)
+                if (files.Count > 0) Data.Loose[n] = files.ToList();
+                else Data.Loose.Remove(n);
+            Save();
+        }
+    }
+
+    /// <summary>Loose files that came with this .ba2 and no other installed one (paths in Data).</summary>
+    public static List<string> LooseOf(string ba2, IEnumerable<string> keep)
+    {
+        lock (gate)
+        {
+            if (!Data.Loose.TryGetValue(ba2, out var files)) return new();
+            var others = Data.Loose.Where(kv => !kv.Key.Equals(ba2, StringComparison.OrdinalIgnoreCase) && keep.Contains(kv.Key, StringComparer.OrdinalIgnoreCase))
+                .SelectMany(kv => kv.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return files.Where(f => !others.Contains(f)).ToList();
+        }
+    }
+
+    public static void ForgetLoose(IEnumerable<string> ba2Names)
+    {
+        lock (gate) { foreach (var n in ba2Names) Data.Loose.Remove(n); Save(); }
     }
 
     /// <summary>Is a download newer than what is installed? 1 newer, 0 the same, -1 older, null = can't tell (nothing

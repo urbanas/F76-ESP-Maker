@@ -1,6 +1,21 @@
 ESP Maker - changes
 ===================
 
+2.10.1
+New
+- Install mod... (or dragging a download onto the Mod manager) now installs the whole mod, not
+  only its .ba2: settings files and loose files such as Interface\*.swf go into Data with their
+  folders. A tick list shows them first; a settings file you already have starts unticked, so
+  your own settings are kept. Mods with no .ba2 at all (loose Interface files) install too.
+- Files that can't go into Data (a .dll for the game folder, other option folders) are listed
+  after the install, so nothing is left out without you knowing. Readmes and pictures are skipped.
+- Loose Interface files only load when Fallout76Custom.ini lists the folder: ESP Maker offers to
+  add it (sResourceDataDirsFinal).
+- Deleting a mod in the Mod manager also deletes the loose files it brought along (they are
+  listed in the question first).
+- Narrow a search to one section or category: the "In:" button next to the search box (e.g. berry
+  in Plants), or click the Category column of a search to pick categories or sort.
+
 2.10
 New
 - The Mod manager shows when your mods have an update on Nexus, like Vortex does. A new Version

@@ -948,6 +948,8 @@ sealed class ModManager : Form
         var ask = Tf("Delete these {0} mods from the Data folder for good and take them out of {1}?\n\n{2}\n\nThis can't be undone.", del.Count, game.IniName, names);
         if (inVortex.Count > 0) ask += "\n\n" + Tr("Vortex mods among them are turned off in Vortex too - they stay in its list (off); remove them there to delete them for good.");
         if (off.Count > 0) ask += "\n\n" + Tf("Left out (already off in Vortex): {0}", string.Join(", ", off.Select(m => m.Name)));
+        var loose = ModInstall.LooseOf(del.Select(m => m.Name), mods.Except(del).Select(m => m.Name));
+        ask += ModInstall.LooseNote(loose);
         if (MessageBox.Show(this, ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
@@ -961,6 +963,7 @@ sealed class ModManager : Form
                 }
             }
             game.Uninstall(del.Select(m => m.Name).ToArray(), log);
+            ModInstall.RemoveLoose(game, del.Select(m => m.Name), loose, log);
             int at = mods.IndexOf(del[0]);
             mods.RemoveAll(del.Contains);
             original.RemoveAll(n => del.Any(m => m.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
@@ -992,6 +995,8 @@ sealed class ModManager : Form
                 ? Tf("{0} is a Vortex mod. Turn it off in Vortex and take it out of the game?\n\nIt stays in Vortex's mod list (off) - remove it there to delete it for good.", m.Name)
                 : ask + Tr("\n\nThis is a Vortex mod: deleting removes only Vortex's link, and Vortex puts it back when it deploys. To get rid of it, remove it in Vortex instead.");
         }
+        var loose = ModInstall.LooseOf(new[] { m.Name }, mods.Where(o => o != m).Select(o => o.Name));
+        ask += ModInstall.LooseNote(loose);
         if (MessageBox.Show(this, ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
@@ -1001,6 +1006,7 @@ sealed class ModManager : Form
                 return;
             }
             game.Uninstall(new[] { m.Name }, log);
+            ModInstall.RemoveLoose(game, new[] { m.Name }, loose, log);
             int at = mods.IndexOf(m);
             mods.Remove(m);
             original.RemoveAll(n => n.Equals(m.Name, StringComparison.OrdinalIgnoreCase));

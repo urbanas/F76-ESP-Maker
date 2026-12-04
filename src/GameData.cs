@@ -235,6 +235,46 @@ public sealed class GameData
         log(Tf("Saved the mod list in {0} ({1} on).", IniName, names.Count));
     }
 
+    static readonly Regex DirsLine = new(@"^\s*sResourceDataDirsFinal\s*=(.*)$", RegexOptions.IgnoreCase);
+    static List<string> DirsOn(string line) => DirsLine.Match(line).Groups[1].Value.Split(',').Select(s => s.Trim().TrimEnd('\\', '/')).Where(s => s.Length > 0).ToList();
+
+    /// <summary>Loose files in Data load only from the folders the ini lists in sResourceDataDirsFinal: which of these
+    /// top folders (e.g. "Interface") aren't listed.</summary>
+    public List<string> LooseFoldersMissing(IEnumerable<string> folders)
+    {
+        var have = File.Exists(IniPath) ? File.ReadAllLines(IniPath, IniEncoding()).Where(l => DirsLine.IsMatch(l)).SelectMany(DirsOn).ToList() : new();
+        return folders.Distinct(StringComparer.OrdinalIgnoreCase).Where(f => !have.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>Adds folders to sResourceDataDirsFinal (every such line; one is added under [Archive] if there is none).</summary>
+    public void AddLooseFolders(IReadOnlyList<string> folders, Action<string> log)
+    {
+        if (!File.Exists(IniPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(IniPath)!);
+            File.WriteAllLines(IniPath, new[] { "[Archive]", "sResourceDataDirsFinal=", "bInvalidateOlderFiles=1" });
+        }
+        var encoding = IniEncoding();
+        var lines = File.ReadAllLines(IniPath, encoding).ToList();
+        string Text(List<string> dirs) => "sResourceDataDirsFinal=" + string.Join(", ", dirs.Select(d => d.ToUpperInvariant() + "\\"));
+        var at = Enumerable.Range(0, lines.Count).Where(i => DirsLine.IsMatch(lines[i])).ToList();
+        foreach (int i in at)
+        {
+            var dirs = DirsOn(lines[i]);
+            dirs.AddRange(folders.Where(f => !dirs.Contains(f, StringComparer.OrdinalIgnoreCase)));
+            lines[i] = Text(dirs);
+        }
+        if (at.Count == 0)
+        {
+            int arch = lines.FindIndex(l => l.Trim().Equals("[Archive]", StringComparison.OrdinalIgnoreCase));
+            if (arch < 0) { lines.Add("[Archive]"); arch = lines.Count - 1; }
+            lines.Insert(arch + 1, Text(folders.ToList()));
+        }
+        File.Copy(IniPath, IniPath + ".modmanager-backup", true);
+        File.WriteAllLines(IniPath, lines, encoding);
+        log(Tf("Added {0} to sResourceDataDirsFinal in {1}.", string.Join(", ", folders), IniName));
+    }
+
     /// <summary>Removes the archives from Data and from the ini list.</summary>
     public void Uninstall(IReadOnlyList<string> names, Action<string> log)
     {

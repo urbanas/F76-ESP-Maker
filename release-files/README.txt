@@ -32,7 +32,8 @@ The app finds the game by itself. If it can't, it asks for the folder:
 
 HOW TO USE
 1. Pick a section in the bar on the far left, then a category - or search (Ctrl+K jumps to any
-   category or item). Select what you want to find.
+   category or item). Select what you want to find. "In:" next to the search box narrows a search
+   to one section or category (or click the search's Category column).
 2. Choose the look in the look editor on the right (the "Look" tab or Ctrl+L opens and closes
    it). Click the category for its look, an item for its own look (or click its Look cell); the
    editor follows the row you pick, and arrow keys move through the list. "Detach" floats it
@@ -65,7 +66,10 @@ folder - tick to turn it on or off, drag to change the load order (lower wins), 
 change the same files, delete a mod. Pick several (Ctrl / Shift + click) to move, turn on / off or
 delete them together; right-click a mod for everything you can do with it. Your ini is backed up
 before saving. "Install mod..." (or drag
-a downloaded .zip / .7z / .rar / .ba2 onto the list) puts a downloaded mod into Data for you.
+a downloaded .zip / .7z / .rar / .ba2 onto the list) puts a downloaded mod into Data for you -
+its .ba2 and its loose files (settings, Interface files) after a tick list; a settings file you
+already have starts unticked, so yours is kept. Files for elsewhere (a .dll for the game folder)
+are listed, not installed. Deleting a mod also deletes the loose files it brought along.
 Vortex users: Vortex removes mods copied in by hand from the game's mod list when it deploys, so
 "Build & save" and "Install mod..." hand your mod to Vortex instead (confirm the install in
 Vortex). "Hand to Vortex" in the Mod manager does the same for a mod already in Data.

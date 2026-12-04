@@ -1021,3 +1021,78 @@ sealed class Chip : Control, Ui.ISelfSized
                               TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 }
+
+/// <summary>Narrows a search to one section or category: "In: all" while off; a menu of the sections and categories
+/// with hits (and how many), under the button. Shown only while searching; MainForm keeps the state.</summary>
+sealed class ScopeButton : Control, Ui.ISelfSized
+{
+    /// <summary>A menu line: its text, the scope it picks ("" = everywhere, "sec:NAME", "cat:NAME"), indented (a category
+    /// under its section), ticked (in use).</summary>
+    public readonly record struct Option(string Text, string Scope, bool Indent, bool Checked);
+    List<Option> options = new();
+    bool hover, active;
+    string label = Loc.Tr("In: all");
+    public event Action<string>? Picked;
+
+    public ScopeButton()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        Cursor = Cursors.Hand;
+        AccessibleName = Loc.Tr("Search in");
+        Fit();
+    }
+
+    /// <summary>The menu's lines for the search now, the button's text, and whether a narrowing is on (lit).</summary>
+    public void Set(List<Option> opts, string shown, bool on)
+    {
+        options = opts;
+        if (label == shown && active == on) return;
+        label = shown; active = on; Fit(); Invalidate();
+    }
+
+    int Arrow => Ui.S(12);
+    void Fit() => Width = Math.Min(Ui.S(220), TextRenderer.MeasureText(label, Font).Width + Arrow + Ui.S(16));
+    protected override void OnFontChanged(EventArgs e) { Fit(); base.OnFontChanged(e); }
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Open(); base.OnMouseClick(e); }
+    protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode is Keys.Enter or Keys.Space or Keys.Down) { Open(); e.Handled = true; } base.OnKeyDown(e); }
+
+    void Open()
+    {
+        var menu = new ContextMenuStrip { Font = Font };
+        foreach (var o in options)
+        {
+            var scope = o.Scope;
+            var it = new ToolStripMenuItem((o.Indent ? "      " : "") + o.Text, null, (_, _) => Picked?.Invoke(scope)) { Checked = o.Checked };
+            if (!o.Indent && o.Scope.Length > 0) it.Font = new Font(Font, FontStyle.Bold);
+            menu.Items.Add(it);
+            if (o.Scope.Length == 0) menu.Items.Add(new ToolStripSeparator()); // "All" first, then the sections
+        }
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Show(this, new Point(Width - menu.PreferredSize.Width, Height));
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Parent?.BackColor ?? Ui.Panel);
+        var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+        using (var path = Ui.Round(r, Ui.S(4f)))
+        {
+            using (var bg = new SolidBrush(active ? Ui.LitBack : hover ? Ui.Hover : Ui.Window)) g.FillPath(bg, path);
+            using var pen = new Pen(Focused || active ? Ui.Accent : Ui.Line);
+            g.DrawPath(pen, path);
+        }
+        var fg = active ? Ui.LitText : Ui.Fg;
+        TextRenderer.DrawText(g, label, Font, new Rectangle(Ui.S(6), 0, Width - Arrow - Ui.S(8), Height), fg,
+                              TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        // the drop-down arrow
+        float s = Ui.S(7f), x = Width - Arrow - Ui.S(2) + (Arrow - s) / 2f, y = (Height - s / 2f) / 2f;
+        using var arrow = new SolidBrush(fg);
+        g.FillPolygon(arrow, new PointF[] { new(x, y), new(x + s, y), new(x + s / 2f, y + s / 2f) });
+    }
+}

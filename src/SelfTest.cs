@@ -921,6 +921,78 @@ public static class SelfTest
             Check(List() == "sResourceArchive2List=A.ba2", "no ini: made with the list");
             Check(g.ModArchivesInData().All(n => !n.StartsWith("SeventySix - ")), "Data scan skips the game's own archives");
 
+            log.Add("install from a download: loose files");
+            {
+                string Zip(string name, params (string Path, string Text)[] files)
+                {
+                    var z = Path.Combine(sandbox, "dl", name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(z)!);
+                    if (File.Exists(z)) File.Delete(z);
+                    using var arc = System.IO.Compression.ZipFile.Open(z, System.IO.Compression.ZipArchiveMode.Create);
+                    foreach (var (p, t) in files) using (var w = new StreamWriter(arc.CreateEntry(p).Open())) w.Write(t);
+                    return z;
+                }
+                string D(string rel) => Path.Combine(data, rel);
+                string Dirs() => File.ReadAllLines(ini).FirstOrDefault(l => l.StartsWith("sResourceDataDirsFinal", StringComparison.OrdinalIgnoreCase)) ?? "(none)";
+                int Asked() => ModInstall.TestTold.Count(t => t.Contains("sResourceDataDirsFinal"));
+                ModInstall.TestAnswer = _ => true;
+                try
+                {
+                    Reset("[Archive]\r\nsResourceDataDirsFinal=STRINGS\\\r\nsResourceArchive2List=Other.ba2\r\n");
+                    var hud = Zip("Cool HUD 990001 1.0 2026-12-01T10-00Z abcDEF123.zip", ("Cool HUD/Data/CoolHud.ba2", "ba2 v1"), ("Cool HUD/Data/Interface/coolhud.swf", "swf v1"),
+                        ("Cool HUD/Data/coolhud.ini", "defaults"), ("Cool HUD/readme.txt", "read me"), ("Cool HUD/dxgi.dll", "dll"));
+                    var got = ModInstall.Install(null!, g, hud, quiet);
+                    Check(got.SequenceEqual(new[] { "CoolHud.ba2" }) && File.ReadAllText(D("CoolHud.ba2")) == "ba2 v1", ".ba2 from the Data folder installed");
+                    Check(File.ReadAllText(D(@"Interface\coolhud.swf")) == "swf v1" && File.ReadAllText(D("coolhud.ini")) == "defaults", "loose files keep their folders in Data");
+                    Check(!File.Exists(D("readme.txt")) && !File.Exists(D("dxgi.dll")) && !File.Exists(Path.Combine(folder, "dxgi.dll")), "readme and .dll not copied anywhere");
+                    Check(ModInstall.TestTold.Any(t => t.Contains("dxgi.dll") && t.Contains("Fallout76.exe")), "the .dll is named as not installed, with the game-folder hint");
+                    Check(Dirs() == @"sResourceDataDirsFinal=STRINGS\, INTERFACE\", "Yes: INTERFACE added to the ini: " + Dirs());
+                    Check(ModUpdates.LooseOf("CoolHud.ba2", Array.Empty<string>()).Count == 2, "loose files remembered with the mod");
+
+                    log.Add("same mod again, own settings in Data");
+                    File.WriteAllText(D("coolhud.ini"), "my settings");
+                    int asked = Asked();
+                    var hud2 = Zip("Cool HUD 990001 1.1 2026-12-02T10-00Z abcDEF124.zip", ("Cool HUD/Data/CoolHud.ba2", "ba2 v2"), ("Cool HUD/Data/Interface/coolhud.swf", "swf v2"), ("Cool HUD/Data/coolhud.ini", "defaults 2"));
+                    ModInstall.Install(null!, g, hud2, quiet);
+                    Check(File.ReadAllText(D("CoolHud.ba2")) == "ba2 v2" && File.ReadAllText(D(@"Interface\coolhud.swf")) == "swf v2", "update: archive and swf replaced");
+                    Check(File.ReadAllText(D("coolhud.ini")) == "my settings", "update: the user's settings file kept (starts unticked)");
+                    Check(Asked() == asked, "folder already listed: not asked again");
+                    var gone = ModInstall.LooseOf(new[] { "CoolHud.ba2" }, Array.Empty<string>());
+                    Check(gone.Count == 2, "kept settings file still counts as the mod's");
+                    ModInstall.RemoveLoose(g, new[] { "CoolHud.ba2" }, gone, quiet);
+                    Check(!File.Exists(D("coolhud.ini")) && !Directory.Exists(D("Interface")), "delete: loose files and the emptied folder gone");
+                    Check(ModUpdates.LooseOf("CoolHud.ba2", Array.Empty<string>()).Count == 0, "delete: record forgotten");
+
+                    log.Add("loose-only mod (no .ba2)");
+                    Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
+                    var loader = Zip("HUD Loader.zip", ("HUD Loader/Interface/hudmenu.swf", "swf"), ("HUD Loader/hudloader.ini", "cfg"), ("HUD Loader/README.txt", "r"));
+                    got = ModInstall.Install(null!, g, loader, quiet);
+                    Check(got.Count == 0 && File.Exists(D(@"Interface\hudmenu.swf")) && File.Exists(D("hudloader.ini")) && !File.Exists(D("README.txt")), "found by its Interface folder, installed");
+                    Check(ModInstall.TestTold.Any(t => t.StartsWith("Installed 2 file") && t.Contains("hudmenu.swf")), "tells what it installed (nothing shows in the list)");
+                    var lines = File.ReadAllLines(ini);
+                    Check(lines[1] == @"sResourceDataDirsFinal=INTERFACE\" && lines[0] == "[Archive]", "no dirs line: added under [Archive]");
+                    Directory.Delete(D("Interface"), true);
+
+                    log.Add("answers No / Cancel");
+                    Reset("[Archive]\r\nsResourceDataDirsFinal=STRINGS\\\r\n");
+                    ModInstall.TestAnswer = t => !t.Contains("sResourceDataDirsFinal");
+                    ModInstall.Install(null!, g, loader, quiet);
+                    Check(File.Exists(D(@"Interface\hudmenu.swf")) && Dirs() == @"sResourceDataDirsFinal=STRINGS\", "No to the ini question: files in, ini unchanged");
+                    Directory.Delete(D("Interface"), true);
+                    Reset();
+                    ModInstall.TestAnswer = t => !t.Contains("Tick the ones to copy");
+                    got = ModInstall.Install(null!, g, hud, quiet);
+                    Check(got.Count == 0 && Directory.GetFiles(data, "*", SearchOption.AllDirectories).Length == 0, "Cancel on the tick list: nothing installed");
+                }
+                finally
+                {
+                    ModInstall.TestAnswer = null;
+                    ModUpdates.ForgetLoose(new[] { "CoolHud.ba2" });
+                    ModUpdates.Link(new[] { "CoolHud.ba2" }, 0);
+                    if (Directory.Exists(D("Interface"))) Directory.Delete(D("Interface"), true);
+                }
+            }
+
             log.Add("failures");
             Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
             File.WriteAllText(Path.Combine(data, "Mine.ba2"), "old");
@@ -1080,6 +1152,17 @@ static class ModUpdatesTest
         Ok(ModUpdates.SourceOf("t-eh.ba2") is { Version: "1.0.17", Via: "download" } && ModUpdates.SourceOf("t-ehv.ba2") is { Version: "1.0.16", Via: "vortex" },
            "Vortex record only for Vortex's own files");
         ModUpdates.Link(new[] { "t-eh.ba2", "t-ehv.ba2" }, 0);
+
+        // install from a download: where the loose files go (Data folder, .ba2 folder, game folder like Interface)
+        string Rels(ModInstall.Plan p) => string.Join("|", p.Data.Select(l => l.Rel).OrderBy(s => s, StringComparer.Ordinal));
+        var p1 = ModInstall.Sort(new[] { "Mod/Data/Interface/hud.swf", "Mod/Data/MyMod.ini", "Mod/dxgi.dll", "Mod/readme.txt" }, new[] { "Mod/Data/MyMod.ba2" }, new[] { "Mod/Data/MyMod.ba2" }, null);
+        Ok(Rels(p1) == @"Interface\hud.swf|MyMod.ini" && p1.Elsewhere.SequenceEqual(new[] { @"Mod\dxgi.dll" }) && p1.Docs == 1, "Data folder in the download; .dll for the game folder; readme left out");
+        var p2 = ModInstall.Sort(new[] { "A/conf.ini", "B/conf.ini", "Readme.md", "A/shot.png" }, new[] { "A/m.ba2", "B/m.ba2" }, new[] { "A/m.ba2" }, null);
+        Ok(Rels(p2) == "conf.ini" && p2.Elsewhere.SequenceEqual(new[] { @"B\conf.ini" }) && p2.Docs == 2, "option folders: only the picked .ba2's folder");
+        var p3 = ModInstall.Sort(new[] { "HUDModLoader/Interface/hudmenu.swf", "HUDModLoader/HUDModLoader.ini", "HUDModLoader/README.txt" }, new string[0], new string[0], null);
+        Ok(Rels(p3) == @"HUDModLoader.ini|Interface\hudmenu.swf" && p3.Docs == 1, "loose-only mod found by its Interface folder");
+        var p4 = ModInstall.Sort(new[] { "../evil.ini", "fomod/ModuleConfig.xml", "x.ini" }, new[] { "x.ba2" }, new[] { "x.ba2" }, null);
+        Ok(Rels(p4) == "x.ini" && p4.Elsewhere.Count == 2, "unsafe paths and fomod left out");
         Ok(ModUpdates.ParseModId("https://www.nexusmods.com/fallout76/mods/4445?tab=files") == 4445 && ModUpdates.ParseModId(" 811 ") == 811
            && ModUpdates.ParseModId("https://www.nexusmods.com/skyrim/mods/12") == 0, "mod page address");
 
