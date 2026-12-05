@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 24,
+  "version": 25,
   "minApp": "2.5",
   "latestApp": "2.10.1",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "changes": [
+    { "version": 25, "text": [ "New in EVENTS > Campfire Tales: Camper's diary (journal), Occult tomes, Astronomy books and Camper's lunchbox - all can have a Pick-up zone, so you can take the journal without opening the locker" ] },
     { "version": 24, "text": [ "ESP Maker 2.10.1 is out: Install mod now installs settings and loose Interface files too (your own settings file is kept) and lists anything it can't install, and the new In: button narrows a search to one section or category" ] },
     { "version": 23, "text": [ "ESP Maker 2.10 is out: the Mod manager shows which of your mods have an update on Nexus (no account needed), a red badge on the Mods button counts them, and you can pick several mods to move, turn on / off or delete together" ] },
     { "version": 22, "text": [ "ESP Maker 2.9.1 is out: changing the look of several items at once no longer resets their colours - only the setting you change goes to each item" ] },
@@ -989,6 +990,34 @@
               "dlc04\\setdressing\\telescope\\dlc04_telescope.nif"
             ],
             "detail": ""
+          },
+          {
+            "name": "Camper's diary (journal)",
+            "models": [
+              "props\\diary\\diary_02.nif"
+            ],
+            "detail": "the journal in a cabin locker; a few other diaries share this model"
+          },
+          {
+            "name": "Occult tomes",
+            "models": [
+              "setdressing\\booksclean\\prewarbookstacksm03.nif"
+            ],
+            "detail": ""
+          },
+          {
+            "name": "Astronomy books",
+            "models": [
+              "setdressing\\booksclean\\prewarbookstacksm02.nif"
+            ],
+            "detail": "a couple of other book stacks share this model"
+          },
+          {
+            "name": "Camper's lunchbox",
+            "models": [
+              "setdressing\\lunchboxkids\\lunchboxkids01.nif"
+            ],
+            "detail": "kids' lunchboxes elsewhere light up too"
           }
         ]
       },
@@ -1474,7 +1503,11 @@
     ],
     "entries": [
       "event:gleaming depths (raid):fuel canister",
-      "event:brain in a jar:brain in a jar"
+      "event:brain in a jar:brain in a jar",
+      "event:campfire tales:camper's diary (journal)",
+      "event:campfire tales:occult tomes",
+      "event:campfire tales:astronomy books",
+      "event:campfire tales:camper's lunchbox"
     ],
     "block": []
   },
@@ -1500,7 +1533,8 @@
       "harvestGives": "^Raw .+ Flux$",
       "match": "\\\\florarad| / ",
       "skip": "\\\\thistle01\\.nif$",
-      "note": "blast zone = a nuked model (florarad...) or the nuked twin of an ordinary plant on one model (Mutfruit / Fission Fruit); not the thistle: its model is every ordinary thistle (user 2026-11-19)"
+      "givesColors": { "Crimson": "#FF2A2A", "Cobalt": "#00E5FF", "Fluorescent": "#FFFFFF", "Violet": "#A040FF", "Yellowcake": "#FFE11A" },
+      "note": "givesColors: each plant in the colour of its flux, Fluorescent white, Cobalt cyan (Nexus user request 2026-12-05); blast zone = a nuked model (florarad...) or the nuked twin of an ordinary plant on one model (Mutfruit / Fission Fruit); not the thistle: its model is every ordinary thistle (user 2026-11-19)"
     },
     {
       "name": "Flux plants outside blast zones",
@@ -1510,6 +1544,7 @@
       "from": "Plants (all)",
       "harvestGives": "^Raw .+ Flux$",
       "skip": "\\\\florarad| / |\\\\thistle01\\.nif$",
+      "givesColors": { "Crimson": "#FF2A2A", "Cobalt": "#00E5FF", "Fluorescent": "#FFFFFF", "Violet": "#A040FF", "Yellowcake": "#FFE11A" },
       "note": "flux plants that are not blast-zone ones (Skyline Valley storms...), user 2026-11-19"
     }
   ],
