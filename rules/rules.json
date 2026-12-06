@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 26,
+  "version": 27,
   "minApp": "2.5",
   "latestApp": "2.11",
   "updated": "2026-12-06",
   "changes": [
+    { "version": 27, "text": [ "New: ENEMIES > Players' pets - CAMP pets (cats, dogs, radhogs, deathclaws) in every look, yours and other players'" ] },
     { "version": 26, "text": [ "ESP Maker 2.11 is out: a Pip-Boy map - see where your picks are found and mark them on your in-game Pip-Boy map with icons - plus a Settings window, your own output folder and colours for the flux plants" ] },
     { "version": 25, "text": [ "New in EVENTS > Campfire Tales: Camper's diary (journal), Occult tomes, Astronomy books and Camper's lunchbox - all can have a Pick-up zone, so you can take the journal without opening the locker" ] },
     { "version": 24, "text": [ "ESP Maker 2.10.1 is out: Install mod now installs settings and loose Interface files too (your own settings file is kept) and lists anything it can't install, and the new In: button narrows a search to one section or category" ] },
@@ -590,14 +591,14 @@
               "atx\\clothes\\santabeard\\santabeardm.nif",
               "atx\\clothes\\santabeard\\santabeardfemale.nif"
             ],
-            "detail": "Santa suits & hats, Mrs. Claus dresses, elf outfits, snowflake pant suits, Santa beards Ã‚Â· players wearing them glow too"
+            "detail": "Santa suits & hats, Mrs. Claus dresses, elf outfits, snowflake pant suits, Santa beards · players wearing them glow too"
           },
           {
             "name": "Holiday gifts",
             "models": [
               "atx\\setdressing\\giftboxes\\giftbox.nif"
             ],
-            "detail": "gifts on the ground (also waterlogged and handmade ones) Ã‚Â· the Atlantic City gift-box clue lights up too"
+            "detail": "gifts on the ground (also waterlogged and handmade ones) · the Atlantic City gift-box clue lights up too"
           },
           {
             "name": "Gift wrap",
@@ -1062,7 +1063,7 @@
             "models": [
               "setdressing\\powerbox\\powerbox_activator.nif"
             ],
-            "detail": "Tax Evasion Ã‚Â· a few power boxes elsewhere light up too"
+            "detail": "Tax Evasion · a few power boxes elsewhere light up too"
           },
           {
             "name": "Slot machines",
@@ -1070,7 +1071,7 @@
               "setdressing\\ac_slotmachines\\ac_slotmachine01.nif",
               "setdressing\\ac_slotmachines\\ac_slotmachine02.nif"
             ],
-            "detail": "Tax Evasion Ã‚Â· every casino slot machine lights up, the game has no separate objective model"
+            "detail": "Tax Evasion · every casino slot machine lights up, the game has no separate objective model"
           },
           {
             "name": "Cap stash drop-off",
@@ -1106,7 +1107,7 @@
             "models": [
               "setdressing\\tunnelofloveprops\\tol_confetticannon.nif"
             ],
-            "detail": "The Most Sensational Game Ã‚Â· Tunnel of Love's cannons too"
+            "detail": "The Most Sensational Game · Tunnel of Love's cannons too"
           },
           {
             "name": "Secret teddy bears",
@@ -1117,7 +1118,7 @@
               "setdressing\\teddybear\\toyteddybeardirty01_polar.nif",
               "setdressing\\teddybear\\toyteddybeardirty01_blue.nif"
             ],
-            "detail": "The Most Sensational Game Ã‚Â· these teddy bears elsewhere light up too"
+            "detail": "The Most Sensational Game · these teddy bears elsewhere light up too"
           },
           {
             "name": "Muni Supplies",
@@ -1138,14 +1139,14 @@
             "models": [
               "setdressing\\firstaidkit\\firstaidkitvandalized.nif"
             ],
-            "detail": "The Human Condition Ã‚Â· first aid kits elsewhere light up too"
+            "detail": "The Human Condition · first aid kits elsewhere light up too"
           },
           {
             "name": "Lost Dossiers",
             "models": [
               "setdressing\\office\\folderpapers02.nif"
             ],
-            "detail": "The Human Condition Ã‚Â· these folders elsewhere light up too"
+            "detail": "The Human Condition · these folders elsewhere light up too"
           },
           {
             "name": "City Hall metal detectors",
@@ -1550,80 +1551,130 @@
       "skip": "\\\\florarad| / |\\\\thistle01\\.nif$",
       "givesColors": { "Crimson": "#FF2A2A", "Cobalt": "#00E5FF", "Fluorescent": "#FFFFFF", "Violet": "#A040FF", "Yellowcake": "#FFE11A" },
       "note": "flux plants that are not blast-zone ones (Skyline Valley storms...), user 2026-11-19"
+    },
+    {
+      "name": "Players' pets",
+      "id": "pets",
+      "after": "Harmless animals",
+      "color": "#FF9AD5",
+      "description": "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.",
+      "entries": [
+        { "name": "Cat", "models": [ "actors\\cat_pet\\characterassets\\cat.nif" ], "detail": "Grey Tabby, Bombay, Farm, Wild, Ragdoll, Cyprus" },
+        { "name": "Hairless cat", "models": [ "actors\\cat_pet\\hairless\\catpet_hairless.nif" ], "detail": "Sphynx, Lykoi, Glowing Cat" },
+        { "name": "Mr. Pebbles", "models": [ "actors\\cat_pet\\catpet_mrpebbles\\catpet_mrpebbles.nif" ] },
+        { "name": "Siamese Cat", "models": [ "actors\\cat_pet\\cat_siamese\\cat_siamese.nif" ] },
+        { "name": "RoboPaw cat", "models": [ "atx\\actors\\cats\\atx_robocat\\atx_robocat.nif" ], "detail": "RoboPaw Steel Cat, Vault-Tec RoboPaw Steel Cat" },
+        { "name": "Shepherd dog", "models": [ "actors\\dogmeat\\characterassets\\dogmeat.nif" ], "detail": "German, Black, White and Sable Shepherd" },
+        { "name": "Mongrel", "models": [ "actors\\dogmeat\\viciousdogpet\\viciousdogpet.nif" ], "detail": "Mongrel, Glowing Dog" },
+        { "name": "Plott Hound", "models": [ "actors\\dogmeat\\plotthound\\dogpet_plotthound.nif" ] },
+        { "name": "Hunting Dog", "models": [ "actors\\dogmeat\\characterassets\\hunting_dog.nif" ] },
+        { "name": "Goodboy", "models": [ "actors\\dogmeat\\retriever\\retriever_goodboy.nif" ] },
+        { "name": "Cyberdog", "models": [ "actors\\dogmeat\\cyber\\dog_cyber.nif", "actors\\dogmeat\\cyber\\dog_cyber_glass.nif" ] },
+        { "name": "Rottweiler", "models": [ "actors\\dogmeat\\rottweiler\\atx_rottweiler.nif" ] },
+        { "name": "RoboPaw dog", "models": [ "actors\\atx\\robotdog\\robotdog.nif" ], "detail": "RoboPaw Steel Dog, RoboPaw Blue, Vault-Tec RoboPaw Steel Dog" },
+        { "name": "Radhog (Rooter)", "models": [ "actors\\radhogpet\\characterassets\\radhogpet.nif", "actors\\radhogpet\\characterassets\\radhogpetfur_version1.nif", "actors\\radhogpet\\characterassets\\mohawkhair.nif" ], "detail": "Rooter, Radhog" },
+        { "name": "Radhog", "models": [ "actors\\radhog\\characterassets\\radhog.nif", "actors\\radhog\\characterassets\\bloodhog_fur.nif", "actors\\radhog\\characterassets\\bloodhog_jacket.nif" ], "detail": "Gruyere, Hampshire, Glowing Radhog, Blood Eagle Radhog - same model as the RadHog in Other creatures" },
+        { "name": "Deathclaw", "models": [ "actors\\deathclawpet\\characterassets\\deathclawpet.nif" ] }
+      ],
+      "note": "World Pets / CAMP pets (races CAMPPets_*, skipped by enemies.skipRace): body models of every pet ARMA, user request 2026-12-06. Runtime actors only - no placed refs, so no map pins."
     }
   ],
   "translations": {
     "de": {
+      "Players' pets": "Haustiere der Spieler",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP-Haustiere (Katzen, Hunde, Radhogs, Todeskrallen) in jedem Atomic-Shop-Look - deine und die anderer Spieler, im CAMP oder wenn sie ihrem Besitzer folgen (World-Pets-Update). Sie stehen nie fest in der Welt, deshalb haben sie keine Kartenpunkte. Die Radhogs Gruyere, Hampshire, Glowing und Blood Eagle teilen ihr Modell mit dem RadHog in Other creatures.",
       "Nuked flora (Stable Flux)": "Verstrahlte Flora (Stabiler Flux)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen, die nur in Atombomben-Einschlagzonen wachsen (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ihre Ernte gibt rohen Flux, der an einer Chemiestation zu stabilem Flux wird. Dieselben EintrÃƒÂ¤ge wie in Plants (all) - wÃƒÂ¤hlst du einen hier, ist er dort auch gewÃƒÂ¤hlt.",
-      "Flux plants outside blast zones": "Flux-Pflanzen auÃƒÅ¸erhalb von Einschlagzonen",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen auÃƒÅ¸erhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den StÃƒÂ¼rmen im Skyline Valley...). Dieselben EintrÃƒÂ¤ge wie in Plants (all) - wÃƒÂ¤hlst du einen hier, ist er dort auch gewÃƒÂ¤hlt."
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen, die nur in Atombomben-Einschlagzonen wachsen (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ihre Ernte gibt rohen Flux, der an einer Chemiestation zu stabilem Flux wird. Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt.",
+      "Flux plants outside blast zones": "Flux-Pflanzen außerhalb von Einschlagzonen",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen außerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den Stürmen im Skyline Valley...). Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt."
     },
     "es": {
+      "Players' pets": "Mascotas de los jugadores",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Mascotas de CAMP (gatos, perros, radjabalíes, sanguinarios) con cualquier aspecto de la Tienda Atómica: las tuyas y las de otros jugadores, en su CAMP o siguiendo a su dueño (actualización World Pets). Nunca están colocadas en el mundo, así que no tienen puntos en el mapa. Los radjabalíes Gruyere, Hampshire, Glowing y Blood Eagle comparten modelo con el RadHog de Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al recolectarlas obtienes flujo en bruto, que se convierte en flujo estable en una mesa de quÃƒÂ­mica. Las mismas entradas que en Plants (all): si eliges una aquÃƒÂ­, tambiÃƒÂ©n se elige allÃƒÂ­.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al recolectarlas obtienes flujo en bruto, que se convierte en flujo estable en una mesa de química. Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí.",
       "Flux plants outside blast zones": "Plantas de flujo fuera de zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que tambiÃƒÂ©n pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de quÃƒÂ­mica (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquÃƒÂ­, tambiÃƒÂ©n se elige allÃƒÂ­."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí."
     },
     "esmx": {
+      "Players' pets": "Mascotas de los jugadores",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Mascotas de CAMP (gatos, perros, radjabalíes, garras mortales) con cualquier aspecto de la Tienda Atómica: las tuyas y las de otros jugadores, en su CAMP o siguiendo a su dueño (actualización World Pets). Nunca están colocadas en el mundo, así que no tienen puntos en el mapa. Los radjabalíes Gruyere, Hampshire, Glowing y Blood Eagle comparten modelo con el RadHog de Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al cosecharlas obtienes flujo en bruto, que se convierte en flujo estable en una estaciÃƒÂ³n de quÃƒÂ­mica. Las mismas entradas que en Plants (all): si eliges una aquÃƒÂ­, tambiÃƒÂ©n se elige allÃƒÂ¡.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que solo crecen en zonas de impacto nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Al cosecharlas obtienes flujo en bruto, que se convierte en flujo estable en una estación de química. Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá.",
       "Flux plants outside blast zones": "Plantas de flujo fuera de zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que tambiÃƒÂ©n pueden dar flujo en bruto, que se convierte en flujo estable en una estaciÃƒÂ³n de quÃƒÂ­mica (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquÃƒÂ­, tambiÃƒÂ©n se elige allÃƒÂ¡."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una estación de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá."
     },
     "fr": {
-      "Nuked flora (Stable Flux)": "Flore irradiÃƒÂ©e (Flux stable)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes qui ne poussent que dans les zones d'impact nuclÃƒÂ©aire (Blast Berry, Geiger Blossom, Gamma Dogwood...). Les rÃƒÂ©colter donne du flux brut, transformÃƒÂ© en flux stable ÃƒÂ  un ÃƒÂ©tabli de chimie. Les mÃƒÂªmes entrÃƒÂ©es que dans Plants (all) - en choisir une ici la choisit aussi lÃƒÂ -bas.",
-      "Flux plants outside blast zones": "Plantes ÃƒÂ  flux hors zones d'impact",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nuclÃƒÂ©aire dont la rÃƒÂ©colte peut aussi donner du flux brut, transformÃƒÂ© en flux stable ÃƒÂ  un ÃƒÂ©tabli de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempÃƒÂªtes de Skyline Valley...). Les mÃƒÂªmes entrÃƒÂ©es que dans Plants (all) - en choisir une ici la choisit aussi lÃƒÂ -bas."
+      "Players' pets": "Animaux des joueurs",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Animaux de CAMP (chats, chiens, radsangliers, écorcheurs) sous toutes les apparences de la boutique Atomique - les tiens et ceux des autres joueurs, dans leur CAMP ou en suivant leur maître (mise à jour World Pets). Ils ne sont jamais placés dans le monde, donc ils n'ont pas de points sur la carte. Les radsangliers Gruyere, Hampshire, Glowing et Blood Eagle partagent leur modèle avec le RadHog de Other creatures.",
+      "Nuked flora (Stable Flux)": "Flore irradiée (Flux stable)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes qui ne poussent que dans les zones d'impact nucléaire (Blast Berry, Geiger Blossom, Gamma Dogwood...). Les récolter donne du flux brut, transformé en flux stable à un établi de chimie. Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas.",
+      "Flux plants outside blast zones": "Plantes à flux hors zones d'impact",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nucléaire dont la récolte peut aussi donner du flux brut, transformé en flux stable à un établi de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempêtes de Skyline Valley...). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
     },
     "it": {
+      "Players' pets": "Animali dei giocatori",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Animali del CAMP (gatti, cani, radmaiali, artigli della morte) con ogni aspetto del Negozio Atomico: i tuoi e quelli degli altri giocatori, nel loro CAMP o mentre seguono il padrone (aggiornamento World Pets). Non sono mai piazzati nel mondo, quindi non hanno punti sulla mappa. I radmaiali Gruyere, Hampshire, Glowing e Blood Eagle condividono il modello con il RadHog di Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclearizzata (Flusso stabile)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Piante che crescono solo nelle zone d'impatto nucleare (Blast Berry, Geiger Blossom, Gamma Dogwood...). Raccoglierle dÃƒÂ  flusso grezzo, trasformato in flusso stabile a un banco di chimica. Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lÃƒÂ¬.",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Piante che crescono solo nelle zone d'impatto nucleare (Blast Berry, Geiger Blossom, Gamma Dogwood...). Raccoglierle dà flusso grezzo, trasformato in flusso stabile a un banco di chimica. Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì.",
       "Flux plants outside blast zones": "Piante di flusso fuori dalle zone d'impatto",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta puÃƒÂ² dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lÃƒÂ¬."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta può dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì."
     },
     "ja": {
-      "Nuked flora (Stable Flux)": "Ã¦Â Â¸Ã¦Â±Å¡Ã¦Å¸â€œÃ¦Â¤ÂÃ§â€°Â© (Ã¥Â®â€°Ã¥Â®Å¡Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¦Â Â¸Ã§Ë†â€ Ã§â„¢ÂºÃ£â€šÂ¾Ã£Æ’Â¼Ã£Æ’Â³Ã£ÂÂ«Ã£ÂÂ Ã£Ââ€˜Ã§â€Å¸Ã£ÂË†Ã£â€šâ€¹Ã¦Â¤ÂÃ§â€°Â© (Blast BerryÃ£â‚¬ÂGeiger BlossomÃ£â‚¬ÂGamma Dogwood Ã£ÂÂªÃ£ÂÂ©)Ã£â‚¬â€šÃ¥ÂÅ½Ã§Â©Â«Ã£Ââ„¢Ã£â€šâ€¹Ã£ÂÂ¨Ã¦Å“ÂªÃ¥Å Â Ã¥Â·Â¥Ã£ÂÂ®Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹Ã£ÂÅ’Ã¦â€°â€¹Ã£ÂÂ«Ã¥â€¦Â¥Ã£â€šÅ Ã£â‚¬ÂÃ£â€šÂ±Ã£Æ’Å¸Ã£â€šÂ¹Ã£Æ’Ë†Ã£Æ’ÂªÃ£Æ’Â¼Ã£â€šÂ¹Ã£Æ’â€ Ã£Æ’Â¼Ã£â€šÂ·Ã£Æ’Â§Ã£Æ’Â³Ã£ÂÂ§Ã¥Â®â€°Ã¥Â®Å¡Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹Ã£ÂÂ«Ã£ÂÂ§Ã£ÂÂÃ£ÂÂ¾Ã£Ââ„¢Ã£â‚¬â€šPlants (all) Ã£ÂÂ¨Ã¥ÂÅ’Ã£ÂËœÃ©Â â€¦Ã§â€ºÂ®Ã£ÂÂ§Ã£Ââ„¢ - Ã£Ââ€œÃ£Ââ€œÃ£ÂÂ§Ã©ÂÂ¸Ã£ÂÂ¶Ã£ÂÂ¨Ã£ÂÂÃ£ÂÂ¡Ã£â€šâ€°Ã£ÂÂ§Ã£â€šâ€šÃ©ÂÂ¸Ã£ÂÂ°Ã£â€šÅ’Ã£ÂÂ¾Ã£Ââ„¢Ã£â‚¬â€š",
-      "Flux plants outside blast zones": "Ã¦Â Â¸Ã§Ë†â€ Ã§â„¢ÂºÃ£â€šÂ¾Ã£Æ’Â¼Ã£Æ’Â³Ã¥Â¤â€“Ã£ÂÂ®Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹Ã¦Â¤ÂÃ§â€°Â©",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¦Â Â¸Ã§Ë†â€ Ã§â„¢ÂºÃ£â€šÂ¾Ã£Æ’Â¼Ã£Æ’Â³Ã£ÂÂ®Ã¥Â¤â€“Ã£ÂÂ§Ã£â‚¬ÂÃ¥ÂÅ½Ã§Â©Â«Ã£Ââ„¢Ã£â€šâ€¹Ã£ÂÂ¨Ã¦Å“ÂªÃ¥Å Â Ã¥Â·Â¥Ã£ÂÂ®Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹Ã£â€šâ€šÃ¦â€°â€¹Ã£ÂÂ«Ã¥â€¦Â¥Ã£â€šâ€¹Ã¦Â¤ÂÃ§â€°Â© (Flash FernÃ£â‚¬ÂAfterwind VineÃ£â‚¬ÂSkyline Valley Ã£ÂÂ®Ã¥ÂµÂÃ£ÂÂ® Lightning Flux Ã£ÂÂªÃ£ÂÂ©)Ã£â‚¬â€šÃ£â€šÂ±Ã£Æ’Å¸Ã£â€šÂ¹Ã£Æ’Ë†Ã£Æ’ÂªÃ£Æ’Â¼Ã£â€šÂ¹Ã£Æ’â€ Ã£Æ’Â¼Ã£â€šÂ·Ã£Æ’Â§Ã£Æ’Â³Ã£ÂÂ§Ã¥Â®â€°Ã¥Â®Å¡Ã£Æ’â€¢Ã£Æ’Â©Ã£Æ’Æ’Ã£â€šÂ¯Ã£â€šÂ¹Ã£ÂÂ«Ã£ÂÂ§Ã£ÂÂÃ£ÂÂ¾Ã£Ââ„¢Ã£â‚¬â€šPlants (all) Ã£ÂÂ¨Ã¥ÂÅ’Ã£ÂËœÃ©Â â€¦Ã§â€ºÂ®Ã£ÂÂ§Ã£Ââ„¢ - Ã£Ââ€œÃ£Ââ€œÃ£ÂÂ§Ã©ÂÂ¸Ã£ÂÂ¶Ã£ÂÂ¨Ã£ÂÂÃ£ÂÂ¡Ã£â€šâ€°Ã£ÂÂ§Ã£â€šâ€šÃ©ÂÂ¸Ã£ÂÂ°Ã£â€šÅ’Ã£ÂÂ¾Ã£Ââ„¢Ã£â‚¬â€š"
+      "Players' pets": "プレイヤーのペット",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP ペット (猫、犬、ラッドホッグ、デスクロー) のアトミックショップの全外見 - 自分のものも他のプレイヤーのものも、CAMP にいるときも飼い主について歩くときも (World Pets アップデート)。ワールドに配置されていないため、マップ上の地点はありません。Gruyere、Hampshire、Glowing、Blood Eagle のラッドホッグは Other creatures の RadHog とモデルが共通です。",
+      "Nuked flora (Stable Flux)": "核汚染植物 (安定フラックス)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンにだけ生える植物 (Blast Berry、Geiger Blossom、Gamma Dogwood など)。収穫すると未加工のフラックスが手に入り、ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。",
+      "Flux plants outside blast zones": "核爆発ゾーン外のフラックス植物",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンの外で、収穫すると未加工のフラックスも手に入る植物 (Flash Fern、Afterwind Vine、Skyline Valley の嵐の Lightning Flux など)。ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
     },
     "ko": {
-      "Nuked flora (Stable Flux)": "Ã­â€¢Âµ Ã¬ËœÂ¤Ã¬â€”Â¼ Ã¬â€¹ÂÃ«Â¬Â¼ (Ã¬â€¢Ë†Ã¬Â â€¢ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Ã­â€¢Âµ Ã­ÂÂ­Ã«Â°Å“ Ã¬Â§â‚¬Ã¬â€”Â­Ã¬â€”ÂÃ¬â€žÅ“Ã«Â§Å’ Ã¬Å¾ÂÃ«ÂÂ¼Ã«Å â€ Ã¬â€¹ÂÃ«Â¬Â¼ (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ã¬Ë†ËœÃ­â„¢â€¢Ã­â€¢ËœÃ«Â©Â´ Ã¬â€ºÂÃ«Â£Å’ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤Ã«Â¥Â¼ Ã¬â€“Â»ÃªÂ³Â , Ã­â„¢â€Ã­â€¢â„¢ Ã¬Å¾â€˜Ã¬â€”â€¦Ã«Å’â‚¬Ã¬â€”ÂÃ¬â€žÅ“ Ã¬â€¢Ë†Ã¬Â â€¢ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤Ã«Â¡Å“ Ã«Â§Å’Ã«â€œÂ­Ã«â€¹Ë†Ã«â€¹Â¤. Plants (all)ÃªÂ³Â¼ ÃªÂ°â„¢Ã¬Ââ‚¬ Ã­â€¢Â­Ã«ÂªÂ©Ã¬Å¾â€¦Ã«â€¹Ë†Ã«â€¹Â¤ - Ã¬â€”Â¬ÃªÂ¸Â°Ã¬â€žÅ“ Ã¬â€žÂ Ã­Æ’ÂÃ­â€¢ËœÃ«Â©Â´ ÃªÂ·Â¸ÃªÂ³Â³Ã¬â€”ÂÃ¬â€žÅ“Ã«Ââ€ž Ã¬â€žÂ Ã­Æ’ÂÃ«ÂÂ©Ã«â€¹Ë†Ã«â€¹Â¤.",
-      "Flux plants outside blast zones": "Ã­â€¢Âµ Ã­ÂÂ­Ã«Â°Å“ Ã¬Â§â‚¬Ã¬â€”Â­ Ã«Â°â€“Ã¬ÂËœ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤ Ã¬â€¹ÂÃ«Â¬Â¼",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Ã­â€¢Âµ Ã­ÂÂ­Ã«Â°Å“ Ã¬Â§â‚¬Ã¬â€”Â­ Ã«Â°â€“Ã¬â€”ÂÃ¬â€žÅ“ Ã¬Ë†ËœÃ­â„¢â€¢Ã­â€¢Â´Ã«Ââ€ž Ã¬â€ºÂÃ«Â£Å’ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤Ã«Â¥Â¼ Ã¬â€“Â»Ã¬Ââ€ž Ã¬Ë†Ëœ Ã¬Å¾Ë†Ã«Å â€ Ã¬â€¹ÂÃ«Â¬Â¼ (Flash Fern, Afterwind Vine, Skyline Valley Ã­ÂÂ­Ã­â€™ÂÃ¬ÂËœ Lightning Flux...). Ã­â„¢â€Ã­â€¢â„¢ Ã¬Å¾â€˜Ã¬â€”â€¦Ã«Å’â‚¬Ã¬â€”ÂÃ¬â€žÅ“ Ã¬â€¢Ë†Ã¬Â â€¢ Ã­â€Å’Ã«Å¸Â­Ã¬Å Â¤Ã«Â¡Å“ Ã«Â§Å’Ã«â€œÂ­Ã«â€¹Ë†Ã«â€¹Â¤. Plants (all)ÃªÂ³Â¼ ÃªÂ°â„¢Ã¬Ââ‚¬ Ã­â€¢Â­Ã«ÂªÂ©Ã¬Å¾â€¦Ã«â€¹Ë†Ã«â€¹Â¤ - Ã¬â€”Â¬ÃªÂ¸Â°Ã¬â€žÅ“ Ã¬â€žÂ Ã­Æ’ÂÃ­â€¢ËœÃ«Â©Â´ ÃªÂ·Â¸ÃªÂ³Â³Ã¬â€”ÂÃ¬â€žÅ“Ã«Ââ€ž Ã¬â€žÂ Ã­Æ’ÂÃ«ÂÂ©Ã«â€¹Ë†Ã«â€¹Â¤."
+      "Players' pets": "플레이어의 펫",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP 펫 (고양이, 개, 래드호그, 데스클로)의 모든 아톰 상점 외형 - 내 펫과 다른 플레이어의 펫, CAMP에 있을 때와 주인을 따라다닐 때 모두 (World Pets 업데이트). 월드에 배치되지 않으므로 지도 지점이 없습니다. Gruyere, Hampshire, Glowing, Blood Eagle 래드호그는 Other creatures의 RadHog와 모델이 같습니다.",
+      "Nuked flora (Stable Flux)": "핵 오염 식물 (안정 플럭스)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역에서만 자라는 식물 (Blast Berry, Geiger Blossom, Gamma Dogwood...). 수확하면 원료 플럭스를 얻고, 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다.",
+      "Flux plants outside blast zones": "핵 폭발 지역 밖의 플럭스 식물",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역 밖에서 수확해도 원료 플럭스를 얻을 수 있는 식물 (Flash Fern, Afterwind Vine, Skyline Valley 폭풍의 Lightning Flux...). 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다."
     },
     "pl": {
-      "Nuked flora (Stable Flux)": "Napromieniowana flora (Stabilny strumieÃ…â€ž)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "RoÃ…â€ºliny rosnÃ„â€¦ce tylko w strefach wybuchu atomowego (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ich zbiÃƒÂ³r daje surowy strumieÃ…â€ž, z ktÃƒÂ³rego przy stole chemicznym powstaje stabilny strumieÃ…â€ž. Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam.",
-      "Flux plants outside blast zones": "RoÃ…â€ºliny strumienia poza strefami wybuchu",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "RoÃ…â€ºliny poza strefami wybuchu atomowego, ktÃƒÂ³rych zbiÃƒÂ³r teÃ…Â¼ moÃ…Â¼e daÃ„â€¡ surowy strumieÃ…â€ž, z ktÃƒÂ³rego przy stole chemicznym powstaje stabilny strumieÃ…â€ž (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
+      "Players' pets": "Zwierzaki graczy",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Zwierzaki z CAMP (koty, psy, radwieprze, szpony śmierci) w każdym wyglądzie ze Sklepu Atomowego - twoje i innych graczy, w ich CAMP lub idące za właścicielem (aktualizacja World Pets). Nigdy nie są umieszczone w świecie, więc nie mają punktów na mapie. Radwieprze Gruyere, Hampshire, Glowing i Blood Eagle mają ten sam model co RadHog w Other creatures.",
+      "Nuked flora (Stable Flux)": "Napromieniowana flora (Stabilny strumień)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny rosnące tylko w strefach wybuchu atomowego (Blast Berry, Geiger Blossom, Gamma Dogwood...). Ich zbiór daje surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień. Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam.",
+      "Flux plants outside blast zones": "Rośliny strumienia poza strefami wybuchu",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny poza strefami wybuchu atomowego, których zbiór też może dać surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
     },
     "ptbr": {
-      "Nuked flora (Stable Flux)": "Flora nuclear (Fluxo estÃƒÂ¡vel)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que sÃƒÂ³ crescem em zonas de explosÃƒÂ£o nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). ColhÃƒÂª-las dÃƒÂ¡ fluxo bruto, transformado em fluxo estÃƒÂ¡vel numa estaÃƒÂ§ÃƒÂ£o de quÃƒÂ­mica. As mesmas entradas de Plants (all) - selecionar uma aqui tambÃƒÂ©m a seleciona lÃƒÂ¡.",
+      "Players' pets": "Pets dos jogadores",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Pets de CAMP (gatos, cães, radjavalis, garras da morte) em qualquer visual da Loja Atômica - os seus e os de outros jogadores, no CAMP ou seguindo o dono (atualização World Pets). Nunca são colocados no mundo, então não têm pontos no mapa. Os radjavalis Gruyere, Hampshire, Glowing e Blood Eagle usam o mesmo modelo do RadHog em Other creatures.",
+      "Nuked flora (Stable Flux)": "Flora nuclear (Fluxo estável)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas que só crescem em zonas de explosão nuclear (Blast Berry, Geiger Blossom, Gamma Dogwood...). Colhê-las dá fluxo bruto, transformado em fluxo estável numa estação de química. As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá.",
       "Flux plants outside blast zones": "Plantas de fluxo fora das zonas nucleares",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosÃƒÂ£o nuclear cuja colheita tambÃƒÂ©m pode dar fluxo bruto, transformado em fluxo estÃƒÂ¡vel numa estaÃƒÂ§ÃƒÂ£o de quÃƒÂ­mica (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui tambÃƒÂ©m a seleciona lÃƒÂ¡."
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosão nuclear cuja colheita também pode dar fluxo bruto, transformado em fluxo estável numa estação de química (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá."
     },
     "ru": {
-      "Nuked flora (Stable Flux)": "ÃÅ¾ÃÂ±ÃÂ»Ã‘Æ’Ã‘â€¡Ã‘â€˜ÃÂ½ÃÂ½ÃÂ°Ã‘Â Ã‘â€žÃÂ»ÃÂ¾Ã‘â‚¬ÃÂ° (ÃÂ¡Ã‘â€šÃÂ°ÃÂ±ÃÂ¸ÃÂ»Ã‘Å’ÃÂ½Ã‘â€¹ÃÂ¹ Ã‘â€žÃÂ»Ã‘Å½Ã‘Â)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "ÃÂ ÃÂ°Ã‘ÂÃ‘â€šÃÂµÃÂ½ÃÂ¸Ã‘Â, Ã‘â‚¬ÃÂ°Ã‘ÂÃ‘â€šÃ‘Æ’Ã‘â€°ÃÂ¸ÃÂµ Ã‘â€šÃÂ¾ÃÂ»Ã‘Å’ÃÂºÃÂ¾ ÃÂ² ÃÂ·ÃÂ¾ÃÂ½ÃÂ°Ã‘â€¦ Ã‘ÂÃÂ´ÃÂµÃ‘â‚¬ÃÂ½ÃÂ¾ÃÂ³ÃÂ¾ Ã‘Æ’ÃÂ´ÃÂ°Ã‘â‚¬ÃÂ° (Blast Berry, Geiger Blossom, Gamma Dogwood...). ÃËœÃ‘â€¦ Ã‘ÂÃÂ±ÃÂ¾Ã‘â‚¬ ÃÂ´ÃÂ°Ã‘â€˜Ã‘â€š Ã‘ÂÃ‘â€¹Ã‘â‚¬ÃÂ¾ÃÂ¹ Ã‘â€žÃÂ»Ã‘Å½Ã‘Â, ÃÂ¸ÃÂ· ÃÂºÃÂ¾Ã‘â€šÃÂ¾Ã‘â‚¬ÃÂ¾ÃÂ³ÃÂ¾ ÃÂ½ÃÂ° Ã‘â€¦ÃÂ¸ÃÂ¼ÃÂ¸Ã‘â€¡ÃÂµÃ‘ÂÃÂºÃÂ¾ÃÂ¹ Ã‘ÂÃ‘â€šÃÂ°ÃÂ½Ã‘â€ ÃÂ¸ÃÂ¸ ÃÂ´ÃÂµÃÂ»ÃÂ°Ã‘Å½Ã‘â€š Ã‘ÂÃ‘â€šÃÂ°ÃÂ±ÃÂ¸ÃÂ»Ã‘Å’ÃÂ½Ã‘â€¹ÃÂ¹ Ã‘â€žÃÂ»Ã‘Å½Ã‘Â. ÃÂ¢ÃÂµ ÃÂ¶ÃÂµ ÃÂ¿Ã‘Æ’ÃÂ½ÃÂºÃ‘â€šÃ‘â€¹, Ã‘â€¡Ã‘â€šÃÂ¾ ÃÂ¸ ÃÂ² Plants (all) - ÃÂ²Ã‘â€¹ÃÂ±ÃÂ¾Ã‘â‚¬ ÃÂ·ÃÂ´ÃÂµÃ‘ÂÃ‘Å’ ÃÂ²Ã‘â€¹ÃÂ±ÃÂ¸Ã‘â‚¬ÃÂ°ÃÂµÃ‘â€š ÃÂ¸Ã‘â€¦ ÃÂ¸ Ã‘â€šÃÂ°ÃÂ¼.",
-      "Flux plants outside blast zones": "ÃÂ ÃÂ°Ã‘ÂÃ‘â€šÃÂµÃÂ½ÃÂ¸Ã‘Â Ã‘Â Ã‘â€žÃÂ»Ã‘Å½Ã‘ÂÃÂ¾ÃÂ¼ ÃÂ²ÃÂ½ÃÂµ ÃÂ·ÃÂ¾ÃÂ½ Ã‘Æ’ÃÂ´ÃÂ°Ã‘â‚¬ÃÂ°",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "ÃÂ ÃÂ°Ã‘ÂÃ‘â€šÃÂµÃÂ½ÃÂ¸Ã‘Â ÃÂ²ÃÂ½ÃÂµ ÃÂ·ÃÂ¾ÃÂ½ Ã‘ÂÃÂ´ÃÂµÃ‘â‚¬ÃÂ½ÃÂ¾ÃÂ³ÃÂ¾ Ã‘Æ’ÃÂ´ÃÂ°Ã‘â‚¬ÃÂ°, Ã‘ÂÃÂ±ÃÂ¾Ã‘â‚¬ ÃÂºÃÂ¾Ã‘â€šÃÂ¾Ã‘â‚¬Ã‘â€¹Ã‘â€¦ Ã‘â€šÃÂ¾ÃÂ¶ÃÂµ ÃÂ¼ÃÂ¾ÃÂ¶ÃÂµÃ‘â€š ÃÂ´ÃÂ°Ã‘â€šÃ‘Å’ Ã‘ÂÃ‘â€¹Ã‘â‚¬ÃÂ¾ÃÂ¹ Ã‘â€žÃÂ»Ã‘Å½Ã‘Â, ÃÂ¸ÃÂ· ÃÂºÃÂ¾Ã‘â€šÃÂ¾Ã‘â‚¬ÃÂ¾ÃÂ³ÃÂ¾ ÃÂ½ÃÂ° Ã‘â€¦ÃÂ¸ÃÂ¼ÃÂ¸Ã‘â€¡ÃÂµÃ‘ÂÃÂºÃÂ¾ÃÂ¹ Ã‘ÂÃ‘â€šÃÂ°ÃÂ½Ã‘â€ ÃÂ¸ÃÂ¸ ÃÂ´ÃÂµÃÂ»ÃÂ°Ã‘Å½Ã‘â€š Ã‘ÂÃ‘â€šÃÂ°ÃÂ±ÃÂ¸ÃÂ»Ã‘Å’ÃÂ½Ã‘â€¹ÃÂ¹ Ã‘â€žÃÂ»Ã‘Å½Ã‘Â (Flash Fern, Afterwind Vine, Lightning Flux ÃÂ¸ÃÂ· ÃÂ±Ã‘Æ’Ã‘â‚¬Ã‘Å’ Skyline Valley...). ÃÂ¢ÃÂµ ÃÂ¶ÃÂµ ÃÂ¿Ã‘Æ’ÃÂ½ÃÂºÃ‘â€šÃ‘â€¹, Ã‘â€¡Ã‘â€šÃÂ¾ ÃÂ¸ ÃÂ² Plants (all) - ÃÂ²Ã‘â€¹ÃÂ±ÃÂ¾Ã‘â‚¬ ÃÂ·ÃÂ´ÃÂµÃ‘ÂÃ‘Å’ ÃÂ²Ã‘â€¹ÃÂ±ÃÂ¸Ã‘â‚¬ÃÂ°ÃÂµÃ‘â€š ÃÂ¸Ã‘â€¦ ÃÂ¸ Ã‘â€šÃÂ°ÃÂ¼."
+      "Players' pets": "Питомцы игроков",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Питомцы C.A.M.P. (кошки, собаки, радсвиньи, когти смерти) в любом облике из Атомного магазина - ваши и других игроков, в их C.A.M.P. или следующие за хозяином (обновление World Pets). Они никогда не размещены в мире, поэтому точек на карте у них нет. Радсвиньи Gruyere, Hampshire, Glowing и Blood Eagle используют ту же модель, что и RadHog в Other creatures.",
+      "Nuked flora (Stable Flux)": "Облучённая флора (Стабильный флюс)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Растения, растущие только в зонах ядерного удара (Blast Berry, Geiger Blossom, Gamma Dogwood...). Их сбор даёт сырой флюс, из которого на химической станции делают стабильный флюс. Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там.",
+      "Flux plants outside blast zones": "Растения с флюсом вне зон удара",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения вне зон ядерного удара, сбор которых тоже может дать сырой флюс, из которого на химической станции делают стабильный флюс (Flash Fern, Afterwind Vine, Lightning Flux из бурь Skyline Valley...). Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там."
     },
     "zhhans": {
-      "Nuked flora (Stable Flux)": "Ã¦Â Â¸Ã§Ë†â€ Ã¦Â¤ÂÃ§â€°Â© (Ã§Â¨Â³Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡Â)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¥ÂÂªÃ§â€Å¸Ã©â€¢Â¿Ã¥Å“Â¨Ã¦Â Â¸Ã§Ë†â€ Ã¥Å’ÂºÃ§Å¡â€žÃ¦Â¤ÂÃ§â€°Â©Ã¯Â¼Ë†Blast BerryÃ£â‚¬ÂGeiger BlossomÃ£â‚¬ÂGamma DogwoodÃ¢â‚¬Â¦Ã¢â‚¬Â¦Ã¯Â¼â€°Ã£â‚¬â€šÃ©â€¡â€¡Ã©â€ºâ€ Ã¥ÂÂ¯Ã¥Â¾â€”Ã¥Ë†Â°Ã¥Å½Å¸Ã¥Â§â€¹Ã©â‚¬Å¡Ã©â€¡ÂÃ¯Â¼Å’Ã¥Å“Â¨Ã¥Å’â€“Ã¥Â­Â¦Ã¥Â·Â¥Ã¤Â½Å“Ã¥ÂÂ°Ã¥ÂÂ¯Ã¥Ë†Â¶Ã¦Ë†ÂÃ§Â¨Â³Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡ÂÃ£â‚¬â€šÃ¤Â¸Å½ Plants (all) Ã¤Â¸Â­Ã§Å¡â€žÃ¦ÂÂ¡Ã§â€ºÂ®Ã§â€ºÂ¸Ã¥ÂÅ’ - Ã¥Å“Â¨Ã¨Â¿â„¢Ã©â€¡Å’Ã©â‚¬â€°Ã¤Â¸Â­Ã¯Â¼Å’Ã©â€šÂ£Ã©â€¡Å’Ã¤Â¹Å¸Ã¤Â¼Å¡Ã©â‚¬â€°Ã¤Â¸Â­Ã£â‚¬â€š",
-      "Flux plants outside blast zones": "Ã¦Â Â¸Ã§Ë†â€ Ã¥Å’ÂºÃ¥Â¤â€“Ã§Å¡â€žÃ©â‚¬Å¡Ã©â€¡ÂÃ¦Â¤ÂÃ§â€°Â©",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¦Â Â¸Ã§Ë†â€ Ã¥Å’ÂºÃ¥Â¤â€“Ã£â‚¬ÂÃ©â€¡â€¡Ã©â€ºâ€ Ã¤Â¹Å¸Ã¥ÂÂ¯Ã¨Æ’Â½Ã¥Â¾â€”Ã¥Ë†Â°Ã¥Å½Å¸Ã¥Â§â€¹Ã©â‚¬Å¡Ã©â€¡ÂÃ§Å¡â€žÃ¦Â¤ÂÃ§â€°Â©Ã¯Â¼Ë†Flash FernÃ£â‚¬ÂAfterwind VineÃ£â‚¬ÂSkyline Valley Ã©Â£Å½Ã¦Å¡Â´Ã¤Â¸Â­Ã§Å¡â€ž Lightning FluxÃ¢â‚¬Â¦Ã¢â‚¬Â¦Ã¯Â¼â€°Ã¯Â¼Å’Ã¥Å“Â¨Ã¥Å’â€“Ã¥Â­Â¦Ã¥Â·Â¥Ã¤Â½Å“Ã¥ÂÂ°Ã¥ÂÂ¯Ã¥Ë†Â¶Ã¦Ë†ÂÃ§Â¨Â³Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡ÂÃ£â‚¬â€šÃ¤Â¸Å½ Plants (all) Ã¤Â¸Â­Ã§Å¡â€žÃ¦ÂÂ¡Ã§â€ºÂ®Ã§â€ºÂ¸Ã¥ÂÅ’ - Ã¥Å“Â¨Ã¨Â¿â„¢Ã©â€¡Å’Ã©â‚¬â€°Ã¤Â¸Â­Ã¯Â¼Å’Ã©â€šÂ£Ã©â€¡Å’Ã¤Â¹Å¸Ã¤Â¼Å¡Ã©â‚¬â€°Ã¤Â¸Â­Ã£â‚¬â€š"
+      "Players' pets": "玩家的宠物",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "营地宠物 (猫、狗、辐射猪、死亡爪) 的所有原子商店外观 - 你的和其他玩家的,在营地里或跟随主人时 (World Pets 更新)。它们从不放置在世界中,因此没有地图点。Gruyere、Hampshire、Glowing 和 Blood Eagle 辐射猪与 Other creatures 中的 RadHog 共用模型。",
+      "Nuked flora (Stable Flux)": "核爆植物 (稳定通量)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "只生长在核爆区的植物（Blast Berry、Geiger Blossom、Gamma Dogwood……）。采集可得到原始通量，在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。",
+      "Flux plants outside blast zones": "核爆区外的通量植物",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆区外、采集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 风暴中的 Lightning Flux……），在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。"
     },
     "zhhant": {
-      "Nuked flora (Stable Flux)": "Ã¦Â Â¸Ã§Ë†â€ Ã¦Â¤ÂÃ§â€°Â© (Ã§Â©Â©Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡Â)",
-      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¥ÂÂªÃ§â€Å¸Ã©â€¢Â·Ã¥Å“Â¨Ã¦Â Â¸Ã§Ë†â€ Ã¥Ââ‚¬Ã§Å¡â€žÃ¦Â¤ÂÃ§â€°Â©Ã¯Â¼Ë†Blast BerryÃ£â‚¬ÂGeiger BlossomÃ£â‚¬ÂGamma DogwoodÃ¢â‚¬Â¦Ã¢â‚¬Â¦Ã¯Â¼â€°Ã£â‚¬â€šÃ¦Å½Â¡Ã©â€ºâ€ Ã¥ÂÂ¯Ã¥Â¾â€”Ã¥Ë†Â°Ã¥Å½Å¸Ã¥Â§â€¹Ã©â‚¬Å¡Ã©â€¡ÂÃ¯Â¼Å’Ã¥Å“Â¨Ã¥Å’â€“Ã¥Â­Â¸Ã¥Â·Â¥Ã¤Â½Å“Ã¥ÂÂ°Ã¥ÂÂ¯Ã¨Â£Â½Ã¦Ë†ÂÃ§Â©Â©Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡ÂÃ£â‚¬â€šÃ¨Ë†â€¡ Plants (all) Ã¤Â¸Â­Ã§Å¡â€žÃ©Â â€¦Ã§â€ºÂ®Ã§â€ºÂ¸Ã¥ÂÅ’ - Ã¥Å“Â¨Ã©â‚¬â„¢Ã¨Â£Â¡Ã©ÂÂ¸Ã¥Ââ€“Ã¯Â¼Å’Ã©â€šÂ£Ã¨Â£Â¡Ã¤Â¹Å¸Ã¦Å“Æ’Ã©ÂÂ¸Ã¥Ââ€“Ã£â‚¬â€š",
-      "Flux plants outside blast zones": "Ã¦Â Â¸Ã§Ë†â€ Ã¥Ââ‚¬Ã¥Â¤â€“Ã§Å¡â€žÃ©â‚¬Å¡Ã©â€¡ÂÃ¦Â¤ÂÃ§â€°Â©",
-      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Ã¦Â Â¸Ã§Ë†â€ Ã¥Ââ‚¬Ã¥Â¤â€“Ã£â‚¬ÂÃ¦Å½Â¡Ã©â€ºâ€ Ã¤Â¹Å¸Ã¥ÂÂ¯Ã¨Æ’Â½Ã¥Â¾â€”Ã¥Ë†Â°Ã¥Å½Å¸Ã¥Â§â€¹Ã©â‚¬Å¡Ã©â€¡ÂÃ§Å¡â€žÃ¦Â¤ÂÃ§â€°Â©Ã¯Â¼Ë†Flash FernÃ£â‚¬ÂAfterwind VineÃ£â‚¬ÂSkyline Valley Ã©Â¢Â¨Ã¦Å¡Â´Ã¤Â¸Â­Ã§Å¡â€ž Lightning FluxÃ¢â‚¬Â¦Ã¢â‚¬Â¦Ã¯Â¼â€°Ã¯Â¼Å’Ã¥Å“Â¨Ã¥Å’â€“Ã¥Â­Â¸Ã¥Â·Â¥Ã¤Â½Å“Ã¥ÂÂ°Ã¥ÂÂ¯Ã¨Â£Â½Ã¦Ë†ÂÃ§Â©Â©Ã¥Â®Å¡Ã©â‚¬Å¡Ã©â€¡ÂÃ£â‚¬â€šÃ¨Ë†â€¡ Plants (all) Ã¤Â¸Â­Ã§Å¡â€žÃ©Â â€¦Ã§â€ºÂ®Ã§â€ºÂ¸Ã¥ÂÅ’ - Ã¥Å“Â¨Ã©â‚¬â„¢Ã¨Â£Â¡Ã©ÂÂ¸Ã¥Ââ€“Ã¯Â¼Å’Ã©â€šÂ£Ã¨Â£Â¡Ã¤Â¹Å¸Ã¦Å“Æ’Ã©ÂÂ¸Ã¥Ââ€“Ã£â‚¬â€š"
+      "Players' pets": "玩家的寵物",
+      "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "營地寵物 (貓、狗、輻射豬、死亡爪) 的所有原子商店外觀 - 你的和其他玩家的,在營地裡或跟隨主人時 (World Pets 更新)。它們從不放置在世界中,因此沒有地圖點。Gruyere、Hampshire、Glowing 和 Blood Eagle 輻射豬與 Other creatures 中的 RadHog 共用模型。",
+      "Nuked flora (Stable Flux)": "核爆植物 (穩定通量)",
+      "Plants that grow only in nuke blast zones (Blast Berry, Geiger Blossom, Gamma Dogwood...). Harvesting them gives raw flux, made into Stable Flux at a chemistry station. The same entries as in Plants (all) - selecting one here selects it there too.": "只生長在核爆區的植物（Blast Berry、Geiger Blossom、Gamma Dogwood……）。採集可得到原始通量，在化學工作台可製成穩定通量。與 Plants (all) 中的項目相同 - 在這裡選取，那裡也會選取。",
+      "Flux plants outside blast zones": "核爆區外的通量植物",
+      "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆區外、採集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 風暴中的 Lightning Flux……），在化學工作台可製成穩定通量。與 Plants (all) 中的項目相同 - 在這裡選取，那裡也會選取。"
     }
   }
 }
