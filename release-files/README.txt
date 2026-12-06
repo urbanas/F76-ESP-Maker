@@ -1,4 +1,4 @@
-ESP Maker 2.5 - make your own ESP mod for Fallout 76
+ESP Maker 2.11 - make your own ESP mod for Fallout 76
 ==================================================
 
 ESP Maker lets you pick what you want to spot in Fallout 76 - bobbleheads, magazines, plans,
@@ -61,7 +61,7 @@ Ctrl+Z / Ctrl+Y undo and redo. View -> Dark mode, Compact rows.
 View -> Language: the app and the item names follow your game's language (all 13 of them), or
 pick one yourself; the app restarts in the new language. The translations are new and were made
 with AI help - some wording may be off. Please report anything that reads wrong.
-Options -> Mod manager (or the Mods button at the bottom of the left bar): every mod in your Data
+View -> Mod manager (or the Mod Manager button at the bottom of the left bar): every mod in your Data
 folder - tick to turn it on or off, drag to change the load order (lower wins), see which mods
 change the same files, delete a mod. Pick several (Ctrl / Shift + click) to move, turn on / off or
 delete them together; right-click a mod for everything you can do with it. Your ini is backed up
@@ -81,6 +81,13 @@ from a Nexus download or by Vortex are linked to Nexus by themselves; "Link to N
 other. "Nexus page" opens the mod's Files tab - download the update there, then drag it onto the
 list: a newer version replaces the old one and keeps its place. A red badge on the Mods button
 counts the mods with an update.
+Map (left bar, View -> Map, Ctrl+M): where the things you picked are found, on the game's Pip-Boy
+map. Wheel zooms, drag moves, point at a mark to see what it is. Square = inside a building (marked
+at its entrance), diamond = only during an event. Tick what to show; pick a category on the left
+to add items you didn't pick. Build & save can mark the same on your in-game Pip-Boy map, with a
+legend. In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
+map, and "On your map" picks its dot colour and icon.
+File -> Settings (Ctrl+,): dark mode, language, output folder, online checks and more.
 Edit -> "Colour by priority..." colours your picks by how much they matter (white rare, gold worth
 a detour, green useful, red junk).
 
@@ -117,7 +124,7 @@ GOOD TO KNOW
 - Enemies that turn invisible (cloaking) can't be highlighted while cloaked.
 - Plants lose their beam once harvested, but keep their pickup range - it can get in the way of
   using things right next to them.
-- Online checks: only if you allow it (asked once, Options to change). At start the app
+- Online checks: only if you allow it (asked once, File -> Settings to change). At start the app
   downloads one small text file from GitHub (github.com/urbanas/F76-ESP-Maker) with updates to its
   item lists (new events, fixed items), and asks Nexus Mods (api.nexusmods.com) for the newest
   versions of your mods that come from Nexus, sending only their Nexus mod numbers. Nothing else

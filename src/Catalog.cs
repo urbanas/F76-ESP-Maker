@@ -285,6 +285,9 @@ public sealed class Entry
     public HashSet<string>? BeamModels;
     /// <summary>Creatures: the game drops the camera-facing node from animated (skinned) models, so no icon.</summary>
     public bool NoIcon;
+    /// <summary>The row's own default colour ("#RRGGBB"), used while its category colour is the default - e.g. a flux plant
+    /// in the colour of the flux it gives (rules' GivesColors).</summary>
+    public string? Colour;
     /// <summary>Worn clothes (All outfits, worn): animated like creatures (no icon), but can be made invisible.</summary>
     public bool Worn;
     /// <summary>The Invisible look applies: not on creatures, but on worn clothes.</summary>
@@ -389,6 +392,18 @@ public sealed class Project
     public Dictionary<string, Style> Overrides { get; set; } = new();
     /// <summary>Start from other mods' versions of a model (keeps e.g. another ESP mod's highlight); false = the game's original.</summary>
     public bool KeepOtherMods { get; set; } = true;
+    /// <summary>The build also marks the picks' spots on the Pip-Boy map (a replaced map texture in the textures archive).</summary>
+    public bool PipBoyMap { get; set; }
+    /// <summary>Entry ids ticked in the Map page's list: shown there and marked on the built Pip-Boy map.</summary>
+    public HashSet<string> MapShown { get; set; } = new();
+    /// <summary>Map dot colours picked apart from the glow (entry id -> "#RRGGBB"; user 2026-12-05). None = the glow colour.</summary>
+    public Dictionary<string, string> MapColours { get; set; } = new();
+    /// <summary>The colour of an entry's dots on the maps (the Map page, the look panel's map, the built Pip-Boy map).</summary>
+    public Color MapDot(Entry e, Color glow) => MapColours.TryGetValue(e.Id, out var c) ? Materials.Parse(c) : glow;
+    /// <summary>Map pin icons picked apart from the category's (entry id -> CatIcons kind, "" = a plain dot; user
+    /// 2026-12-06). None = the category's icon.</summary>
+    public Dictionary<string, string> MapIcons { get; set; } = new();
+    public string MapIcon(Entry e, string category) => MapIcons.TryGetValue(e.Id, out var k) ? k : category;
     /// <summary>Per entry: models (parts) left out of the mod - e.g. a robot's weapons or the EN06 base.</summary>
     public Dictionary<string, HashSet<string>> OffParts { get; set; } = new();
     /// <summary>Parts with their own look (entry id -> model -> look), e.g. the Pint-Sized Slasher mask inside Spooky Scorched.</summary>
@@ -429,7 +444,7 @@ public sealed class Project
     {
         if (Overrides.GetValueOrDefault(e.Id) is Style own) return own;
         var cs = CategoryStyles.GetValueOrDefault(c.Name) ?? c.DefaultStyle;
-        if (Palette.EnemyColour(e) is not string colour) return cs;
+        if ((Palette.EnemyColour(e) ?? e.Colour) is not string colour) return cs;
         bool glowDefault = string.Equals(cs.GlowColor, c.DefaultStyle.GlowColor, StringComparison.OrdinalIgnoreCase);
         bool beamDefault = string.Equals(cs.BeamColor, c.DefaultStyle.BeamColor, StringComparison.OrdinalIgnoreCase);
         if (!glowDefault && !beamDefault) return cs;

@@ -276,6 +276,36 @@ public static class SelfTest
         return 0;
     }
 
+    /// <summary>Dev: every shape of every enemy model (name, material), shapes the preview hides marked "-".</summary>
+    public static int EnemyShapes(string file)
+    {
+        var (game, _, cats) = Load(s => { });
+        var sb = new StringBuilder();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in cats.Where(c => c.Section == "ENEMIES").SelectMany(c => c.Entries))
+            foreach (var m in e.Models)
+            {
+                if (!seen.Add(m) || game.Find(@"meshes\" + m) is not { } src) continue;
+                sb.AppendLine($"== {e.Name}  {m}");
+                try
+                {
+                    var f = NifFile.Parse(src.Archive.ReadFile(src));
+                    for (int n = 0; n < f.Blocks.Count; n++)
+                    {
+                        if (!f.IsShape(n)) continue;
+                        var b = f.Blocks[n].Data;
+                        int r = NifFile.ShapeRefs(b), sh = BitConverter.ToInt32(b, r + 4);
+                        var name = f.Strings.ElementAtOrDefault(BitConverter.ToInt32(b, 0)) ?? "";
+                        var mat = sh >= 0 && sh < f.Blocks.Count ? f.Strings.ElementAtOrDefault(BitConverter.ToInt32(f.Blocks[sh].Data, 0)) ?? "" : "";
+                        sb.AppendLine($"   {(ModelPreview.IsGore(name, mat) ? "-" : " ")} {f.TypeOf(n),-20} {name,-36} {mat}");
+                    }
+                }
+                catch (Exception x) { sb.AppendLine("   ! " + x.Message); }
+            }
+        File.WriteAllText(file, sb.ToString());
+        return 0;
+    }
+
     /// <summary>Dev: every part of one model as the preview builds it (kind, name, vertex box), glow on.</summary>
     public static int Scene(string model, string file)
     {
@@ -350,6 +380,144 @@ public static class SelfTest
         };
         dlg.Shown += (_, _) => timer.Start();
         dlg.ShowDialog();
+    }
+
+    /// <summary>--mapspots &lt;entry name&gt;: the map pins of an entry (dev check against the F76 Spawn Map).</summary>
+    public static int MapSpots(string name)
+    {
+        var (game, idx, cats) = Load(_ => { });
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ws = WorldSpots.Load(game, idx, Console.WriteLine);
+        Console.WriteLine($"world spots: {ws.ByBase.Count} bases, {ws.Markers.Count} markers, {ws.Insides.Count} interiors, {ws.Events.Count} boss events ({sw.ElapsedMilliseconds} ms)");
+        if (name == "*bossquests") { BossProbe.Run(game, idx, cats); return 0; }
+        if (name == "*lvlmain") { MainFactionProbe.Run(game, idx); return 0; }
+        if (name.StartsWith("*around:"))
+        {
+            // "*around:<map marker>": every placed base within ~40 px of the marker (creatures, spawn lists...) and how often
+            var mk = ws.Markers.First(m => m.Name.Equals(name[8..], StringComparison.OrdinalIgnoreCase));
+            var (mu, mv) = WorldSpots.ToMap(mk.X, mk.Y);
+            foreach (var (b, spots) in ws.ByBase)
+            {
+                int n = spots.Count(p => { var (u, v) = WorldSpots.ToMap(p.X, p.Y); return Math.Abs(u - mu) * 4096 < 40 && Math.Abs(v - mv) * 4096 < 40; });
+                if (n == 0 || !idx.ById.TryGetValue(b, out var r) || r.Type is not ("NPC_" or "LVLN")) continue;
+                Console.WriteLine($"  {r.Type} {b:X8} {r.EditorId}: {n} here, {spots.Count} total");
+            }
+            return 0;
+        }
+        if (name.StartsWith("*near:"))
+        {
+            // "*near:<map marker>|<entry name>": the marker's and that entry's nearby spots in map pixels + world units,
+            // and selftest/near.png (the painted map around the marker, 3x)
+            var parts = name[6..].Split('|');
+            var mk = ws.Markers.First(m => m.Name.Contains(parts[0], StringComparison.OrdinalIgnoreCase));
+            foreach (var m in ws.Markers.Where(m => m.Name.Contains(parts[0], StringComparison.OrdinalIgnoreCase))) Console.WriteLine($"  marker match: {m.Name}");
+            var (mu, mv) = WorldSpots.ToMap(mk.X, mk.Y);
+            Console.WriteLine($"marker {mk.Name}: world {mk.X:F0},{mk.Y:F0} -> px {mu * 4096:F0},{mv * 4096:F0}");
+            var es = cats.SelectMany(c => c.Entries).Where(e => e.Shown == parts[1]).Take(1).ToList();
+            var items = MapItem.Make(es, _ => Color.HotPink, e => ws.For(e, idx));
+            foreach (var p in items.SelectMany(i => i.Pins))
+            {
+                var (u, v) = WorldSpots.ToMap(p.X, p.Y);
+                if (Math.Abs(u - mu) * 4096 < 250 && Math.Abs(v - mv) * 4096 < 250)
+                    Console.WriteLine($"  spot world {p.X:F0},{p.Y:F0} inside {p.Inside} -> px {u * 4096:F0},{v * 4096:F0}");
+            }
+            using var paper = MapView.LoadPaperMap(game)!;
+            using var bmp = PipBoyMap.Paint(paper, items);
+            int cx = (int)(mu * bmp.Width), cy = (int)(mv * bmp.Height);
+            using var crop = bmp.Clone(new Rectangle(cx - 150, cy - 150, 300, 300), bmp.PixelFormat);
+            using var big = new Bitmap(crop, 900, 900);
+            using (var g = Graphics.FromImage(big)) g.DrawEllipse(Pens.Red, 450 - 6, 450 - 6, 12, 12); // the marker
+            big.Save(Path.Combine(Dir, "near.png"));
+            return 0;
+        }
+        if (name.StartsWith("*legend:"))
+        {
+            // the built map's legend for every item of these categories (|-separated), each category one colour:
+            // selftest/legend.png (the bottom-left quarter of the map)
+            var names = name[8..].Split('|');
+            var colours = new[] { Color.White, Color.LimeGreen, Color.DeepSkyBlue, Color.Orange, Color.HotPink, Color.Gold };
+            var es = cats.Where(c => names.Contains(c.Name)).SelectMany(c => c.Entries).Where(e => e.Group == null).ToList();
+            var items = MapItem.Make(es, e => colours[Array.IndexOf(names, e.Category) % colours.Length], e => ws.For(e, idx),
+                                     e => CatIcons.KindOf(cats.First(c => c.Name == e.Category))).Where(i => i.Pins.Count > 0).ToList();
+            using var paper = MapView.LoadPaperMap(game)!;
+            using var bmp = PipBoyMap.Paint(paper, items);
+            using var crop = bmp.Clone(new Rectangle(0, bmp.Height * 3 / 4, bmp.Width / 2, bmp.Height / 4), bmp.PixelFormat);
+            crop.Save(Path.Combine(Dir, "legend.png"));
+            // the pins at the Pip-Boy's closest zoom (a piece of the middle, 1:1): selftest/pins.png
+            using (var mid = bmp.Clone(new Rectangle(bmp.Width * 2 / 5, bmp.Height * 2 / 5, bmp.Width / 5, bmp.Height / 6), bmp.PixelFormat)) mid.Save(Path.Combine(Dir, "pins.png"));
+            Console.WriteLine($"{items.Count} rows from {es.Count} entries: " + string.Join(" | ", items.Take(30).Select(i => i.Name)));
+            // how long the Map page takes to draw them (zoomed out, then in)
+            using var view = new MapView { Width = 1100, Height = 800 };
+            view.SetMap(MapView.LoadPaperMap(game));
+            foreach (var it in items)
+            {
+                var layer = new MapView.Layer { Name = it.Name, Colour = it.Colour };
+                foreach (var p in it.Pins) { var (u, v) = WorldSpots.ToMap(p.X, p.Y); layer.Pins.Add((new PointF(u * 4096, v * 4096), "", 0)); }
+                view.Layers.Add(layer);
+            }
+            using var frame = new Bitmap(1100, 800);
+            foreach (var zoomIn in new[] { false, true, false })
+            {
+                if (zoomIn) view.FitTo(new[] { new PointF(2000, 2000), new PointF(2400, 2300) });
+                else if (view.Layers[0].Visible && frame.Tag != null) { foreach (var l in view.Layers) l.Visible = false; view.FitTo(null); Console.Write("no pins - "); }
+                frame.Tag = "";
+                view.DrawToBitmap(frame, new Rectangle(0, 0, 1100, 800)); // first paint fits
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 10; i++) view.DrawToBitmap(frame, new Rectangle(0, 0, 1100, 800));
+                Console.WriteLine($"paint {(zoomIn ? "zoomed in" : "whole map")}: {t.ElapsedMilliseconds / 10} ms ({view.Layers.Sum(l => l.Pins.Count):N0} pins)");
+            }
+            return 0;
+        }
+        if (name.StartsWith("*cat:"))
+        {
+            // per entry of a category: its models, the records using them and how often each is placed
+            var byModel = new Dictionary<string, List<EsmRecord>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in idx.Records)
+                if (r.Model.Length > 0) (byModel.TryGetValue(Catalog.NormalizeModel(r.Model), out var l) ? l : byModel[Catalog.NormalizeModel(r.Model)] = new()).Add(r);
+            foreach (var e in cats.Where(c => c.Name == name[5..]).SelectMany(c => c.Entries).Take(40))
+            {
+                Console.WriteLine($"{e.Name}: {ws.For(e, idx).Count} pins; models {string.Join(", ", e.Models.Take(3))}");
+                foreach (var r in e.Models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).Distinct().Take(6))
+                    Console.WriteLine($"   {r.Type} {r.FormId:X8} {r.EditorId}: placed {(ws.ByBase.GetValueOrDefault(r.FormId)?.Count ?? 0)} (index says {idx.Placed.GetValueOrDefault(r.FormId)})");
+            }
+            return 0;
+        }
+        if (name.StartsWith("*project:"))
+        {
+            // what the Map page's list would hold for a saved setup
+            var pr = Json.Read<Project>(name[9..])!;
+            var all = cats.SelectMany(c => c.Entries).ToList();
+            var picked = all.Where(e => pr.Selected.Contains(e.Id)).ToList();
+            var leaves = picked.SelectMany<Entry, Entry>(e => e.Group == null ? new[] { e } : e.Group).Distinct().ToList();
+            var items = MapItem.Make(leaves, _ => Color.White, e => ws.For(e, idx));
+            Console.WriteLine($"selected ids {pr.Selected.Count}, entries {picked.Count}, leaves {leaves.Count}, rows {items.Count}, rows with spots {items.Count(i => i.Pins.Count > 0)}, mapShown {pr.MapShown.Count}");
+            foreach (var g in leaves.GroupBy(e => e.Category).OrderByDescending(g => g.Count()))
+                Console.WriteLine($"  {g.Key}: {g.Count()} picked, {g.Count(e => ws.For(e, idx).Count > 0)} with spots");
+            return 0;
+        }
+        if (name == "*shared")
+        {
+            // items whose spots are exactly the same (one random-spawn list feeds them all, e.g. every bobblehead)
+            var byKey = new Dictionary<string, List<(Entry E, int N)>>();
+            foreach (var e in cats.SelectMany(c => c.Entries).Where(e => e.Group == null).GroupBy(e => e.Id).Select(g => g.First()))
+            {
+                var pins = ws.For(e, idx);
+                if (pins.Count < 3) continue;
+                string key = string.Join(";", pins.Select(p => $"{p.X:0},{p.Y:0}").Order());
+                (byKey.TryGetValue(key, out var l) ? l : byKey[key] = new()).Add((e, pins.Count));
+            }
+            foreach (var g in byKey.Values.Where(l => l.Count > 1).OrderByDescending(l => l.Count))
+                Console.WriteLine($"{g.Count} items x {g[0].N} spots: " + string.Join(" | ", g.Take(12).Select(x => $"{x.E.Category}/{x.E.Name}")) + (g.Count > 12 ? " ..." : ""));
+            Console.WriteLine($"({sw.ElapsedMilliseconds} ms)");
+            return 0;
+        }
+        foreach (var e in cats.SelectMany(c => c.Entries).Where(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            var pins = ws.For(e, idx);
+            Console.WriteLine($"{e.Category} / {e.Name} <{e.Id}>: {pins.Count} pins ({pins.Count(p => p.Inside >= 0)} inside), list says {e.Spots} spots");
+            foreach (var p in pins.Take(5)) Console.WriteLine($"   {p.X:0}, {p.Y:0}  {(p.Inside >= 0 ? "inside " + ws.Insides[p.Inside] : "")}");
+        }
+        return 0;
     }
 
     /// <summary>--names &lt;lang|all&gt;: how well entry names translate (per category: untranslated count + samples) and
@@ -682,6 +850,97 @@ public static class SelfTest
     /// <summary>--stress: ticks every entry of every category, builds, and checks every output model:
     /// re-parses it and verifies all node children / shape refs point inside the file. Log: stress.log.</summary>
     /// <param name="projectFile">Looks to use (e.g. every feature on); every entry gets ticked either way.</param>
+    /// <summary>--layertest &lt;log&gt;: each layer and effect built on a few typical items (a bobblehead, a carrot plant, a
+    /// Scorched), and the built models read back: the layer's own blocks must be there (stress only checks that the files
+    /// aren't broken). Last line "ALL PASSED".</summary>
+    public static int LayerTest(string logPath)
+    {
+        var lines = new List<string>();
+        int failed = 0;
+        void Check(bool ok, string what) { lines.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+        try
+        {
+            var (game, _, cats) = Load(_ => { });
+            Entry? Find(string cat, string? id = null) => cats.FirstOrDefault(c => c.Name == cat)?.Entries.FirstOrDefault(e => id == null || e.Id == id);
+            var bob = Find("Bobbleheads");
+            var carrot = Find("Plants (all)", "name:Plants (all):carrot");
+            var scorched = Find("Scorched");
+            Check(bob != null && carrot != null && scorched != null, "test items found (a bobblehead, Carrot, a Scorched)");
+            if (bob == null || carrot == null || scorched == null) throw new Exception("test items missing");
+            var outFile = Path.Combine(Dir, "layertest.ba2");
+
+            // builds the entry with this look; what the entry's built models hold: block names and block types, and the archive's files
+            (HashSet<string> Names, HashSet<string> Types, List<(string Name, string Type)> Named, HashSet<string> Files) Build(Entry e, Action<Style> look)
+            {
+                var style = new Style { Glow = true, Beam = false, Icon = "" };
+                look(style);
+                var p = new Project();
+                p.Upgrade();
+                p.Selected.Add(e.Id);
+                p.CategoryStyles[e.Category] = style;
+                var r = Builder.Build(p, cats, game, outFile, _ => { });
+                if (r.Failed > 0 || r.Models == 0) throw new Exception($"{e.Name}: built {r.Models}, {r.Failed} failed");
+                var arch = Ba2Archive.Open(outFile);
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                var types = new HashSet<string>(StringComparer.Ordinal);
+                var named = new List<(string, string)>();
+                foreach (var f in arch.Entries.Where(f => f.Name.EndsWith(".nif")))
+                {
+                    var nif = NifFile.Parse(arch.ReadFile(f));
+                    for (int i = 0; i < nif.Blocks.Count; i++)
+                    {
+                        var ty = nif.TypeOf(i);
+                        types.Add(ty);
+                        if (nif.Blocks[i].Data.Length >= 4 && (nif.IsNode(i) || nif.IsShape(i))
+                            && nif.Strings.ElementAtOrDefault(BitConverter.ToInt32(nif.Blocks[i].Data, 0)) is string s)
+                        { names.Add(s); named.Add((s, ty)); }
+                    }
+                }
+                return (names, types, named, arch.Entries.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            }
+            static bool Ours(HashSet<string> names) => names.Any(n => n.StartsWith("ESPMaker") || n.StartsWith("ItemFinder"));
+
+            lines.Add("layers (bobblehead)");
+            var plain = Build(bob, _ => { });
+            Check(!Ours(plain.Names), "glow only: no layer blocks (the check below would notice a missing one)");
+            Check(Build(bob, s => s.Beam = true).Names.Contains("ItemFinderBeam"), "Beam");
+            Check(Build(bob, s => s.Arrow = true).Names.Contains("ESPMakerArrow"), "Arrow");
+            Check(Build(bob, s => s.Icon = "star").Names.Contains("ItemFinderIcon"), "Icon (picture)");
+            Check(Build(bob, s => { s.Icon = "star"; s.Icon3D = true; }).Names.Contains("ItemFinderIcon3D"), "Icon (3D)");
+            Check(Build(bob, s => s.Icon = "model:pumpkin").Names.Contains("ItemFinderModel"), "3D model");
+            Check(Build(bob, s => s.Copy = true).Names.Contains("ESPMakerCopy"), "Item copy");
+            Check(Build(bob, s => { s.Label = true; s.LabelText = "Test"; }).Names.Contains("ESPMakerLabel"), "Text (name label)");
+            var ping = Build(bob, s => s.PingRange = 15);
+            Check(ping.Names.Contains("ESPMakerPing") && ping.Files.Contains(@"textures\itemfinder\ping.dds"), "Ping: the ring and its texture");
+            var ball = Build(bob, s => { s.PickRange = 10; s.PickShow = true; });
+            Check(ball.Names.Contains("ESPMakerPickZone"), "Pick-up zone Ball");
+
+            lines.Add("effects (bobblehead)");
+            Check(Build(bob, s => s.GlowFx.Pulse = true).Types.Contains("BSEffectShaderPropertyFloatController"), "Pulse: a strength controller");
+            Check(Build(bob, s => s.GlowFx.Rainbow = true).Types.Contains("BSEffectShaderPropertyColorController"), "Rainbow: a colour controller");
+            Check(Build(bob, s => { s.Icon = "model:pumpkin"; s.IconFx.Spin = true; }).Types.Contains("NiTransformController"), "Spin: a turning controller");
+            var bobModel = Build(bob, s => { s.Icon = "model:pumpkin"; s.IconFx.Bob = true; });
+            Check(bobModel.Names.Any(n => n.StartsWith("ESPMakerMove")) && bobModel.Types.Contains("NiTransformController"), "Bob on a 3D model: a moving node with its controller");
+            Check(Build(bob, s => { s.Icon = "star"; s.IconFx.Bob = true; }).Names.Any(n => n.StartsWith("ESPMakerBob")), "Bob on a picture icon: its own bobbing node");
+            Check(Build(bob, s => { s.Icon = "star"; s.IconFx.HideAfter = 30; }).Names.Contains("ESPMakerTimedIcon"), "Hide after: the timed icon");
+
+            lines.Add("plant and creature");
+            var mat = Build(carrot, s => { s.PickRange = 10; s.PickMat = true; s.PickShow = true; });
+            Check(mat.Names.Contains("ESPMakerPickZone"), "Pick-up zone Mat on a plant");
+            Check(Build(carrot, s => s.PingRange = 15).Names.Contains("ESPMakerPing"), "Ping on a plant");
+            var label = Build(scorched, s => { s.Label = true; s.LabelText = "Test"; });
+            Check(label.Named.Any(x => x.Name == "ESPMakerLabel" && x.Type == "BSTriShape") && !label.Named.Any(x => x.Name == "ESPMakerLabel" && x.Type == "NiBillboardNode"),
+                "Text on a creature: an upright sign, not a billboard (the game can't turn those on creatures)");
+            var spin = Build(scorched, s => { s.Icon = "model:pumpkin"; s.IconFx.Spin = true; });
+            Check(!spin.Types.Contains("NiTransformController") || !spin.Names.Any(n => n.StartsWith("ESPMakerMove")), "Spin on a creature: left out (greyed out in the editor)");
+            File.Delete(outFile);
+        }
+        catch (Exception ex) { lines.Add("  FAIL " + ex.Message); failed++; }
+        lines.Add(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
+        File.WriteAllLines(logPath, lines);
+        return failed == 0 ? 0 : 1;
+    }
+
     public static int Stress(string? projectFile = null)
     {
         var sb = new StringBuilder();

@@ -6,7 +6,8 @@ namespace ItemFinder;
 /// <param name="TextureArchive">The second archive with the game textures this mod replaces (null: none) - the game
 /// only takes replacements of its own textures from a texture archive.</param>
 /// <param name="Brightened">Game materials this mod replaces with brighter ones.</param>
-public sealed record BuildResult(string Archive, int Models, int Failed, List<string> Conflicts, string? TextureArchive = null, int Brightened = 0);
+/// <param name="MapArchive">The Pip-Boy map as a mod of its own ("X - Map.ba2"; null: none) - turned off / deleted on its own.</param>
+public sealed record BuildResult(string Archive, int Models, int Failed, List<string> Conflicts, string? TextureArchive = null, int Brightened = 0, string? MapArchive = null);
 
 /// <summary>Turns the ticked entries into one general BA2: patched models + the colour materials they use.</summary>
 public static class Builder
@@ -31,10 +32,13 @@ public static class Builder
         var labels = new Dictionary<string, float>(); // label texture -> its width / height
         int failed = 0;
 
-        // when the same model is ticked twice, an entry with its own colours wins, then junk under its main component and
+        // when the same model is ticked twice, an entry with its own colours wins (then one with its own default colour), then junk under its main component and
         // shared robot parts under their robot, not the boss; otherwise category order
         var work = cats.SelectMany(c => c.Entries.Where(e => project.Selected.Contains(e.Id)).Select(e => (Cat: c, Entry: e)))
-                       .OrderBy(x => project.Overrides.ContainsKey(x.Entry.Id) || project.PartLooks.ContainsKey(x.Entry.Id) ? 0 : 1)
+                       .OrderBy(x => project.Overrides.ContainsKey(x.Entry.Id) || project.PartLooks.ContainsKey(x.Entry.Id) ? 0
+                                     // then a row with its own default colour (a Nuked flora plant in its flux colour) over its
+                                     // twin in Plants (all), which is ticked with it
+                                     : x.Entry.Colour != null ? 1 : 2)
                        // dedicated categories before the catch-all lists that happen to share a model (Clean Surgical Tools is
                        // the paper bag: its white junk look won and the loot bags never showed their own - user, 2026-11-10)
                        .ThenBy(x => CatchAll(x.Cat) ? 1 : 0)
@@ -230,6 +234,29 @@ public static class Builder
                 }
             }
         if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException("Nothing to build - select at least one item that has glow or beam on.");
+        TextureOut? mapTexture = null;
+        if (project.PipBoyMap && GameIndex.Current is GameIndex gi)
+        {
+            // the spots of what is ticked on the Map page painted on the Pip-Boy map, each in its glow colour, with a
+            // legend (same rows and pins as the Map page)
+            var ws = WorldSpots.Load(game, gi, log);
+            var catOf = new Dictionary<Entry, Category>();
+            foreach (var c in cats)
+                foreach (var e in c.Entries.SelectMany(MapLeaves).Where(e => project.MapShown.Contains(e.Id))) // picked or only on the map
+                    catOf.TryAdd(e, c);
+            var mapEntries = catOf.Keys.ToList();
+            if (project.MapShown.Contains(WorldSpots.GenericId)) mapEntries.Add(WorldSpots.GenericEntry());
+            var items = MapItem.Make(mapEntries, e => project.MapDot(e, catOf.TryGetValue(e, out var ec) ? Materials.Parse(project.StyleOf(e, ec).GlowColor) : WorldSpots.GenericColour), e => ws.For(e, gi),
+                                     e => project.MapIcon(e, catOf.TryGetValue(e, out var ic) ? CatIcons.KindOf(ic) : "target"), e => project.MapIcons.ContainsKey(e.Id))
+                               .Where(i => i.Pins.Count > 0).ToList();
+            int pins = items.Sum(i => i.Pins.Count);
+            if (pins > 0 && MapView.LoadPaperMap(game) is Bitmap paper)
+            {
+                using (paper) mapTexture = PipBoyMap.Make(paper, items);
+                log(Tf("Pip-Boy map: {0:N0} points marked", pins));
+            }
+            else log(pins == 0 ? Tr("Pip-Boy map: nothing ticked on the Map page is placed in the world - map left as it is") : Tr("Pip-Boy map: the game's map picture was not found - map left as it is"));
+        }
         files.AddRange(materials.Select(kv => (kv.Key, kv.Value)));
         files.AddRange(brightened.Select(kv => (kv.Key, kv.Value)));
         files.Add((Importer.SetupPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SavedSetup(project, cats), Json.Options))); // for Import
@@ -238,8 +265,18 @@ public static class Builder
         var texFile = TextureArchive(outFile);
         if (replaced.Count > 0) Ba2Writer.WriteTextures(texFile, replaced);
         else if (File.Exists(texFile)) File.Delete(texFile); // an earlier build's: no longer part of this one
-        return new BuildResult(outFile, files.Count(f => f.Path.EndsWith(".nif")), failed, conflicts, replaced.Count > 0 ? texFile : null, brightened.Count);
+        // the map: its own small mod (user 2026-12-05: it is often wanted only for a while - the mod manager turns it
+        // off or deletes it without touching the glow). The marker texture makes it ESP Maker's own (GameData.IsOwn).
+        var mapFile = MapArchive(outFile);
+        if (mapTexture != null)
+            Ba2Writer.WriteTextures(mapFile, new List<TextureOut> { mapTexture, new TextureOut(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }) });
+        else if (File.Exists(mapFile)) File.Delete(mapFile);
+        return new BuildResult(outFile, files.Count(f => f.Path.EndsWith(".nif")), failed, conflicts, replaced.Count > 0 ? texFile : null, brightened.Count,
+                               mapTexture != null ? mapFile : null);
     }
+
+    /// <summary>An entry, or the entries a grouped row stands for (the map works per single entry).</summary>
+    static IEnumerable<Entry> MapLeaves(Entry e) => e.Group == null ? new[] { e } : e.Group.SelectMany(MapLeaves);
 
     /// <summary>The setup stored in the archive: only what the ticked items use - looks, parts and category looks of
     /// unticked items stay out (bug report 2026-11-07: they showed up in setup.json).</summary>
@@ -672,6 +709,10 @@ public static class Builder
         if (!mats.ContainsKey(path)) mats[path] = Materials.Model(template, c, walls, Models3D.MaterialTexture(model), Top(pct));
         return path;
     }
+
+    /// <summary>The Pip-Boy map mod next to a mod archive: "ItemFinder.ba2" -> "ItemFinder - Map.ba2".</summary>
+    public static string MapArchive(string modArchive) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modArchive))!, Path.GetFileNameWithoutExtension(modArchive) + " - Map.ba2");
 
     /// <summary>The texture archive next to a mod archive: "ItemFinder.ba2" -> "ItemFinder - Textures.ba2".</summary>
     public static string TextureArchive(string modArchive) =>

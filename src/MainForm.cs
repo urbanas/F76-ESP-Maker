@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace ItemFinder;
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     const int MaxShown = 3000;
 
@@ -59,6 +59,31 @@ public sealed class MainForm : Form
     /// <summary>Options: item list updates (Rules.cs) - check online at start, check now, load a file, and which ones are in use.</summary>
     /// <summary>The rail's Mods button: opens the mod manager; a red badge counts the mods with an update on Nexus.</summary>
     readonly RailButton modsButton = new() { Icon = "mods", Dock = DockStyle.Fill, AccessibleName = "Mod manager", Alert = true };
+    /// <summary>The Map page (rail button above Mods): the Pip-Boy map with the picked items' spots; it covers the
+    /// item list until a category is picked again.</summary>
+    readonly RailButton mapButton = new() { Icon = "map", Dock = DockStyle.Fill, AccessibleName = "Map" };
+    readonly Panel mapPage = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly MapView mapView = new() { Dock = DockStyle.Fill };
+    /// <summary>The Map page's list: categories with their items (a tick shows it on the map and marks it on the built
+    /// Pip-Boy map - Project.MapShown).</summary>
+    readonly TreeView mapTree = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, ShowLines = false, ShowNodeToolTips = true, HideSelection = false };
+    readonly TextBox mapSearch = new() { Dock = DockStyle.Top };
+    /// <summary>The rows on the map now (items with identical spots merged - MapItem) and their drawn layers.</summary>
+    List<MapItem> mapItems = new();
+    readonly Dictionary<MapItem, MapView.Layer> mapLayers = new();
+    /// <summary>Each entry's spots, worked out once (the map is filled again on every visit).</summary>
+    readonly Dictionary<string, List<WorldSpots.Spot>> mapPins = new();
+    /// <summary>The entries the list shows (MapScopeEntries); the map can hold more (everything that is on).</summary>
+    HashSet<string> mapScopeIds = new();
+    /// <summary>Rows the search added from outside the list (dropped again by the next search unless switched on).</summary>
+    readonly List<MapItem> mapSearchExtra = new();
+    /// <summary>What is on the map (the saved ticks).</summary>
+    HashSet<string> MapOn => project.MapShown;
+    bool mapShown, mapLoading;
+    Panel listArea = null!;
+    WorldSpots? worldSpots;
+    /// <summary>The rail's Settings button (the very bottom): the Settings window.</summary>
+    readonly RailButton settingsButton = new() { Icon = "settings", Dock = DockStyle.Fill, AccessibleName = "Settings" };
     readonly ToolStripMenuItem onlineItem = new(Tr("Check online at start (item list updates, mod updates on Nexus)")) { CheckOnClick = true };
     readonly ToolStripMenuItem rulesInfo = new() { Enabled = false };
     /// <summary>The link at the right of the status bar: "Restart to use them" after new item list updates, "Nexus page" for a
@@ -223,21 +248,35 @@ public sealed class MainForm : Form
         catBox.Controls.Add(infoBox);
         left.Controls.Add(catBox);
         left.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Ui.Line });
-        // the rail's bottom: the mod manager (not a section, so it never shows as picked)
+        // the rail's bottom: the mod manager, then Settings at the very bottom (not sections, so never shown as picked)
         var railBox = new Panel { Dock = DockStyle.Left, Width = rail.Width, BackColor = Ui.Panel };
         rail.Dock = DockStyle.Fill;
-        modsButton.Set(Tr("Mods"), 0, false);
+        modsButton.Set(Tr("Mod Manager"), 0, false);
         modsButton.Click += (_, _) => OpenModManager();
         new ToolTip().SetToolTip(modsButton, Tr("Mod manager: turn the game's mods on / off and set their load order"));
+        settingsButton.Set(Tr("Settings"), 0, false);
+        settingsButton.Click += (_, _) => OpenSettings();
+        new ToolTip().SetToolTip(settingsButton, Tr("Settings") + " (" + Tr("Ctrl+,") + ")");
         railBox.Controls.Add(rail);
-        var modsHolder = new Panel { Dock = DockStyle.Bottom, Height = 72, Padding = new Padding(4, 0, 4, 8), BackColor = Ui.Panel };
+        mapButton.Set(Tr("Map"), 0, false);
+        // a toggle: also the way back; from a "Show on map" preview: to the real map
+        mapButton.Click += (_, _) => ToggleMap();
+        new ToolTip().SetToolTip(mapButton, Tr("Where your picks are: the Pip-Boy map with their spots"));
+        var mapHolder = new Panel { Dock = DockStyle.Bottom, Height = 68, Padding = new Padding(4, 0, 4, 0), BackColor = Ui.Panel };
+        mapHolder.Controls.Add(mapButton);
+        railBox.Controls.Add(mapHolder);
+        // "Mod Manager" takes two lines in the narrow rail: a taller holder
+        var modsHolder = new Panel { Dock = DockStyle.Bottom, Height = 82, Padding = new Padding(4, 0, 4, 4), BackColor = Ui.Panel };
         modsHolder.Controls.Add(modsButton);
         railBox.Controls.Add(modsHolder);
+        var settingsHolder = new Panel { Dock = DockStyle.Bottom, Height = 68, Padding = new Padding(4, 0, 4, 8), BackColor = Ui.Panel };
+        settingsHolder.Controls.Add(settingsButton);
+        railBox.Controls.Add(settingsHolder); // added last: docks at the very bottom
         left.Controls.Add(railBox);
         left.Resize += (_, _) => FitInfo();
 
         // middle: search + item list (click a row: its look on the right)
-        var middle = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var middle = listArea = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
         // one row: the search box takes the room, the filter funnel at its end (Select all / Deselect all are the tick box
         // in the list's header; no Category look button - a click on the category opens its look - user, 2026-11-24: the old row wrapped to three)
         var top = new Panel { Dock = DockStyle.Top, Height = 32, Padding = new Padding(0, 2, 0, 6) };
@@ -476,13 +515,16 @@ public sealed class MainForm : Form
             ResetColours(); ShowInspector();
         });
         var editItem = new ToolStripMenuItem(Tr("Edit look..."), null, (_, _) => EditLookOfSelection()) { Font = new Font(Font, FontStyle.Bold) };
-        rowMenu.Items.AddRange(new ToolStripItem[] { editItem, new ToolStripSeparator(), copyItem, pasteItem, sameItem, new ToolStripSeparator(), tickItem, untickItem });
+        // the look panel on its Map view (user 2026-12-06: no preview mode on the Map page; that page is your map)
+        var mapItem = new ToolStripMenuItem(Tr("Show on map"), null, (_, _) => { inspector.ShowMapView(true); EditLookOfSelection(); });
+        rowMenu.Items.AddRange(new ToolStripItem[] { editItem, mapItem, new ToolStripSeparator(), copyItem, pasteItem, sameItem, new ToolStripSeparator(), tickItem, untickItem });
         list.ContextMenuStrip = rowMenu;
         rowMenu.Opening += (_, e) =>
         {
             var sel = SelectedEntries();
             bool partRow = sel.Count == 0 && list.SelectedItems.Cast<ListViewItem>().Any(li => li.Tag is PartRow);
             foreach (var mi in new[] { copyItem, pasteItem, tickItem, untickItem }) mi.Visible = !partRow;
+            mapItem.Enabled = index != null;
             rowMenu.Items.OfType<ToolStripSeparator>().Last().Visible = !partRow;
             if (partRow)
             {
@@ -580,6 +622,10 @@ public sealed class MainForm : Form
         middle.Controls.Add(list);
         middle.Controls.Add(bulkBar);
         middle.Controls.Add(listInfo);
+        // a narrow list (the look panel docked wide): the line wraps, as tall as its text
+        void FitInfo() => listInfo.Height = Math.Max(22, TextRenderer.MeasureText(listInfo.Text, listInfo.Font, new Size(Math.Max(50, listInfo.Width), 1000), TextFormatFlags.WordBreak).Height + 4);
+        listInfo.TextChanged += (_, _) => FitInfo();
+        listInfo.Resize += (_, _) => FitInfo();
         middle.Controls.Add(top);
         // above the list: the category's name (no "Section · 12 of 13 selected" line above it - the tree shows both; user 2026-11-24)
         catTitle.Font = new Font(Loc.UiFont, 13f, FontStyle.Bold);
@@ -594,6 +640,15 @@ public sealed class MainForm : Form
         inspector.OwnSwitched += OwnSwitched;
         inspector.TickSwitched += TickSwitched;
         inspector.ResetClicked += ResetLook;
+        inspector.MapClicked += () => ShowOnMap(inspPart is PartRow mp ? new List<Entry> { mp.Entry } : inspItems);
+        inspector.MapAddClicked += LookMapAdd;
+        inspector.MapMenuClicked += b =>
+        {
+            var items = inspPart is PartRow dp ? new List<Entry> { dp.Entry } : inspItems;
+            if (items.Count > 0) DotColourMenu(items, mapActions: true).Show(b, new Point(0, b.Height));
+        };
+        inspector.MapMode = settings.LookMap;
+        inspector.MapModeChanged += on => { settings.LookMap = on; settings.Save(); };
         inspector.PreviewPicked += e => { if (game != null) inspector.View.Show(game, e, inspector.Editor.Value, project.KeepOtherMods); };
         // the 3D view: other selected items to compare, plain junk to scatter, the last build's look (A/B)
         ModelView.TickedItems = () => cats.SelectMany(c => c.Entries.Where(e => e.Group == null && !e.JunkCopy && e.Models.Count > 0 && IsTicked(e)).Select(e => (c, e)))
@@ -605,6 +660,8 @@ public sealed class MainForm : Form
         // the look editor: a pop-up next to the clicked look
         var centre = new Panel { Dock = DockStyle.Fill };
         centre.Controls.Add(middle);
+        BuildMapPage();
+        centre.Controls.Add(mapPage);
         BuildLookDock(centre);
         // the pop-up stays open while rows are clicked in the window: it shows the picked row's look (✕ / Esc close it)
         var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
@@ -631,18 +688,22 @@ public sealed class MainForm : Form
         var menuBar = new MenuStrip { Dock = DockStyle.Top, Padding = new Padding(4, 2, 0, 2), Font = new Font(Loc.UiFont, 9.5f) };
         menuBar.Items.AddRange(new ToolStripItem[]
         {
+            // (user 2026-12-06: four menus as in most Windows apps - File = the project and the app, Settings at its foot;
+            // View = where you are; the Options menu is gone, Compact rows / Language are in Settings only)
             Menu(Tr("&File"),
-                Item(Tr("Build && save"), BuildSave),
+                Item(Tr("New project..."), StartEmpty),
+                Item(Tr("Open project..."), LoadSetup, Tr("Ctrl+O")),
+                Item(Tr("Save project..."), SaveSetup, Tr("Ctrl+S")),
+                new ToolStripSeparator(),
                 Item(Tr("Import .ba2..."), ImportBa2),
+                Item(Tr("Build && save"), BuildSave, Tr("Ctrl+B")),
                 new ToolStripSeparator(),
-                Item(Tr("Start empty..."), StartEmpty),
-                Item(Tr("Open project..."), LoadSetup),
-                Item(Tr("Save project..."), SaveSetup),
-                new ToolStripSeparator(),
-                Item("Open the output folder", () => { Directory.CreateDirectory(OutputDir); Process.Start("explorer.exe", OutputDir); }),
+                Item(Tr("Open the output folder"), () => { Directory.CreateDirectory(OutputDir); Process.Start("explorer.exe", OutputDir); }),
                 Item(Tr("Uninstall from the game..."), Uninstall),
                 new ToolStripSeparator(),
-                Item(Tr("Exit"), Close)),
+                Item(Tr("Settings..."), OpenSettings, Tr("Ctrl+,")),
+                new ToolStripSeparator(),
+                Item(Tr("Exit"), Close, "Alt+F4")),
             Menu(Tr("&Edit"),
                 Item(Tr("Undo"), () => UndoRedo(true), Tr("Ctrl+Z")),
                 Item(Tr("Redo"), () => UndoRedo(false), Tr("Ctrl+Y")),
@@ -650,16 +711,21 @@ public sealed class MainForm : Form
                 Item(Tr("Copy look"), CopyLook, Tr("Ctrl+C")),
                 Item(Tr("Paste look"), PasteLook, Tr("Ctrl+V")),
                 new ToolStripSeparator(),
-                Item(Tr("Jump to..."), () => QuickJump(), Tr("Ctrl+K")),
                 Item(Tr("Search"), () => search.Focus(), Tr("Ctrl+F")),
+                Item(Tr("Jump to..."), () => QuickJump(), Tr("Ctrl+K")),
                 new ToolStripSeparator(),
                 Item(Tr("Add presets..."), RunPresets),
                 Item(Tr("Colour by priority..."), PriorityColours)),
-            Menu(Tr("&View"), darkItem, compactItem, languageMenu, new ToolStripSeparator(), logItem),
-            Menu(Tr("&Options"), Item(Tr("Mod manager..."), OpenModManager), new ToolStripSeparator(), keepItem, gameItem,
-                new ToolStripSeparator(), onlineItem, Item(Tr("Check for item list updates now"), () => _ = CheckRules(true)),
-                Item(Tr("Load item list updates file..."), LoadRulesFile), rulesInfo),
-            Menu(Tr("&Help"), Item(Tr("Show the tour..."), () => { using var t = new Tutorial(Font); t.ShowDialog(this); })),
+            Menu(Tr("&View"),
+                Item(Tr("Map"), ToggleMap, Tr("Ctrl+M")),
+                Item(Tr("Mod manager..."), OpenModManager),
+                Item(Tr("Look editor"), ToggleLook, Tr("Ctrl+L")),
+                new ToolStripSeparator(), logItem, darkItem),
+            // the other options live in the Settings window (2026-12-05); keepItem, gameItem, onlineItem, rulesInfo,
+            // compactItem and languageMenu stay as objects - the Settings window drives them, so their handlers stay the
+            // one place that applies a change
+            Menu(Tr("&Help"), Item(Tr("Show the tour..."), () => { using var t = new Tutorial(Font); t.ShowDialog(this); }),
+                new ToolStripSeparator(), Item(Tr("Check for item list updates"), () => _ = CheckRules(true))),
         });
         MainMenuStrip = menuBar;
         menu = menuBar;
@@ -715,6 +781,19 @@ public sealed class MainForm : Form
             if (e.Control && e.KeyCode == Keys.F) { search.Focus(); search.SelectAll(); e.Handled = e.SuppressKeyPress = true; }
             if (e.Control && e.KeyCode == Keys.K) { e.Handled = e.SuppressKeyPress = true; QuickJump(); }
             if (e.Control && e.KeyCode == Keys.L) { e.Handled = e.SuppressKeyPress = true; ToggleLook(); }
+            if (e.Control && e.KeyCode == Keys.Oemcomma) { e.Handled = e.SuppressKeyPress = true; OpenSettings(); }
+            // the File / View menus' shortcuts (2026-12-06)
+            if (e.Control && !e.Shift && !e.Alt && e.KeyCode is Keys.O or Keys.S or Keys.B or Keys.M)
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                switch (e.KeyCode)
+                {
+                    case Keys.O: LoadSetup(); break;
+                    case Keys.S: SaveSetup(); break;
+                    case Keys.B: BuildSave(); break;
+                    case Keys.M: ToggleMap(); break;
+                }
+            }
             if (e.Control && e.KeyCode is Keys.Z or Keys.Y && !Typing(this))
             {
                 e.Handled = e.SuppressKeyPress = true;
@@ -740,9 +819,17 @@ public sealed class MainForm : Form
             if (switchingRoot) return;
             if (e.Node != null && shownRoot != null) lastIn[shownRoot] = e.Node;
             categoryPicked();
+            // the Map page open: the category / section picked is what its list shows (user 2026-12-05)
+            if (mapShown && e.Node != null && mapScopeNode != e.Node) { mapScopeNode = e.Node; FillMap(); }
         };
         catTree.NodeMouseClick += (_, e) =>
         {
+            if (mapShown && e.Button == MouseButtons.Left)
+            {
+                if (e.Node.Tag is CatGroup) e.Node.Toggle();
+                if (mapScopeNode != e.Node) { mapScopeNode = e.Node; FillMap(); }
+                return;
+            }
             if (e.Node.Tag is CatGroup) { e.Node.Toggle(); return; }
             if (e.Button == MouseButtons.Left && e.Node.Tag is Category)
             {
@@ -830,7 +917,24 @@ public sealed class MainForm : Form
         return p.X >= left && p.X < left + RowTextInset() + Ui.S(2);
     }
 
-    static string OutputDir => AppPaths.File("output");
+    /// <summary>Built archives and saved projects: the folder picked in Options > Output folder, else "output" in the data folder.</summary>
+    string OutputDir => settings.OutputFolder is string f && Directory.Exists(f) ? f : AppPaths.File("output");
+
+    /// <summary>A file dialog's start: the folder last used for it if it's still there, else the output folder.</summary>
+    string StartIn(string? last) => last != null && Directory.Exists(last) ? last : Directory.CreateDirectory(OutputDir).FullName;
+
+    void RememberFolder(string file, Action<string> set) { set(Path.GetDirectoryName(Path.GetFullPath(file))!); settings.Save(); }
+
+    void PickOutputFolder()
+    {
+        using var dlg = new FolderBrowserDialog { Description = Tr("Where built mods and saved projects go"), UseDescriptionForTitle = true, SelectedPath = OutputDir };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        var def = Path.GetFullPath(AppPaths.File("output")).TrimEnd('\\');
+        settings.OutputFolder = string.Equals(Path.GetFullPath(dlg.SelectedPath).TrimEnd('\\'), def, StringComparison.OrdinalIgnoreCase) ? null : dlg.SelectedPath;
+        settings.ProjectFolder = settings.BuildFolder = null; // the dialogs start in the new folder
+        settings.Save();
+        Log(Tf("Output folder: {0}", OutputDir));
+    }
 
     void Log(string s)
     {
@@ -868,6 +972,7 @@ public sealed class MainForm : Form
         }
         lastSaved = now;
         try { File.WriteAllText(Project.AutosavePath, now); } catch { }
+        if (cats.Count > 0) mapButton.Set(Tr("Map"), MapCount(), mapShown); // the Map button's badge (map ticks, "+ Add to map", undo)
     }
 
     /// <summary>Ctrl+Z (back) / Ctrl+Y (forward): the setup as it was before / after a change.</summary>
@@ -894,10 +999,10 @@ public sealed class MainForm : Form
     }
 
     /// <summary>The ESP Maker mods in the game's load order (main .ba2 names), found by what's in them.</summary>
-    List<string> OwnMods() => (game?.OwnInstalled ?? new()).Where(n => !n.EndsWith(" - Textures.ba2", StringComparison.OrdinalIgnoreCase)).OrderBy(n => n).ToList();
+    List<string> OwnMods() => (game?.OwnInstalled ?? new()).Where(n => !n.EndsWith(" - Textures.ba2", StringComparison.OrdinalIgnoreCase) && !n.EndsWith(" - Map.ba2", StringComparison.OrdinalIgnoreCase)).OrderBy(n => n).ToList();
 
     /// <summary>A mod's files in Data: the .ba2 and its texture archive.</summary>
-    static List<string> ModFiles(string modName) => new() { ArchiveName(modName), Path.GetFileName(Builder.TextureArchive(ArchiveName(modName))) };
+    static List<string> ModFiles(string modName) => new() { ArchiveName(modName), Path.GetFileName(Builder.TextureArchive(ArchiveName(modName))), Path.GetFileName(Builder.MapArchive(ArchiveName(modName))) };
 
     void ShowInstallState()
     {
@@ -913,7 +1018,7 @@ public sealed class MainForm : Form
         int n = 0;
         if (game != null)
             try { n = ModUpdates.Updates(game.ModArchivesInData()).Count; } catch { }
-        modsButton.Set(Tr("Mods"), n, false);
+        modsButton.Set(Tr("Mod Manager"), n, false);
         modsButton.AccessibleDescription = n > 0 ? Tf("{0} mod update(s) on Nexus - open the mod manager", n) : null;
     }
 
@@ -948,7 +1053,7 @@ public sealed class MainForm : Form
         if (!Directory.Exists(old)) return;
         try
         {
-            var to = Path.Combine(Directory.CreateDirectory(OutputDir).FullName, "my mods");
+            var to = Path.Combine(Directory.CreateDirectory(AppPaths.File("output")).FullName, "my mods");
             Directory.Move(old, to);
             StartNotes.Add(Tf("Your mods' setups moved to {0}: open them with File > Open project, or import the .ba2.", to));
         }
@@ -1271,8 +1376,9 @@ public sealed class MainForm : Form
         if (node != null) SelectNode(node);
     }
 
-    void SelectNode(TreeNode n)
+    void SelectNode(TreeNode n, bool keepMap = false)
     {
+        if (!keepMap) HideMap();
         var root = n;
         while (root.Parent != null) root = root.Parent;
         ShowRoot(root);
@@ -1295,7 +1401,9 @@ public sealed class MainForm : Form
             {
                 var r = (TreeNode)b.Tag!;
                 // back to what was picked there last; a section first time: its first category
-                SelectNode(lastIn.GetValueOrDefault(r) ?? (r.Tag is Picks || r.Nodes.Count == 0 ? r : FirstCat(r)));
+                // (the Map page stays open: its list then shows that category)
+                SelectNode(lastIn.GetValueOrDefault(r) ?? (r.Tag is Picks || r.Nodes.Count == 0 ? r : FirstCat(r)), keepMap: mapShown);
+                if (mapShown && catTree.SelectedNode is TreeNode sel && mapScopeNode != sel) { mapScopeNode = sel; FillMap(); }
             };
             rail.Controls.Add(b);
         }
@@ -1313,9 +1421,646 @@ public sealed class MainForm : Form
             string name = root.Tag is Picks ? Tr("Picks") : root.Tag as string == Catalog.AllSection ? Tr("Other") : Title((string)root.Tag!);
             // the same counts as Your picks' parts (shared models count in each section they're in): they add up to Picks
             int n = root.Tag is Picks ? ticked.Count : TickedInSection((string)root.Tag!).Count;
+            // on the Map page too: there it says which section the map list shows
             b.Set(name, n, root == shownRoot);
         }
+        mapButton.Set(Tr("Map"), MapCount(), mapShown); // a badge: how many items are on your map
         UpdateTray(ticked);
+    }
+
+    void BuildMapPage()
+    {
+        mapTree.ImageList = new ImageList { ImageSize = new Size(Ui.S(16), Ui.S(16)), ColorDepth = ColorDepth.Depth32Bit };
+        // own tick boxes (state images): bigger than the tree's, and a third "some ticked" look for a category
+        int box = Ui.S(16);
+        mapTree.StateImageList = new ImageList { ImageSize = new Size(box + Ui.S(4), box), ColorDepth = ColorDepth.Depth32Bit };
+        foreach (var st in new[] { System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal, System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal,
+                                   System.Windows.Forms.VisualStyles.CheckBoxState.MixedNormal })
+        {
+            var b = new Bitmap(box + Ui.S(4), box);
+            using (var gr = Graphics.FromImage(b))
+            {
+                var glyph = CheckBoxRenderer.GetGlyphSize(gr, st);
+                // drawn at the system size, scaled up to the row's box
+                using var small = new Bitmap(glyph.Width, glyph.Height);
+                using (var gs = Graphics.FromImage(small)) CheckBoxRenderer.DrawCheckBox(gs, Point.Empty, st);
+                gr.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                gr.DrawImage(small, new Rectangle(0, 0, box, box));
+            }
+            mapTree.StateImageList.Images.Add(b);
+        }
+        mapTree.ItemHeight = Ui.S(24);
+        mapTree.FullRowSelect = true;
+        // only the box ticks (as in the item list); a click on a name selects the row and its spots stand out on the
+        // map (user 2026-12-05: "behave the same as in not map mode"); a double click opens a category
+        mapTree.NodeMouseClick += (_, e) =>
+        {
+            // right-click an item: its dot colour (apart from the glow)
+            if (e.Button == MouseButtons.Right && e.Node?.Tag is MapItem mi && mi.Entries.Count > 0)
+            {
+                mapTree.SelectedNode = e.Node;
+                DotColourMenu(mi.Entries.ToList()).Show(mapTree, e.Location);
+                return;
+            }
+            if (e.Button != MouseButtons.Left || e.Node == null) return;
+            if (mapTree.HitTest(e.Location).Location == TreeViewHitTestLocations.StateImage) MapToggle(e.Node);
+        };
+        mapTree.AfterSelect += (_, e) =>
+        {
+            mapView.Highlight = e.Node?.Tag is MapItem it && mapLayers.TryGetValue(it, out var l) && l.Visible ? l : null;
+            mapView.Invalidate();
+        };
+        mapTree.KeyDown += (_, e) => { if (e.KeyCode == Keys.Space && mapTree.SelectedNode is TreeNode n) { MapToggle(n); e.Handled = true; } };
+        mapTree.AfterExpand += (_, e) => { if (!filling && e.Node?.Tag is string k) mapOpen.Add(k); };
+        mapTree.AfterCollapse += (_, e) => { if (!filling && e.Node?.Tag is string k) mapOpen.Remove(k); };
+        mapSearch.PlaceholderText = Tr("Search (also items you didn't pick)");
+        mapSearch.TextChanged += (_, _) => FillMapTree();
+        mapScope.Font = new Font(Font, FontStyle.Bold);
+        mapScope.LinkClicked += (_, _) => { mapScopeNode = null; FillMap(); };
+        var names = new CheckBox { Text = Tr("Place names"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
+        names.CheckedChanged += (_, _) => { mapView.ShowNames = names.Checked; mapView.Invalidate(); };
+        var legend = new CheckBox { Text = Tr("Legend"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), 0, 0) };
+        legend.CheckedChanged += (_, _) => { mapView.ShowLegend = legend.Checked; mapView.Invalidate(); };
+        var toggles = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
+        toggles.Controls.Add(names);
+        toggles.Controls.Add(legend);
+        var hint = new Label { Dock = DockStyle.Bottom, Height = Ui.S(84), ForeColor = Ui.Muted,
+                               Text = Tr("Tick what to show - the Pip-Boy map in your mod marks the same. Pick a category on the left to add items you didn't pick (they go on the map without glowing). Wheel: zoom · drag: move · point at a mark to see what it is. Square = inside a building (marked at its entrance).") };
+        var side = new Panel { Dock = DockStyle.Left, Width = Ui.S(settings.MapListWidth > 0 ? settings.MapListWidth : 300), Padding = new Padding(Ui.S(8)), BackColor = SystemColors.Window };
+        side.Controls.Add(mapTree);
+        // a search left in the box: the list is cut down but the map still shows everything ticked (user 2026-12-06:
+        // two minutes wondering why the map had more dots than the list) - an amber bar says so, with "Clear"
+        mapFilterText.LinkClicked += (_, e) => { if (e.Link?.LinkData as string == "clear") mapSearch.Text = ""; };
+        mapFilterBar.Controls.Add(mapFilterText);
+        side.Controls.Add(mapFilterBar);
+        side.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.S(6) });
+        side.Controls.Add(mapSearch);
+        side.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.S(4) });
+        side.Controls.Add(mapScope);
+        side.Controls.Add(toggles);
+        side.Controls.Add(hint);
+        // the hint's height from its text (longer in German, Russian...)
+        side.Resize += (_, _) =>
+        {
+            int w = side.ClientSize.Width - side.Padding.Horizontal;
+            hint.Height = TextRenderer.MeasureText(hint.Text, hint.Font, new Size(w, 1000), TextFormatFlags.WordBreak).Height + Ui.S(6);
+            mapScope.MaximumSize = new Size(w, 0);
+            mapFilterText.MaximumSize = new Size(Math.Max(100, w - 12), 0);
+        };
+        // the list is as wide as dragged (it was fixed and too narrow - user 2026-12-05)
+        var split = new Splitter { Dock = DockStyle.Left, Width = Ui.S(5), MinSize = Ui.S(180), MinExtra = Ui.S(300), BackColor = Ui.Line };
+        split.SplitterMoved += (_, _) => { settings.MapListWidth = Ui.U(side.Width); settings.Save(); };
+        // which mode you are in and the way back (there was none: every click on the left kept the map - user 2026-12-05)
+        var back = new Button { Text = "← " + Tr("Back to making the mod"), AutoSize = true, Dock = DockStyle.Right,
+                                FlatStyle = FlatStyle.Flat, BackColor = Ui.LitBack, ForeColor = Ui.LitText, Cursor = Cursors.Hand,
+                                Font = new Font(Font, FontStyle.Bold), AccessibleName = "Back to making the mod" };
+        back.FlatAppearance.BorderSize = 0;
+        back.Click += (_, _) => HideMap();
+        var mode = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ui.Fg, AutoEllipsis = true,
+                               Text = Tr("Map mode - ticks here only choose what the map shows. What glows in your mod is not changed.") };
+        var banner = new Panel { Dock = DockStyle.Top, Height = Ui.S(38), Padding = new Padding(Ui.S(10), Ui.S(5), Ui.S(8), Ui.S(5)), BackColor = Ui.AccentSoft };
+        banner.Controls.Add(mode);
+        banner.Controls.Add(back);
+        (mapBanner, mapBannerText, mapBack) = (banner, mode, back);
+        ThemeMapBanner();
+        mapPage.Controls.Add(mapView);
+        mapPage.Controls.Add(split);
+        mapPage.Controls.Add(side);
+        mapPage.Controls.Add(banner);
+    }
+
+    Panel? mapBanner; Label? mapBannerText; Button? mapBack;
+
+    /// <summary>The map-mode banner's own colours: Ui.Apply only swaps colours it knows, so in dark mode the text
+    /// turned light on the still-light banner (user 2026-12-05).</summary>
+    void ThemeMapBanner()
+    {
+        if (mapBanner == null) return;
+        mapBanner.BackColor = Ui.AccentSoft;
+        mapBannerText!.ForeColor = Ui.Fg;
+        mapBannerText.BackColor = Ui.AccentSoft;
+        mapBack!.BackColor = Ui.LitBack;
+        mapBack.ForeColor = Ui.LitText;
+    }
+
+    readonly Panel mapFilterBar = new() { Dock = DockStyle.Top, AutoSize = true, Visible = false, Padding = new Padding(6, 4, 6, 4), Margin = Padding.Empty };
+    readonly LinkLabel mapFilterText = new() { Dock = DockStyle.Top, AutoSize = true, LinkBehavior = LinkBehavior.HoverUnderline };
+
+    /// <summary>The search's bar (and the box tinted) while text is in it.</summary>
+    void ShowMapFilter(string q, int shownOn, int allOn)
+    {
+        bool on = q.Length > 0;
+        mapFilterBar.Visible = on;
+        mapSearch.BackColor = on ? Ui.AccentSoft : Ui.Window;
+        mapSearch.ForeColor = Ui.Fg;
+        if (!on) return;
+        mapFilterBar.BackColor = Ui.AccentSoft;
+        mapFilterText.ForeColor = Ui.Fg;
+        mapFilterText.LinkColor = mapFilterText.ActiveLinkColor = Ui.Accent;
+        string clear = "✕ " + Tr("Clear search");
+        mapFilterText.Text = Tf("Only rows with \"{0}\" are listed ({1:N0} of the {2:N0} on your map) - the map still shows all of them.", q, shownOn, allOn) + "  " + clear;
+        mapFilterText.Links.Clear();
+        mapFilterText.Links.Add(mapFilterText.Text.Length - clear.Length, clear.Length, "clear");
+    }
+
+    /// <summary>Over the map list: what it holds ("Your picks", or the category picked on the left - a link back).</summary>
+    readonly LinkLabel mapScope = new() { Dock = DockStyle.Top, AutoSize = true, LinkBehavior = LinkBehavior.HoverUnderline, Padding = new Padding(0, 0, 0, 2) };
+    /// <summary>The category / section picked on the left while the map is open: the list shows all its items
+    /// (picked or not). null = your picks (and what else is on the map).</summary>
+    TreeNode? mapScopeNode;
+    /// <summary>Categories opened in the map list (kept while the app runs).</summary>
+    readonly HashSet<string> mapOpen = new();
+
+    /// <summary>Ticks / unticks an item, or everything under a category (a mixed one gets ticked).</summary>
+    void MapToggle(TreeNode n)
+    {
+        var on = MapOn;
+        var items = n.Tag is MapItem one ? new List<MapItem> { one } : n.Nodes.Cast<TreeNode>().Select(c => c.Tag).OfType<MapItem>().Where(i => i.Pins.Count > 0).ToList();
+        if (items.Count == 0 || n.StateImageIndex < 0) return;
+        bool turnOn = n.StateImageIndex != 1;
+        foreach (var it in items) foreach (var e in it.Entries) if (turnOn) on.Add(e.Id); else on.Remove(e.Id);
+        Save();
+        foreach (var (it, layer) in mapLayers) layer.Visible = it.Shown(on);
+        MapTreeStates();
+        mapView.Invalidate();
+    }
+
+    /// <summary>The tick boxes from what is on: items on / off, categories on / off / some.</summary>
+    void MapTreeStates()
+    {
+        var on = MapOn;
+        foreach (TreeNode cn in mapTree.Nodes)
+        {
+            int n = 0, of = 0;
+            foreach (TreeNode c in cn.Nodes)
+                if (c.Tag is MapItem it && it.Pins.Count > 0)
+                {
+                    bool s = it.Shown(on);
+                    c.StateImageIndex = s ? 1 : 0;
+                    of++; if (s) n++;
+                }
+            cn.StateImageIndex = of == 0 ? -1 : n == 0 ? 0 : n == of ? 1 : 2;
+        }
+    }
+
+    /// <summary>The entries the map list holds now: your picks plus what else is on the map (and "Show on map"
+    /// extras), or every item of the category / section picked on the left.</summary>
+    List<Entry> MapScopeEntries()
+    {
+        static IEnumerable<Category> CatsIn(TreeNode node) =>
+            node.Tag is Category c ? new[] { c } : node.Nodes.Cast<TreeNode>().SelectMany(CatsIn);
+        bool picks = mapScopeNode == null || mapScopeNode.Tag is string ts && ts.StartsWith(Picks);
+        if (!picks) return CatsIn(mapScopeNode!).SelectMany(c => c.Entries).SelectMany(Leaves).ToList();
+        var on = project.MapShown;
+        var mine = Ticked().SelectMany(Leaves).Concat(cats.SelectMany(c => c.Entries).Where(e => on.Contains(e.Id))).Concat(mapExtra);
+        // "Your picks" of one section (Junk, Enemies...)
+        if (mapScopeNode?.Tag is string ps && ps.StartsWith(Picks + ":"))
+        {
+            var sec = ps[(Picks.Length + 1)..];
+            mine = mine.Where(e => CatOf(e).Section == sec);
+            if (sec != "ENEMIES") return mine.ToList();
+        }
+        // always listed (nothing to pick for glow): the spots where the server picks the enemies (Helvetia's Scorched...)
+        return mine.Where(e => e.Id != WorldSpots.GenericId).Append(genericEntry).ToList();
+    }
+
+    /// <summary>"Open the Map page" (the look panel's map menu, a click on its map): your map, zoomed to these items,
+    /// their row picked. (The Map page is always your map: the preview mode that showed unticked items there, with
+    /// "+ Add to map" once more, was dropped - user 2026-12-06; the look panel's Map view shows any item's spots.)</summary>
+    void ShowOnMap(List<Entry> items)
+    {
+        items = items.SelectMany(Leaves).GroupBy(e => e.Id).Select(g => g.First()).ToList();
+        if (items.Count == 0) return;
+        mapExtra.Clear();
+        mapScopeNode = null;
+        mapZoomIds = items.Select(e => e.Id).ToHashSet();
+        mapFocus = true;
+        if (mapShown) FillMap(); else ShowMap();
+    }
+    /// <summary>Not ticked, but asked for with "Show on map" (until the page is left).</summary>
+    List<Entry> mapExtra = new();
+    /// <summary>The next fill zooms to the shown pins (of <see cref="mapZoomIds"/> only, when set).</summary>
+    bool mapFocus;
+    HashSet<string>? mapZoomIds;
+
+    /// <summary>The Map rail button, View - Map, Ctrl+M: opens the map, and back; from a "Show on map" preview: the real map.</summary>
+    void ToggleMap() { if (mapShown) HideMap(); else ShowMap(); }
+
+    void ShowMap()
+    {
+        if (game == null || index == null) return;
+        if (!mapFocus && mapExtra.Count == 0 && !mapShown) mapView.FitTo(null); // the rail button: the whole map
+        if (!mapShown) mapScopeNode = null; // opened: your picks first
+        mapShown = true;
+        listArea.Visible = false;
+        // no look editor beside the map (nothing on the Map page has a look to edit - user 2026-12-05)
+        dockPanel.Visible = dockSplit.Visible = dockTab.Visible = false;
+        lookPopup?.Hide();
+        mapPage.Visible = true;
+        mapPage.BringToFront();
+        UpdateRail();
+        FillMap();
+    }
+
+    void HideMap()
+    {
+        if (!mapShown) return;
+        mapShown = false;
+        mapExtra.Clear();
+        mapPage.Visible = false;
+        listArea.Visible = true;
+        dockTab.Visible = true;
+        if (settings.LookDocked && settings.LookOpen) dockPanel.Visible = dockSplit.Visible = true;
+        UpdateRail();
+    }
+
+    /// <summary>The Map page's "Generic enemy spots" item (one object: MapItem rows compare entries).</summary>
+    readonly Entry genericEntry = WorldSpots.GenericEntry();
+
+    /// <summary>An entry's dot colour on the maps: its own map colour if picked, else its glow colour.</summary>
+    Color MapColour(Entry e) => project.MapDot(e, GlowColour(e));
+    /// <summary>An entry's icon in its map pins: its category's (the generic enemy spots: a target).</summary>
+    string MapIcon(Entry e) => project.MapIcon(e, CategoryIcon(e));
+    bool IconPicked(Entry e) => project.MapIcons.ContainsKey(e.Id);
+    string CategoryIcon(Entry e) => cats.FirstOrDefault(c => c.Name == e.Category) is Category c ? CatIcons.KindOf(c) : "target";
+    Color GlowColour(Entry e) => e.Id == WorldSpots.GenericId ? WorldSpots.GenericColour :
+        Materials.Parse(cats.FirstOrDefault(c => c.Name == e.Category) is Category cat ? project.StyleOf(e, cat).GlowColor : "#00E5FF");
+
+    List<WorldSpots.Spot> MapPinsOf(Entry e) =>
+        mapPins.TryGetValue(e.Id, out var p) ? p : mapPins[e.Id] = worldSpots!.For(e, index!);
+
+    readonly List<Action> worldWaiting = new();
+    /// <summary>A small copy of the paper map (1024 px) for the look panel's preview.</summary>
+    Bitmap? paperSmall;
+
+    /// <summary>World positions and the map picture, loaded once in the background (the Map page, the look panel's
+    /// small map); then <paramref name="ready"/> runs.</summary>
+    void EnsureWorld(Action ready)
+    {
+        if (worldSpots != null) { ready(); return; }
+        if (game == null || index == null) return;
+        worldWaiting.Add(ready);
+        if (mapLoading) return;
+        mapLoading = true;
+        mapView.Message = Tr("Loading the map...");
+        mapView.Invalidate();
+        var (g, idx) = (game, index);
+        Task.Run(() =>
+        {
+            var ws = WorldSpots.Load(g, idx, s => BeginInvoke(() => Status(s)));
+            Bitmap? bmp = null, small = null;
+            try { bmp = MapView.LoadPaperMap(g); } catch { }
+            if (bmp != null) small = new Bitmap(bmp, 1024, 1024);
+            return (ws, bmp, small);
+        }).ContinueWith(t => BeginInvoke(() =>
+        {
+            mapLoading = false;
+            if (t.IsFaulted) { worldWaiting.Clear(); mapView.Message = Tf("The map could not be loaded: {0}", t.Exception?.InnerException?.Message ?? ""); mapView.Invalidate(); return; }
+            worldSpots = t.Result.ws;
+            paperSmall = t.Result.small;
+            mapPins.Clear();
+            mapView.Message = t.Result.bmp == null ? Tr("The game's map picture was not found.") : "";
+            mapView.SetMap(t.Result.bmp);
+            mapView.Places.Clear();
+            foreach (var m in worldSpots.Markers)
+            {
+                var (u, v) = WorldSpots.ToMap(m.X, m.Y);
+                mapView.Places.Add((new PointF(u * 4096, v * 4096), m.Name, m.Region));
+            }
+            Status("");
+            var run = worldWaiting.ToList();
+            worldWaiting.Clear();
+            foreach (var a in run) a();
+        }));
+    }
+
+    /// <summary>The look panel's map (its "3D | Map" switch): the shown items' spots, zoomed to them (at least a third
+    /// of the map across), in their glow colours, drawn at the preview's size. Loads the world in the background the
+    /// first time.</summary>
+    void UpdateLookMap(List<Entry> items)
+    {
+        inspector.SetMap(0, false, null);
+        if (index == null || items.Count == 0) return;
+        if (worldSpots == null || paperSmall == null)
+        {
+            if (worldSpots == null) EnsureWorld(() => { if (inspItems.SequenceEqual(items) || inspPart?.Entry == items[0]) UpdateLookMap(items); });
+            return;
+        }
+        // the same pins as the Map page (shapes, icons when zoomed in, hover names), on a zoomable copy of its map
+        var layers = MapItem.Make(items.Take(20).SelectMany(Leaves), MapColour, MapPinsOf, MapIcon, IconPicked).Where(i => i.Pins.Count > 0).Select(MapLayerOf).ToList();
+        int count = layers.Sum(l => l.Pins.Count);
+        if (count == 0) return;
+        bool on = items.All(e => project.MapShown.Contains(e.Id));
+        inspector.MapBox.Source = mapView;
+        inspector.MapBox.Hint = on ? Tr("Wheel: zoom · drag: move · double-click: the Map page") : Tr("Wheel: zoom · drag: move");
+        inspector.SetMap(count, on, layers, MapColour(items[0]), MapIcon(items[0]));
+    }
+
+    /// <summary>The items' pins on a piece of the paper map that holds them all, drawn at any size (the look panel's
+    /// preview, the Build & save dialog's thumbnail). Null when the map or the world isn't loaded or nothing is placed.</summary>
+    (int Count, Func<Size, Bitmap>? Draw) MapPicture(IEnumerable<Entry> items)
+    {
+        if (index == null || worldSpots == null || paperSmall == null) return (0, null);
+        var layers = items.Select(e => (Colour: MapColour(e), Pins: MapPinsOf(e))).Where(l => l.Pins.Count > 0).ToList();
+        int count = layers.Sum(l => l.Pins.Count);
+        if (count == 0) return (0, null);
+        var pts = layers.SelectMany(l => l.Pins.Select(p => { var (u, v) = WorldSpots.ToMap(p.X, p.Y); return new PointF(u * 1024, v * 1024); })).ToList();
+        float x0 = pts.Min(p => p.X), x1 = pts.Max(p => p.X), y0 = pts.Min(p => p.Y), y1 = pts.Max(p => p.Y);
+        return (count, size =>
+        {
+            // the area: the pins' bounds (map pixels of the 1024 copy), at least 340 px, the preview's shape, inside the map
+            float a = (float)size.Width / size.Height;
+            // all the spots in view, never cropped: a tall preview of the whole map gets dark bands above and below
+            float w = Math.Max(340, Math.Max((x1 - x0) * 1.2f + 40, ((y1 - y0) * 1.2f + 40) * a)), h = w / a;
+            if (w > 1024 && h > 1024) { float f = Math.Max(1024 / w, 1024 / h); w *= f; h *= f; }
+            float cx = Math.Clamp((x0 + x1) / 2, Math.Min(w / 2, 512), Math.Max(1024 - w / 2, 512)), cy = Math.Clamp((y0 + y1) / 2, Math.Min(h / 2, 512), Math.Max(1024 - h / 2, 512));
+            var src = new RectangleF(cx - w / 2, cy - h / 2, w, h);
+            var pic = new Bitmap(size.Width, size.Height);
+            using var g = Graphics.FromImage(pic);
+            g.Clear(Color.FromArgb(24, 26, 28)); // beyond the map's edge (a tall or wide preview of the whole map)
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+            float k = size.Width / w;
+            var inMap = RectangleF.Intersect(src, new RectangleF(0, 0, 1024, 1024));
+            g.DrawImage(paperSmall, new RectangleF((inMap.X - src.X) * k, (inMap.Y - src.Y) * k, inMap.Width * k, inMap.Height * k), inMap, GraphicsUnit.Pixel);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float r = Math.Clamp(k * 3f, Math.Min(Ui.S(3.5f), size.Width / 60f), Ui.S(6f)); // smaller on a thumbnail (Build & save)
+            using var dark = new Pen(Color.FromArgb(20, 20, 20), size.Width < 200 ? 0.5f : Ui.S(1f)); // a thin ring on a thumbnail (else the dots are all ring)
+            foreach (var (colour, pins) in layers)
+            {
+                using var fill = new SolidBrush(colour);
+                foreach (var p in pins)
+                {
+                    var (u, v) = WorldSpots.ToMap(p.X, p.Y);
+                    MapView.Pin(g, fill, dark, (u * 1024 - src.X) * k, (v * 1024 - src.Y) * k, r, WorldSpots.Shape(p));
+                }
+            }
+            return pic;
+        });
+    }
+
+    /// <summary>"+ Add to map" / its menu's "Take off" in the look panel: the shown items go on (or off) the map built into the mod.</summary>
+    void LookMapAdd(bool add)
+    {
+        var items = (inspPart is PartRow mp ? new List<Entry> { mp.Entry } : inspItems).SelectMany(Leaves).Select(e => e.Id).Distinct().ToList();
+        if (items.Count == 0) return;
+        if (add) project.MapShown.UnionWith(items); else project.MapShown.ExceptWith(items);
+        Save();
+        UpdateLookMap(inspPart is PartRow p2 ? new List<Entry> { p2.Entry } : inspItems);
+        Status(add ? Tf("On your map: {0:N0} item(s) on it now.", MapCount()) : Tf("Taken off your map: {0:N0} item(s) on it now.", MapCount()));
+    }
+
+    /// <summary>The dot colour menu (look panel's "On your map ▾", a right-click on the Map page's list): the items' dots on
+    /// the maps in a colour of their own, or the glow colour again (user 2026-12-05).</summary>
+    /// <param name="mapActions">The look panel's menu: also "Open the Map page" and "Take off the Pip-Boy map".</param>
+    ToolStripDropDown DotColourMenu(List<Entry> items, bool mapActions = false)
+    {
+        var ids = items.Select(e => e.Id).Distinct().ToList();
+        bool own = ids.Any(project.MapColours.ContainsKey);
+        var drop = new ToolStripDropDown { Padding = Padding.Empty, BackColor = Ui.Line };
+        void Use(string? hex)
+        {
+            drop.Close();
+            foreach (var id in ids) if (hex == null) project.MapColours.Remove(id); else project.MapColours[id] = hex;
+            Save();
+            if (mapShown) FillMap(); // the rows and pins in the new colour
+            UpdateLookMap(inspPart is PartRow p ? new List<Entry> { p.Entry } : inspItems);
+        }
+        // "Dot colour on the map", the colour dots (the last, "+", any colour), "Same as the glow"
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Ui.Window, Padding = new Padding(Ui.S(8)), Font = Font };
+        panel.Controls.Add(new Label { Text = Tr("Dot colour on the map"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), ForeColor = Ui.Fg, Margin = new Padding(3, 0, 3, 4) });
+        var swatches = new SwatchRow { Current = MapColour(items[0]) }; // the dots' colour now is ringed
+        swatches.Picked += c =>
+        {
+            if (c is Color colour) { Use(Materials.Hex(colour)); return; }
+            drop.Close();
+            using var dlg = new ColorDialog { FullOpen = true, Color = MapColour(items[0]) };
+            if (dlg.ShowDialog(this) == DialogResult.OK) Use(Materials.Hex(dlg.Color));
+        };
+        panel.Controls.Add(swatches);
+        // own colour: a link back to the glow's; the glow's: says so (a disabled link was grey on grey in dark mode)
+        if (own)
+        {
+            var same = new LinkLabel { Text = Tr("Same as the glow"), AutoSize = true, Margin = new Padding(3, 6, 3, 0), LinkColor = Ui.Accent, ActiveLinkColor = Ui.Accent };
+            same.LinkClicked += (_, _) => Use(null);
+            panel.Controls.Add(same);
+        }
+        else panel.Controls.Add(new Label { Text = "✓ " + Tr("Same as the glow"), AutoSize = true, ForeColor = Ui.Fg, Margin = new Padding(3, 6, 3, 0) });
+        // the pins' icon, apart from the category's (user 2026-12-06: "as we do with colours")
+        void UseIcon(string? kind)
+        {
+            drop.Close();
+            foreach (var id in ids) if (kind == null) project.MapIcons.Remove(id); else project.MapIcons[id] = kind;
+            Save();
+            if (mapShown) FillMap();
+            UpdateLookMap(inspPart is PartRow p ? new List<Entry> { p.Entry } : inspItems);
+        }
+        panel.Controls.Add(new Label { Text = Tr("Icon on the map"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), ForeColor = Ui.Fg, Margin = new Padding(3, Ui.S(12), 3, 4) });
+        var iconGrid = new IconGrid { Colour = MapColour(items[0]), Current = MapIcon(items[0]) };
+        iconGrid.Picked += k => UseIcon(k == CategoryIcon(items[0]) ? null : k);
+        panel.Controls.Add(iconGrid);
+        if (ids.Any(project.MapIcons.ContainsKey))
+        {
+            var sameIcon = new LinkLabel { Text = Tr("Same as the category"), AutoSize = true, Margin = new Padding(3, 6, 3, 0), LinkColor = Ui.Accent, ActiveLinkColor = Ui.Accent };
+            sameIcon.LinkClicked += (_, _) => UseIcon(null);
+            panel.Controls.Add(sameIcon);
+        }
+        else panel.Controls.Add(new Label { Text = "✓ " + Tr("Same as the category"), AutoSize = true, ForeColor = Ui.Fg, Margin = new Padding(3, 6, 3, 0) });
+        panel.Controls.Add(new Label { Text = Tr("Icons show when zoomed in; items with very many spots keep plain dots."), AutoSize = true, MaximumSize = new Size(iconGrid.Width, 0), ForeColor = Ui.Muted, Margin = new Padding(3, 4, 3, 0) });
+        // the look panel's "On your map ▾": everything about the map in one menu (user 2026-12-06)
+        if (mapActions)
+        {
+            panel.Controls.Add(new Label { AutoSize = false, Height = Math.Max(1, Ui.S(1)), Width = iconGrid.Width, BackColor = Ui.Line, Margin = new Padding(3, 8, 3, 4) });
+            LinkLabel Action(string text, Action act)
+            {
+                var l = new LinkLabel { Text = text, AutoSize = true, UseMnemonic = false, LinkBehavior = LinkBehavior.HoverUnderline, LinkColor = Ui.Fg, ActiveLinkColor = Ui.Accent, Margin = new Padding(3, 3, 3, 3) };
+                l.LinkClicked += (_, _) => { drop.Close(); act(); };
+                panel.Controls.Add(l);
+                return l;
+            }
+            Action(Tr("Open the Map page"), () => ShowOnMap(items));
+            Action(Tr("Remove from map"), () => LookMapAdd(false));
+        }
+        panel.Size = panel.PreferredSize;
+        drop.Items.Add(new ToolStripControlHost(panel) { Padding = Padding.Empty, Margin = new Padding(1), AutoSize = false, Size = panel.Size });
+        drop.Closed += (_, _) => BeginInvoke(() => drop.Dispose());
+        return drop;
+    }
+
+    /// <summary>How many items are on your map (the Map page's ticks): the Map button's badge, the Build &amp; save note.</summary>
+    int MapCount() => cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).Select(e => e.Id).Distinct().Count()
+                      + (project.MapShown.Contains(WorldSpots.GenericId) ? 1 : 0);
+
+    /// <summary>The map's rows and pins from what is ticked now (each item in its glow colour; items with the same spots
+    /// as one row). The first time the game's map picture and the world positions load in the background.</summary>
+    void FillMap()
+    {
+        if (game == null || index == null) return;
+        if (worldSpots == null) { EnsureWorld(() => { if (mapShown) FillMap(); }); return; }
+        // the list holds the scope (picks / a category); the map also keeps everything that is on, wherever it is listed
+        var scope = MapScopeEntries();
+        mapScopeIds = scope.Select(e => e.Id).ToHashSet();
+        var on = MapOn;
+        var onEntries = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Append(genericEntry).Where(e => on.Contains(e.Id));
+        mapItems = MapItem.Make(scope.Concat(onEntries).Concat(mapExtra), MapColour, MapPinsOf, MapIcon, IconPicked);
+        mapLayers.Clear();
+        mapView.Layers.Clear();
+        mapSearchExtra.Clear();
+        foreach (var it in mapItems) AddMapLayer(it);
+        FillMapTree();
+        if (mapFocus)
+        {
+            mapFocus = false;
+            var zoom = mapZoomIds;
+            mapZoomIds = null;
+            mapView.FitTo(zoom == null ? mapView.Layers.Where(l => l.Visible).SelectMany(l => l.Pins).Select(p => p.At)
+                                       : mapLayers.Where(kv => kv.Value.Visible && kv.Key.Entries.Any(e => zoom.Contains(e.Id))).SelectMany(kv => kv.Value.Pins).Select(p => p.At));
+            // opened for an item (look panel): its row picked, so its pins stand out (user 2026-12-06)
+            if (zoom != null && mapTree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>().Prepend(n))
+                    .FirstOrDefault(n => n.Tag is MapItem mi && mi.Entries.Any(e => zoom.Contains(e.Id))) is TreeNode row)
+            {
+                row.Parent?.Expand();
+                mapTree.SelectedNode = row;
+                row.EnsureVisible();
+            }
+        }
+        mapView.Invalidate();
+    }
+
+    /// <summary>The Map page's list: a category per group (sorted by name), its items with their colour and spot count;
+    /// the search keeps the items whose name (or a merged item's names) has the text.</summary>
+    void FillMapTree()
+    {
+        if (worldSpots == null) return; // (typed while the map still loads: filled once it has)
+        filling = true;
+        mapTree.BeginUpdate();
+        mapTree.Nodes.Clear();
+        var images = mapTree.ImageList!.Images;
+        images.Clear();
+        images.Add(new Bitmap(Ui.S(16), Ui.S(16))); // categories: no dot
+        // each row's pin as on the map: its colour and its icon (user 2026-12-06: a picked icon showed nowhere in the list)
+        var byPin = new Dictionary<(int, string), int>();
+        int Dot(Color c, string icon)
+        {
+            if (byPin.TryGetValue((c.ToArgb(), icon), out int i)) return i;
+            int n = Ui.S(16);
+            var dot = new Bitmap(n, n);
+            using (var gr = Graphics.FromImage(dot))
+            {
+                gr.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var b = new SolidBrush(c);
+                using var ring = new Pen(Color.FromArgb(20, 20, 20), Math.Max(1f, Ui.S(1f)));
+                MapView.Pin(gr, b, ring, n / 2f, n / 2f, icon.Length > 0 ? n / 2f - 1 : n * 0.3f, 0, icon);
+            }
+            images.Add(dot);
+            return byPin[(c.ToArgb(), icon)] = images.Count - 1;
+        }
+        bool allPicks = mapScopeNode == null || mapScopeNode.Tag as string == Picks;
+        mapScope.Text = allPicks ? Tr("Your picks and what else is on the map")
+                      : mapScopeNode!.Tag is string ps && ps.StartsWith(Picks + ":") ? Tf("Your picks: {0} (click for all picks)", MapScopeName(mapScopeNode))
+                      : Tf("All of {0} (click for your picks)", MapScopeName(mapScopeNode));
+        mapScope.LinkArea = allPicks ? new LinkArea(0, 0) : new LinkArea(0, mapScope.Text.Length);
+        string q = mapSearch.Text.Trim();
+        // the last search's extra rows go again (those switched on stay: they are on the map now)
+        foreach (var old in mapSearchExtra.Where(i => !i.Shown(MapOn)).ToList())
+        {
+            if (mapLayers.Remove(old, out var l)) mapView.Layers.Remove(l);
+            mapItems.Remove(old);
+        }
+        mapSearchExtra.Clear();
+        bool Match(MapItem i) => q.Length == 0 || i.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                                 || i.Entries.Any(e => e.Shown.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+        var list = mapItems.Where(i => i.Entries.Any(e => mapScopeIds.Contains(e.Id)) && Match(i)).ToList();
+        ShowMapFilter(q, list.Count(i => i.Shown(MapOn)), mapItems.Count(i => i.Shown(MapOn) && i.Pins.Count > 0));
+        TreeNode Node(MapItem it)
+        {
+            int img = it.Pins.Count > 0 ? Dot(it.Colour, it.Icon) : 0;
+            bool mapOnly = it.Entries.All(e => !project.Selected.Contains(e.Id));
+            string tip = string.Join("\n", new[]
+            {
+                it.Note,
+                mapOnly ? Tr("Not selected for glowing - ticked here it is still on the map (no glow in the game)") : "",
+                it.Pins.Count == 0 ? Tr("Not placed in the world (only in inventories, vendors or events)") : "",
+            }.Where(s => s.Length > 0));
+            return new TreeNode(it.Pins.Count > 0 ? $"{it.Name}  · {it.Pins.Count:N0}" : it.Name)
+            {
+                Tag = it, ImageIndex = img, SelectedImageIndex = img, ToolTipText = tip, StateImageIndex = it.Pins.Count > 0 ? 0 : -1,
+                ForeColor = mapOnly || it.Pins.Count == 0 ? Ui.Muted : Color.Empty, // (empty: follows the tree's, also after a theme switch)
+            };
+        }
+        TreeNode Group(string key, string text, IEnumerable<MapItem> items, bool muted = false)
+        {
+            var cn = new TreeNode(text) { Tag = key, ImageIndex = 0, SelectedImageIndex = 0 };
+            if (muted) cn.ForeColor = Ui.Muted;
+            foreach (var it in items) cn.Nodes.Add(Node(it));
+            mapTree.Nodes.Add(cn);
+            return cn;
+        }
+        var groups = list.Where(i => i.Pins.Count > 0).GroupBy(i => i.Category).OrderBy(g => Loc.Name(g.Key), StringComparer.CurrentCultureIgnoreCase).ToList();
+        foreach (var g in groups) Group(g.Key, Tf("{0}  ({1:N0})", Loc.Name(g.Key), g.Count()), g);
+        // searching: also items that aren't in this list (to put anything on the map)
+        if (q.Length >= 2)
+        {
+            var here = list.SelectMany(i => i.Entries).Select(e => e.Id).ToHashSet();
+            var more = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => !here.Contains(e.Id) && e.Shown.Contains(q, StringComparison.CurrentCultureIgnoreCase))
+                           .GroupBy(e => e.Id).Select(g => g.First()).Take(150).ToList();
+            // (one already on the map, from another category, is reused: no second layer)
+            var known = mapItems.Where(i => !list.Contains(i)).ToDictionary(i => i.Entries[0].Id, i => i);
+            var extra = MapItem.Make(more, MapColour, MapPinsOf, MapIcon, IconPicked).Where(i => i.Pins.Count > 0)
+                               .Select(i => known.GetValueOrDefault(i.Entries[0].Id) ?? i).Distinct().ToList();
+            if (extra.Count > 0)
+            {
+                foreach (var it in extra.Where(i => !mapLayers.ContainsKey(i))) { mapItems.Add(it); AddMapLayer(it); mapSearchExtra.Add(it); }
+                Group("\u0001more", Tf("Other items ({0:N0})", extra.Count), extra);
+            }
+        }
+        var nowhere = list.Where(i => i.Pins.Count == 0).ToList();
+        if (nowhere.Count > 0)
+            Group("\u0001nowhere", Tf("Not placed in the world ({0:N0})", nowhere.Count), nowhere, true).ToolTipText = Tr("Not placed in the world (only in inventories, vendors or events)");
+        MapTreeStates();
+        // open: while searching, what the user opened, one category, or what has something on
+        foreach (TreeNode cn in mapTree.Nodes)
+            if (q.Length > 0 && cn.Tag as string != "\u0001nowhere" || mapOpen.Contains((string)cn.Tag) || groups.Count == 1 && cn.Tag as string == groups[0].Key
+                || cn.StateImageIndex is 1 or 2)
+                cn.Expand();
+        if (mapTree.Nodes.Count == 0)
+            mapTree.Nodes.Add(new TreeNode(mapItems.Count == 0 ? Tr("Nothing picked yet - pick a category on the left to put its items on the map") : Tr("Nothing found"))
+                              { ForeColor = Ui.Muted, ImageIndex = 0, SelectedImageIndex = 0, StateImageIndex = -1 });
+        if (mapTree.Nodes.Count > 0) mapTree.Nodes[0].EnsureVisible();
+        mapTree.EndUpdate();
+        filling = false;
+        mapView.Invalidate();
+    }
+
+    /// <summary>The left column's name for a node (its nodes are drawn, they carry no text).</summary>
+    string MapScopeName(TreeNode n) => n.Tag switch
+    {
+        Category c => c.Shown,
+        CatGroup g => Loc.Name(g.Name),
+        string s when s == Picks => Tr("Your picks"),
+        string s when s.StartsWith(Picks + ":") => Title(s[(Picks.Length + 1)..]),
+        string s when s == Catalog.AllSection => Tr("Everything else"),
+        string s => Title(s),
+        _ => "",
+    };
+
+    /// <summary>A row's pins as a map layer (shown when it is on).</summary>
+    void AddMapLayer(MapItem it)
+    {
+        var layer = MapLayerOf(it);
+        layer.Visible = it.Shown(MapOn);
+        mapLayers[it] = layer;
+        mapView.Layers.Add(layer);
+    }
+
+    MapView.Layer MapLayerOf(MapItem it)
+    {
+        var layer = new MapView.Layer { Name = it.Name, Colour = it.Colour, Category = it.Category, Icon = it.Icon, IconPicked = it.IconPicked };
+        foreach (var p in it.Pins)
+        {
+            var (u, v) = WorldSpots.ToMap(p.X, p.Y);
+            layer.Pins.Add((new PointF(u * 4096, v * 4096), worldSpots!.Note(p), WorldSpots.Shape(p)));
+        }
+        return layer;
     }
 
     /// <summary>The bottom bar's "★ N selected".</summary>
@@ -1806,6 +2551,8 @@ public sealed class MainForm : Form
         Ui.Menus();
         SuspendLayout();
         Ui.Apply(this);
+        ThemeMapBanner();
+        if (worldSpots != null) FillMapTree(); // the rows' own colours (muted ones) in the new theme
         if (inspector.Parent == null) Ui.Apply(inspector);
         dockTab.Invalidate();
         if (lookPopup != null)
@@ -2451,16 +3198,18 @@ public sealed class MainForm : Form
     /// <summary>A project file holds ticks, looks and options - to keep them or share them.</summary>
     void SaveSetup()
     {
-        using var dlg = new SaveFileDialog { Filter = "ESP Maker project|*.itemfinder.json", FileName = ArchiveName(project.ModName)[..^4] + ".itemfinder.json", InitialDirectory = Directory.CreateDirectory(OutputDir).FullName };
+        using var dlg = new SaveFileDialog { Filter = "ESP Maker project|*.itemfinder.json", FileName = ArchiveName(project.ModName)[..^4] + ".itemfinder.json", InitialDirectory = StartIn(settings.ProjectFolder) };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        RememberFolder(dlg.FileName, f => settings.ProjectFolder = f);
         Json.Write(dlg.FileName, project);
         Log(Tf("Project saved: {0}", dlg.FileName));
     }
 
     void LoadSetup()
     {
-        using var dlg = new OpenFileDialog { Filter = "ESP Maker project|*.itemfinder.json;*.json", InitialDirectory = Directory.CreateDirectory(OutputDir).FullName };
+        using var dlg = new OpenFileDialog { Filter = "ESP Maker project|*.itemfinder.json;*.json", InitialDirectory = StartIn(settings.ProjectFolder) };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        RememberFolder(dlg.FileName, f => settings.ProjectFolder = f);
         Project? p;
         try { p = Json.Read<Project>(dlg.FileName); }
         catch (Exception ex) { Box(Tr("Can't read that file: ") + ex.Message, Text); return; }
@@ -2574,6 +3323,57 @@ public sealed class MainForm : Form
 
     internal void DevShow(string category, string? open)
     {
+        // "map" (open = item names split by |, ticked first; "+name" also on in the map's list, "cat:Name" / "+cat:Name"
+        // every item of a category): the Map page
+        if (category == "map")
+        {
+            string? scopeCat = null, find = null;
+            foreach (var raw in (open ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (raw.StartsWith('@')) { scopeCat = raw[1..]; continue; } // "@Category": picked on the left with the map open
+                if (raw.StartsWith('?')) { find = raw[1..]; continue; } // "?text": typed into the map list's search
+                bool show = raw.StartsWith('+');
+                string name = show ? raw[1..] : raw;
+                var found = name.StartsWith("cat:") ? cats.Where(c => c.Name == name[4..]).SelectMany(c => c.Entries).SelectMany(Leaves)
+                                                    : cats.SelectMany(c => c.Entries).Where(e => e.Name == name).Take(1);
+                foreach (var e in found.ToList()) { project.Selected.Add(e.Id); if (show) project.MapShown.Add(e.Id); }
+            }
+            ShowMap();
+            if (scopeCat != null)
+                foreach (TreeNode sec in roots.ToList())
+                    foreach (TreeNode n in CatNodes(sec))
+                        if (n.Tag is Category sc && sc.Name == scopeCat) { SelectNode(n, keepMap: true); mapScopeNode = n; FillMap(); }
+            if (find != null) mapSearch.Text = find;
+            // "!theme": then switched to the other theme (the rows must follow; not saved)
+            if (open?.Contains("!theme") == true) { settings.Dark = !settings.Dark; ApplyTheme(); }
+            return;
+        }
+        // "mapof" (open = item names split by |, not ticked): "Show on map" on them
+        if (category == "mapof")
+        {
+            var names = (open ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
+            ShowOnMap(names.SelectMany(n => cats.SelectMany(c => c.Entries).Where(e => e.Name == n).Take(1)).ToList());
+            return;
+        }
+        // "lookmap" (open = an item's name, "|menu" = also its map menu): the item in the look panel, on its Map view
+        if (category == "lookmap")
+        {
+            var parts = (open ?? "").Split('|');
+            if (cats.SelectMany(c => c.Entries).FirstOrDefault(e => e.Name == parts[0]) is not Entry le) return;
+            foreach (TreeNode sec in roots.ToList())
+                foreach (TreeNode n in CatNodes(sec))
+                    if (n.Tag is Category c && c.Name == le.Category) SelectNode(n);
+            list.SelectedItems.Clear();
+            foreach (ListViewItem li in list.Items) if (li.Tag == le) { li.Selected = li.Focused = true; li.EnsureVisible(); }
+            inspector.ShowMapView(true);
+            ShowInspector();
+            if (parts.Length > 1) EnsureWorld(() => BeginInvoke(() => DotColourMenu(new List<Entry> { le }, mapActions: true).Show(inspector, new Point(inspector.Width / 2, Ui.S(120)))));
+            return;
+        }
+        // "save": the Build & save dialog (--mainshot saves it as the pop-up picture; nothing is built)
+        if (category == "save") { BeginInvoke(() => AskSave()); return; }
+        // "settings": the Settings window (--mainshot saves it as <name>-popup.png); open = text for its search box
+        if (category == "settings") { BeginInvoke(OpenSettings); return; }
         foreach (TreeNode sec in roots.ToList())
             foreach (TreeNode n in CatNodes(sec))
                 if (n.Tag is Category c && c.Name == category) SelectNode(n);
@@ -2861,9 +3661,10 @@ public sealed class MainForm : Form
             string partText = Tf("Part of {0} ({1})", e.Shown, Loc.Name(e.Category))
                             + (alsoOn.Count > 0 ? "\n" + Tf("Also on {0} - its look changes there too (one part in the game).", string.Join(", ", alsoOn)) : "");
             inspector.ShowLook(PartLabel(pr), partText, PartOn(pr) ? CheckState.Checked : CheckState.Unchecked,
-                               Tf("Same as {0}", e.Shown), own, own ? looks![pr.Model] : project.StyleOf(e, CatOf(e)), e.NoIcon, null);
+                               Tf("Same as {0}", e.Shown), own, own ? looks![pr.Model] : project.StyleOf(e, CatOf(e)), e.NoIcon, null, mapOk: index != null);
             inspector.View.Show(game, e, project.StyleOf(e, CatOf(e)), project.KeepOtherMods, project.OffParts.GetValueOrDefault(e.Id), SharedWith(e),
                                 IsTicked(e), pr.Model, looks);
+            UpdateLookMap(new() { e });
             return;
         }
         var items = tags.OfType<Entry>().SelectMany(Leaves).Distinct().ToList();
@@ -2887,11 +3688,13 @@ public sealed class MainForm : Form
             bool own = inspFromRecipe ? items.Any(e => project.Overrides.ContainsKey(e.Id) && !project.RecipeLooks.Contains(e.Id))
                                       : project.Overrides.ContainsKey(first.Id);
             inspector.ShowLook(heading, text, tickState, same, own, project.StyleOf(first, CatOf(first)), items.All(e => e.NoIcon), null,
-                               items.Any(e => e.CanPick), items.Any(e => e.CanHit));
+                               items.Any(e => e.CanPick), items.Any(e => e.CanHit), index != null);
             inspector.View.Show(game, first, project.StyleOf(first, CatOf(first)), project.KeepOtherMods, project.OffParts.GetValueOrDefault(first.Id),
                                 SharedWith(first), IsTicked(first), IngredientPart(tags.OfType<Entry>(), first), project.PartLooks.GetValueOrDefault(first.Id));
+            UpdateLookMap(items);
             return;
         }
+        inspector.SetMap(0, false, null);
         if (Current is Category c)
         {
             inspCat = c;
@@ -3474,21 +4277,55 @@ public sealed class MainForm : Form
     (string Name, bool Install, bool Vortex)? AskSave()
     {
         var box = new ComboBox { Text = project.ModName, Width = 360, DropDownStyle = ComboBoxStyle.DropDown };
-        var install = new CheckBox { Text = Tr("Install in the game"), AutoSize = true, Checked = settings.InstallOnBuild };
+        using var tips = new ToolTip { AutoPopDelay = 20000 };
+        // each choice a card with a switch (user 2026-12-06: the map choice was a checkbox under a paragraph, easy to miss)
+        var install = new OptionCard(Tr("Install in the game"), 236, new Size(34, 34), "📦") { Checked = settings.InstallOnBuild };
+        install.AddLine(Tr("Copied to the game's Data folder"));
         // Vortex drops hand-copied mods from the ini when it deploys: let Vortex install it instead
-        var vortex = new CheckBox { Text = Tr("Through Vortex (Vortex keeps it in the game's mod list)"), AutoSize = true, Checked = settings.UseVortex, Margin = new Padding(20, 0, 0, 0) };
+        var vortex = new CheckBox { Text = Tr("Through Vortex (Vortex keeps it in the game's mod list)"), AutoSize = true, Checked = settings.UseVortex, Margin = new Padding(20, 4, 0, 0) };
         vortex.Enabled = install.Checked;
-        install.CheckedChanged += (_, _) => vortex.Enabled = install.Checked;
+        install.Toggled += () => vortex.Enabled = install.Checked;
+        // the spots on the in-game map: what is ticked on the Map page (all picks were too many - user 2026-12-05)
+        int onMap = MapCount();
+        bool openMap = false;
+        var pipMap = new OptionCard(Tr("Pip-Boy map"), 186, new Size(86, 58), onMap > 0 ? null : "🗺", onMap) { Checked = project.PipBoyMap && onMap > 0 };
+        string mapFile = Path.GetFileName(Builder.MapArchive(ArchiveName(project.ModName)));
+        if (onMap > 0)
+        {
+            pipMap.AddLine(Tf("Marks the {0:N0} item(s) you ticked on the Map page", onMap));
+            pipMap.AddLine(mapFile + " · ~6 MB", Ui.Accent);
+            // the dots themselves: a thumbnail of the map with everything that goes on it
+            var onIt = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).DistinctBy(e => e.Id);
+            var size = Ui.S(pipMap.PictureSize); // the card is scaled when the dialog loads
+            void Thumb() { if (!pipMap.IsDisposed && MapPicture(onIt).Draw is { } draw) pipMap.SetImage(draw(size)); }
+            if (worldSpots != null) Thumb(); else EnsureWorld(Thumb); // loads while the dialog is open (a few seconds the first time)
+        }
+        else
+        {
+            pipMap.Usable = false;
+            pipMap.AddLine(Tr("Tick what to mark in the Map page's list first (Map, on the left)."));
+            var go = new LinkLabel { Text = Tr("Open the Map page"), AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 3, 0, 0) };
+            go.LinkClicked += (_, _) => { openMap = true; if (go.FindForm() is Form f) f.DialogResult = DialogResult.Cancel; };
+            pipMap.Lines.Controls.Add(go);
+        }
+        var mapTip = Tf("The {0:N0} item(s) ticked on the Map page, in their glow colours, with a colour legend. A small mod of its own ({1}, about 6 MB): turn it off in the Mod Manager when you no longer need it.", onMap, mapFile);
+        foreach (var c in new Control[] { pipMap }.Concat(pipMap.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, mapTip);
         bool done = AskDialog(Tr("Build & save"), Tr("Build"), flow =>
         {
-            flow.Controls.Add(new Label { Text = Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"), AutoSize = true });
+            var nameLabel = new Label { Text = Tr("Mod name"), AutoSize = true, ForeColor = Ui.Muted };
+            tips.SetToolTip(nameLabel, Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"));
+            tips.SetToolTip(box, Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"));
+            flow.Controls.Add(nameLabel);
             box.Items.AddRange(OwnMods().Select(n => (object)Path.GetFileNameWithoutExtension(n)).ToArray());
             flow.Controls.Add(box);
             flow.Controls.Add(install);
             if (ItemFinder.Vortex.ManagesGame) flow.Controls.Add(vortex);
+            flow.Controls.Add(pipMap);
+            // the cards' colours after the dialog was themed (Ui.Dialog themes every control when it loads)
+            flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { install.Restyle(); pipMap.Restyle(); }; };
             // a very big mod: the warning sits in this dialog (user, 2026-11-20: one window instead of two)
             if (SizeWarning(false) is string big)
-                flow.Controls.Add(new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(360, 0), UseMnemonic = false, ForeColor = Ui.Accent, Margin = new Padding(3, 10, 3, 0) });
+                flow.Controls.Add(new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(354, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(6, 5, 6, 5), Margin = new Padding(3, 10, 3, 0) });
             return () =>
             {
                 var n = box.Text.Trim();
@@ -3504,6 +4341,8 @@ public sealed class MainForm : Form
         if (done && ItemFinder.Vortex.ManagesGame && install.Checked && settings.UseVortex != vortex.Checked) { settings.UseVortex = vortex.Checked; settings.Save(); }
         // remember the box (user request on Nexus, 2026-11-30: they install the .ba2 themselves)
         if (done && settings.InstallOnBuild != install.Checked) { settings.InstallOnBuild = install.Checked; settings.Save(); }
+        if (done && pipMap.Usable) project.PipBoyMap = pipMap.Checked; // saved with the project (BuildSave saves right after)
+        if (openMap && !mapShown) ShowMap();
         return done ? (box.Text.Trim(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame) : null;
     }
 
@@ -3529,6 +4368,8 @@ public sealed class MainForm : Form
             // the mod, and its texture archive when it replaces game textures
             var files = new List<string> { outFile };
             if (built.TextureArchive != null) files.Add(built.TextureArchive);
+            // the Pip-Boy map: a mod of its own (the mod manager / Vortex turns it off without the glow)
+            if (built.MapArchive != null) files.Add(built.MapArchive);
             var names = files.Select(Path.GetFileName).OfType<string>().ToList();
             // only this mod's files are replaced (e.g. a texture archive it no longer needs); other mods stay
             var stale = ModFiles(name).Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -3541,7 +4382,8 @@ public sealed class MainForm : Form
                 // a copy put in by hand earlier would clash with Vortex's link: take it out (Data + ini)
                 var manual = names.Concat(stale).Where(n => File.Exists(Path.Combine(game.DataFolder, n)) && !ItemFinder.Vortex.IsLink(Path.Combine(game.DataFolder, n))).ToList();
                 if (manual.Count > 0) game.Uninstall(manual, Log);
-                ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(files, name), Log);
+                ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(files.Where(f => f != built.MapArchive), name), Log);
+                if (built.MapArchive != null) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(new[] { built.MapArchive }, name + " - Map"), Log);
                 game.OwnInstalled.RemoveAll(n => stale.Contains(n, StringComparer.OrdinalIgnoreCase) || names.Contains(n, StringComparer.OrdinalIgnoreCase));
                 game.OwnInstalled.AddRange(names);
                 ShowInstallState();
@@ -3570,17 +4412,22 @@ public sealed class MainForm : Form
     /// <summary>"Install in the game" off: only the file, wherever the user wants it.</summary>
     async void BuildFile(bool sizeShown = false)
     {
-        using var dlg = new SaveFileDialog { Filter = "BA2 archive|*.ba2", FileName = ArchiveName(project.ModName), InitialDirectory = Directory.CreateDirectory(OutputDir).FullName };
+        using var dlg = new SaveFileDialog { Filter = "BA2 archive|*.ba2", FileName = ArchiveName(project.ModName), InitialDirectory = StartIn(settings.BuildFolder) };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        RememberFolder(dlg.FileName, f => settings.BuildFolder = f);
         if (await Build(dlg.FileName, sizeShown) is BuildResult r)
+        {
+            if (r.MapArchive != null)
+                Log(Tf("The Pip-Boy map is a mod of its own: {0} - install it like the mod (its name after the mod's in sResourceArchive2List), take it out when you no longer want the map.", Path.GetFileName(r.MapArchive)));
             Log(r.TextureArchive != null
                 ? Tf("Two files: {0} and {1}. To use them: put both in the game's Data folder and add both names to the END of sResourceArchive2List in {2} (or install them with your mod manager).", Path.GetFileName(dlg.FileName), Path.GetFileName(r.TextureArchive), game?.IniName ?? "Fallout76Custom.ini")
                 : Tf("To use it: put the file in the game's Data folder and add its name to the END of sResourceArchive2List in {0} (or install it with your mod manager).", game?.IniName ?? "Fallout76Custom.ini"));
+        }
     }
 
     void OpenModManager()
     {
-        if (game == null) { Box(Tr("Pick the game folder first (Options - Game folder...)."), Text); return; }
+        if (game == null) { Box(Tr("Pick the game folder first (File - Settings - Game folder)."), Text); return; }
         using var f = Ui.Dialog(new ModManager(game, Font, Log, settings));
         f.ShowDialog(this);
         ShowModUpdateBadge(); // updates checked or installed there
@@ -3660,6 +4507,66 @@ public sealed class MainForm : Form
 
     /// <summary>Dev (--uitest): drives the window like a user would - category, items, parts, own looks, ticks, copy /
     /// paste, search - on a fresh setup and checks what gets stored. Writes the results to <paramref name="logPath"/>.</summary>
+    /// <summary>Dev (--uicheck): the main window with a category, then with an item (look editor), a search, then the mod
+    /// manager and the tour - each through UiCheck. Changes nothing (no picks, no save). Last line "ALL PASSED" or the count.</summary>
+#if DEVTOOLS
+    internal void RunUiCheck(string logPath, bool dark)
+    {
+        var found = new List<string>();
+        int shot = 0;
+        void Look(Control root, string where)
+        {
+            // let the layout settle (the docked look editor sizes itself a moment after a pick)
+            for (int i = 0; i < 25; i++) { Application.DoEvents(); Thread.Sleep(20); }
+            var now = UiCheck.Inspect(root, where);
+            found.AddRange(now);
+            if (now.Count == 0) return;
+            // a picture of a window with findings, next to the log (to tell a real fault from a false alarm)
+            using var bmp = new Bitmap(root.Width, root.Height);
+            root.DrawToBitmap(bmp, new Rectangle(Point.Empty, root.Size));
+            bmp.Save(Path.ChangeExtension(logPath, null) + $"-{++shot}.png");
+        }
+        try
+        {
+            if (settings.Dark != dark) { settings.Dark = dark; ApplyTheme(); } // in memory only: the check exits without saving settings
+            if (!UiCheck.SelfCheck()) found.Add("the checker missed a planted fault (self-check)");
+            // the look panel is checked too, also when the user (whose settings QA copies) has it closed
+            if (settings.LookDocked && !dockPanel.Visible) OpenDock(true);
+            var bosses = cats.First(c => c.Name == "Bosses");
+            foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == bosses) SelectNode(n);
+            Look(this, "main, a category");
+            var guardian = cats.SelectMany(c => c.Entries).First(e => e.Id == "boss:guardian (en06)");
+            list.SelectedItems.Clear();
+            foreach (ListViewItem li in list.Items) if (li.Tag == guardian) li.Selected = true;
+            ShowInspector();
+            Look(this, "main, an item");
+            search.Text = "berry";
+            Look(this, "main, a search");
+            search.Text = "";
+            Vortex.TestManages = false; // the real Vortex isn't read
+            using (var mm = Ui.Dialog(new ModManager(game!, Font, _ => { }, new Settings())))
+            {
+                mm.StartPosition = FormStartPosition.Manual; mm.Location = new Point(-4000, -4000); mm.ShowInTaskbar = false;
+                mm.Show();
+                for (int i = 0; i < 50; i++) { Application.DoEvents(); Thread.Sleep(20); }
+                Look(mm, "mod manager");
+                mm.Close();
+            }
+            using (var tour = new Tutorial(Font) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false })
+            {
+                tour.Show();
+                Look(tour, "tour");
+                tour.Close();
+            }
+        }
+        catch (Exception ex) { found.Add("ERROR " + ex.Message); }
+        var lines = new List<string> { $"display scale {Ui.F * 100:F0} %, {(Ui.Dark ? "dark" : "light")} mode, {UiCheck.Seen} controls checked" };
+        lines.AddRange(found.Distinct().Select(f => "  " + f));
+        lines.Add(found.Count == 0 ? "ALL PASSED" : $"{found.Distinct().Count()} FOUND");
+        File.WriteAllLines(logPath, lines);
+    }
+#endif
+
     internal void RunUiTest(string logPath)
     {
         var log = new List<string>();
@@ -3924,7 +4831,7 @@ public sealed class MainForm : Form
             foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == bosses) SelectNode(n); // back for the next checks
 
             log.Add("build, import");
-            Check(ModFiles("a,b").SequenceEqual(new[] { "ab.ba2", "ab - Textures.ba2" }), "name cleaned for the ini (no commas)");
+            Check(ModFiles("a,b").SequenceEqual(new[] { "ab.ba2", "ab - Textures.ba2", "ab - Map.ba2" }), "name cleaned for the ini (no commas)");
             var kept = Json.Clone(project);
             var temp = Path.Combine(Path.GetTempPath(), "espmaker-uitest.ba2");
             project = Project.Fresh();
@@ -4084,6 +4991,10 @@ public sealed class MainForm : Form
         File.WriteAllLines(logPath, log);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, int flags);
+    /// <summary>Dev (tour pictures): another window drawn into the shot (the mod manager).</summary>
+    Form? tourExtra;
+
     /// <summary>Dev (--tutorial-shots): the tour's pictures from this window - each step set up, captured, and the part
     /// that matters framed. Uses (and resets) the setup next to the exe.</summary>
     internal async Task MakeTourShots(string dir)
@@ -4108,7 +5019,14 @@ public sealed class MainForm : Form
             // taller when the look pop-up hangs below the window
             int h = lookPopup is { Visible: true } ? Math.Max(Height, lookPopup.Bottom - Top) : Height;
             using var bmp = new Bitmap(Width, h);
-            DrawToBitmap(bmp, new Rectangle(Point.Empty, Size));
+            // PrintWindow (PW_RENDERFULLCONTENT): DrawToBitmap leaves the 3D view and the map black
+            using (var pg = Graphics.FromImage(bmp))
+            {
+                var dc = pg.GetHdc();
+                bool ok = PrintWindow(Handle, dc, 2);
+                pg.ReleaseHdc(dc);
+                if (!ok) DrawToBitmap(bmp, new Rectangle(Point.Empty, Size));
+            }
             using (var g = Graphics.FromImage(bmp))
             {
                 if (h > Height) using (var below = new SolidBrush(Color.FromArgb(200, 203, 199))) g.FillRectangle(below, 0, Height, Width, h - Height);
@@ -4119,6 +5037,13 @@ public sealed class MainForm : Form
                     using var pop = new Bitmap(lookPopup.Width, lookPopup.Height);
                     lookPopup.DrawToBitmap(pop, new Rectangle(Point.Empty, lookPopup.Size));
                     g.DrawImage(pop, lookPopup.Left - Left, lookPopup.Top - Top);
+                }
+                // another window of the step (the mod manager): drawn in where it is
+                if (tourExtra is Form ex)
+                {
+                    using var pic = new Bitmap(ex.Width, ex.Height);
+                    using (var eg = Graphics.FromImage(pic)) { var edc = eg.GetHdc(); PrintWindow(ex.Handle, edc, 2); eg.ReleaseHdc(edc); }
+                    g.DrawImage(pic, ex.Left - Left, ex.Top - Top);
                 }
                 for (int i = 0; i < frames.Length; i++) Tutorial.Frame(g, frames[i], frames.Length > 1 ? i + 1 : int.Parse(name[4..5]));
             }
@@ -4150,7 +5075,7 @@ public sealed class MainForm : Form
         }
         OpenCategoryLook(); // the category's look in the pop-up
         await FitPopup();
-        // framed (2026-11-15 layout: the pop-up covers the list): 1 the "Start from" presets, 2 the Layers box
+        // framed: 1 the Add bar (was the "Start from" presets), 2 the Layers box
         var presets = inspector.Editor.PresetControls.Select(c => On(c)).Aggregate(Rectangle.Union);
         presets.Inflate(4, 3);
         await Task.Delay(2500); // the 3D preview loads
@@ -4170,9 +5095,34 @@ public sealed class MainForm : Form
         await Task.Delay(3000); // the 3D preview loads
         await Shot("step5.png", On(inspector.View));
         lookPopup?.Hide();
+        // step 6: the Map page with the ticked bobbleheads on the map (1 the Map button with its count, 2 the list)
+        foreach (var e in bobbles.Entries.Take(5)) project.MapShown.Add(e.Id);
+        Save();
+        UpdateRail();
+        ShowMap();
+        for (int i = 0; i < 120 && worldSpots == null; i++) await Task.Delay(500); // the world positions load
+        FillMap();
+        status.Text = "";
+        await Task.Delay(1500);
+        await Shot("step6.png", On(mapButton), On(mapTree));
+        HideMap();
         var stateText = On(installState);
         stateText.Width = TextRenderer.MeasureText(installState.Text, installState.Font).Width + installState.Padding.Horizontal + 8;
-        await Shot("step6.png", On(buildButton!), stateText);
+        await Shot("step7.png", On(buildButton!), stateText);
+        // step 8: the mod manager over the window (1 its rail button, 2 the manager), drawn in by PrintWindow
+        using (var mm = Ui.Dialog(new ModManager(game!, Font, _ => { }, new Settings())))
+        {
+            mm.StartPosition = FormStartPosition.Manual;
+            mm.ShowInTaskbar = false;
+            mm.Size = new Size(Math.Min(mm.Width, Width - Ui.S(260)), Math.Min(mm.Height, Height - Ui.S(160)));
+            mm.Location = new Point(Left + (Width - mm.Width) / 2 + Ui.S(60), Top + (Height - mm.Height) / 2);
+            mm.Show(this);
+            for (int i = 0; i < 100; i++) { Application.DoEvents(); await Task.Delay(30); }
+            tourExtra = mm;
+            await Shot("step8.png", On(modsButton), new Rectangle(mm.Left - Left, mm.Top - Top, mm.Width, mm.Height));
+            tourExtra = null;
+            mm.Close();
+        }
     }
 
     /// <summary>The game data is loaded (dev: the UI test waits for it).</summary>

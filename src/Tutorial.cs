@@ -16,14 +16,18 @@ sealed class Tutorial : Form
         new("step2.png", Tr("Select what you want to find"),
             Tr("Select the things you want to highlight in the game - just those, nothing else changes.\nThings made of several parts (robots, costumes...) open with ► so you can pick parts.")),
         new("step3.png", Tr("Choose the look"),
-            Tr("Click the category to set the look for all of it. Start from a ready-made look, then stack layers above the item:\na beam, an arrow, an icon or 3D model, a copy of the item, its name. Click a layer for its colour, strength and effects.")),
+            Tr("Click the category to set the look for all of it. The Add buttons stack layers above the item: a beam, an arrow,\nan icon or 3D model, a copy of the item, its name - a lit button takes it off again. Click a layer for its colour, strength and effects.")),
         new("step4.png", Tr("Give one thing its own look"),
             Tr("Click an item in the list to open its look. It uses its category's look until you change something - then it has\nits own. Things made of parts open with ► - each part (the Guardian's base, a robot's weapons) can have its own look too.")),
         new("step5.png", Tr("Preview it in 3D"),
             Tr("The right side of the look window shows the real model from the game the way the mod will show it. Drag to turn it,\nwheel to zoom, W A S D to walk. The icons on the right add a person, a house, a wall or shed (X-ray), junk or other items.")),
-        new("step6.png", Tr("Build & save"),
+        new("step6.png", Tr("Find them on the map"),
+            Tr("The Map button on the far left shows where things are found. Tick items in its list (or \"+ Add to map\" over the 3D view;\n\"3D | Map\" there shows one item's spots) - the Map button counts them. Build & save can mark them on your Pip-Boy map.")),
+        new("step7.png", Tr("Build & save"),
             Tr("Close the game, click \"Build & save\", name your mod, then start the game. \"Import .ba2\" opens a mod to change it -\n" +
             "yours or someone else's. The menu bar on top has ready-made presets (Edit), Save / Open project and Uninstall (File).")),
+        new("step8.png", Tr("Manage your mods"),
+            Tr("Mod Manager (far left) lists every mod in the game: tick to load it, drag to set the order (lower wins). Install mods\nyou downloaded, see updates on Nexus (the red number), and turn off parts like the Pip-Boy map mod when you no longer need them.")),
     };
 
     readonly PictureBox picture = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(240, 240, 240) };

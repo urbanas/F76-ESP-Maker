@@ -1,6 +1,36 @@
 ESP Maker - changes
 ===================
 
+2.11
+New
+- Pip-Boy map: the Map button in the left bar (View -> Map, Ctrl+M) shows where the things you
+  picked are found, on the game's own Pip-Boy map. Wheel to zoom, drag to move, point at a mark
+  to see what it is and where. A square = inside a building (marked at its entrance), a diamond =
+  only during an event. Tick what the map shows; pick a category on the left to add items you
+  didn't pick (they go on the map without glowing).
+- Build & save can mark them on your in-game Pip-Boy map too (it replaces the map picture, about
+  6 MB), with a box saying what the dots are.
+- Map pins show their category's icon (bobblehead, magazine, plan, enemy...). Each item can get
+  its own dot colour and icon: the "On your map" button in the look editor, or right-click a row
+  on the Map page.
+- The look editor's 3D | Map switch shows an item's spots on a small map you can zoom and drag;
+  "+ Add to map" puts it on your Pip-Boy map. Right-click -> Show on map in the list opens it.
+- Settings window (File -> Settings, Ctrl+,) with a search box: everything from the old Options
+  menu, plus an output folder of your choice. File dialogs remember their folder.
+- Nuked flora and flux plants say which raw flux they give and start in its colour.
+Changed
+- Tidier menus: File (projects, Import, Build & save, Settings), View (Map, Mod manager, Look
+  editor, Log, Dark mode). The Options menu is gone.
+- Build & save dialog redesigned: clear on / off cards for "Install in the game" and the Pip-Boy map.
+- The look editor's "Add:" buttons replace "Start from": click to add a layer, click again to
+  remove it.
+- The tour shows the map and the Mod manager.
+- The 3D preview hides creature gore pieces (meat caps, stumps).
+Fixed
+- German and Spanish "Preview on:" text was cut; the docked look editor stayed narrow in a wider
+  column.
+- Item list fixes.
+
 2.10.1
 New
 - Install mod... (or dragging a download onto the Mod manager) now installs the whole mod, not

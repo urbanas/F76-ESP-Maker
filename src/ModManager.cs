@@ -43,7 +43,7 @@ sealed class ModManager : Form
     readonly LinkLabel bannerText = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
     /// <summary>Vortex is installed and manages the game: its links are Vortex mods (else they are leftovers).</summary>
     readonly bool vortexHere = Vortex.ManagesGame;
-    bool loading, dirty, shown;
+    bool loading, dirty, shown, filesRead;
     /// <summary>The Nexus update check's state for the note under the list (null = show the result).</summary>
     string? nexusNote;
     /// <summary>Vortex's mods (read while it was closed): ticks / deletes of Vortex mods are done in Vortex too,
@@ -255,7 +255,7 @@ sealed class ModManager : Form
         FormClosing += (_, e) =>
         {
             if (!dirty || DialogResult == DialogResult.OK) return;
-            var r = MessageBox.Show(this, Tr("Save the changes to the mod list?"), Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            var r = Box(Tr("Save the changes to the mod list?"), Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) e.Cancel = true;
             else if (r == DialogResult.Yes && !Save()) e.Cancel = true;
         };
@@ -265,6 +265,7 @@ sealed class ModManager : Form
             var vortexRead = Vortex.ManagesGame && !Vortex.Running ? Task.Run(Vortex.ReadMods) : null;
             await Task.Run(ReadFiles);
             Fill(Selection());
+            filesRead = true;
             if (vortexRead != null && (vortex = await vortexRead) is { } v && !IsDisposed)
             {
                 // Vortex knows which Nexus file each of its mods is - for the files it put in Data (links) or that are
@@ -386,7 +387,7 @@ sealed class ModManager : Form
     {
         var picked = Selection().Where(m => m.FoundAt != null).ToList();
         if (picked.Count == 0) return;
-        if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         var moved = new List<Mod>();
         foreach (var m in picked)
             try
@@ -409,7 +410,7 @@ sealed class ModManager : Form
             catch (Exception ex)
             {
                 log(Tr("Move failed: ") + ex.Message);
-                MessageBox.Show(this, Tr("Move failed: ") + ex.Message, Text);
+                Box(Tr("Move failed: ") + ex.Message, Text);
                 break;
             }
         if (moved.Count > 0) Fill(moved);
@@ -433,10 +434,10 @@ sealed class ModManager : Form
     void InstallFiles(string[] paths)
     {
         if (paths.Length == 0) return;
-        if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         if (Vortex.ManagesGame)
         {
-            var r = MessageBox.Show(this, Tr("Vortex manages your mods, and when it deploys it removes mods copied in by hand from the game's mod list.\n\nInstall through Vortex?\n\nYes = Vortex installs it (recommended)\nNo = ESP Maker copies it into Data"),
+            var r = Box(Tr("Vortex manages your mods, and when it deploys it removes mods copied in by hand from the game's mod list.\n\nInstall through Vortex?\n\nYes = Vortex installs it (recommended)\nNo = ESP Maker copies it into Data"),
                 Tr("Install mod"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, settings.UseVortex ? MessageBoxDefaultButton.Button1 : MessageBoxDefaultButton.Button2);
             if (r == DialogResult.Cancel) return;
             if ((r == DialogResult.Yes) != settings.UseVortex) { settings.UseVortex = r == DialogResult.Yes; settings.Save(); }
@@ -448,8 +449,8 @@ sealed class ModManager : Form
                 if (!ready) return;
                 foreach (var p in paths)
                     try { Vortex.Install(ModInstall.IsBa2(p) ? Vortex.Pack(new[] { p }, Path.GetFileNameWithoutExtension(p)) : p, log); }
-                    catch (Exception ex) { log(Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message)); MessageBox.Show(this, Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message), Text); }
-                MessageBox.Show(this, Tr("Finish the install in Vortex. Vortex puts the mod in the game and keeps it in the mod list."), Tr("Install mod"));
+                    catch (Exception ex) { log(Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message)); Box(Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message), Text); }
+                Box(Tr("Finish the install in Vortex. Vortex puts the mod in the game and keeps it in the mod list."), Tr("Install mod"));
                 return;
             }
         }
@@ -465,7 +466,7 @@ sealed class ModManager : Form
             catch (Exception ex)
             {
                 log(Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message));
-                MessageBox.Show(this, Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message), Text);
+                Box(Tf("Installing {0} failed: {1}", Path.GetFileName(p), ex.Message), Text);
                 continue;
             }
             finally { UseWaitCursor = false; }
@@ -491,6 +492,292 @@ sealed class ModManager : Form
         Changed();
         if (settings.OnlineRules == true) _ = CheckUpdates(false); // a newly linked mod is read from Nexus
     }
+
+    /// <summary>A message box over this window (the self-test answers it instead).</summary>
+    DialogResult Box(string text, string caption, MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None,
+        MessageBoxDefaultButton def = MessageBoxDefaultButton.Button1)
+    {
+#if DEVTOOLS
+        if (TestAnswer != null) { TestTold.Add(text); return TestAnswer(text, buttons); }
+#endif
+        return MessageBox.Show(this, text, caption, buttons, icon, def);
+    }
+
+#if DEVTOOLS
+    /// <summary>Dev (--modmanagertest): answers the message boxes; every text shown is kept in TestTold.</summary>
+    internal static Func<string, MessageBoxButtons, DialogResult>? TestAnswer;
+    internal static readonly List<string> TestTold = new();
+
+    /// <summary>--modmanagertest &lt;empty sandbox folder&gt; &lt;log&gt;: opens the mod manager on a made-up game folder and ini
+    /// (never the real ones, Vortex treated as absent) and drives it: list, overlaps, tick, move, menus, subfolder move,
+    /// delete (one, several, No, loose files), Nexus update column, install from a download (new and update), leftover
+    /// links, Save. Last line "ALL PASSED".</summary>
+    internal static int RunTest(string sandbox, string logPath)
+    {
+        var lines = new List<string>();
+        int failed = 0;
+        void Check(bool ok, string what) { lines.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+        var quiet = new Action<string>(_ => { });
+        Func<string, bool> yes = _ => true; // the answer to the next questions (true = Yes / OK / Install)
+        TestAnswer = (t, b) => b switch
+        {
+            MessageBoxButtons.OK => DialogResult.OK,
+            MessageBoxButtons.OKCancel => yes(t) ? DialogResult.OK : DialogResult.Cancel,
+            MessageBoxButtons.AbortRetryIgnore => yes(t) ? DialogResult.Ignore : DialogResult.Abort,
+            _ => yes(t) ? DialogResult.Yes : DialogResult.No,
+        };
+        Vortex.TestManages = false;
+        ModInstall.TestAnswer = t => yes(t);
+        ModManager? mm = null;
+        string[] testBa2 = { "A.ba2", "B.ba2", "C.ba2", "D.ba2", "E.ba2", "Mine.ba2", "Lost.ba2", "NewMod.ba2", "Linked.ba2", "VOff.ba2" };
+        try
+        {
+            if (GameData.GameRunning) throw new Exception("Fallout 76 is running - close it (the mod manager refuses to change mods while it runs)");
+            var folder = Path.Combine(sandbox, "game");
+            var data = Directory.CreateDirectory(Path.Combine(folder, "Data")).FullName;
+            File.WriteAllBytes(Path.Combine(folder, "Fallout76.exe"), Array.Empty<byte>());
+            var ini = GameData.TestIni = Path.Combine(sandbox, "ini", "Fallout76Custom.ini");
+            Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
+            File.WriteAllText(ini, "[Archive]\r\nsResourceArchive2List=B.ba2,A.ba2,Gone.ba2,Lost.ba2\r\n");
+            byte[] Bytes(string s) => System.Text.Encoding.ASCII.GetBytes(s);
+            void Ba2(string at, params string[] files) => Ba2Writer.WriteGeneral(at, files.Select(f => (f, Bytes(f))).ToList());
+            Ba2(Path.Combine(data, "A.ba2"), @"meshes\a.nif", @"meshes\shared.nif");
+            Ba2(Path.Combine(data, "B.ba2"), @"meshes\b.nif", @"meshes\shared.nif");
+            Ba2(Path.Combine(data, "C.ba2"), @"meshes\c.nif");
+            Ba2(Path.Combine(data, "D.ba2"), @"meshes\d.nif");
+            Ba2(Path.Combine(data, "E.ba2"), @"meshes\e.nif");
+            Ba2(Path.Combine(data, "Mine.ba2"), @"materials\itemfinder\m.bgem");
+            Ba2(Path.Combine(Directory.CreateDirectory(Path.Combine(data, "Sub")).FullName, "Lost.ba2"), @"meshes\lost.nif");
+            File.WriteAllText(Path.Combine(data, "e.ini"), "e settings");
+            ModUpdates.RecordLoose(new[] { "E.ba2" }, new[] { "e.ini" });
+            var g = GameData.Load(folder, new List<string>(), quiet);
+
+            mm = new ModManager(g, Control.DefaultFont, quiet, new Settings()) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
+            mm.Show();
+            var until = DateTime.Now.AddSeconds(20);
+            while (!mm.filesRead && DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(20); }
+            Check(mm.filesRead, "opens and reads the mods' files");
+            var list = mm.list;
+            string Names() => string.Join(",", mm.mods.Select(m => m.Name));
+            ListViewItem Row(string name) => list.Items.Cast<ListViewItem>().First(i => ((Mod)i.Tag!).Name == name);
+            string Cell(string name, int col) => Row(name).SubItems[col].Text;
+            Mod M(string name) => mm.mods.First(m => m.Name == name);
+            void Pick(params string[] names)
+            {
+                foreach (ListViewItem i in list.Items) i.Selected = names.Contains(((Mod)i.Tag!).Name);
+                mm.UpdateButtons();
+            }
+            string Ini() => File.ReadAllLines(ini).First(l => l.StartsWith("sResourceArchive2List"));
+
+            lines.Add("the list");
+            Check(Names() == "B.ba2,A.ba2,Gone.ba2,Lost.ba2,C.ba2,D.ba2,E.ba2,Mine.ba2", "ini order first, then the rest of Data by name: " + Names());
+            Check(Cell("B.ba2", 0) == "1" && Cell("A.ba2", 0) == "2" && Cell("C.ba2", 0) == "" && Row("B.ba2").Checked && !Row("C.ba2").Checked, "numbers and ticks follow the ini");
+            Check(Cell("Gone.ba2", 5).Contains("not found"), "a listed mod missing from Data says so");
+            Check(Cell("Lost.ba2", 5).Contains(@"Data\Sub"), "a missing mod found in a subfolder says where");
+            Check(Cell("A.ba2", 5).Contains("wins over B.ba2 (1)") && Cell("B.ba2", 5).Contains("loses to A.ba2 (1)"), "shared files: the lower mod wins");
+            Check(Cell("Mine.ba2", 1).Contains("(ESP Maker)"), "a mod ESP Maker built is marked");
+            Check(!mm.save.Enabled, "nothing changed: Save off");
+
+            lines.Add("pick, tick, move");
+            Pick();
+            Check(mm.forPicked.All(c => !c.Enabled), "nothing picked: the buttons for picked mods are off");
+            Pick("A.ba2");
+            Check(mm.forPicked.All(c => c.Enabled), "a mod picked: they are on");
+            var menu = mm.DevMenu();
+            Check(menu.Contains("[right-click]") && menu.Split('\n').Count(l => l.StartsWith("  ") && !l.StartsWith("  (") && !l.Contains("---")) >= 3, "right-click menu has actions for the pick");
+            mm.SetOn(new List<Mod> { M("C.ba2") }, true);
+            Check(mm.save.Enabled && mm.Current().Last() == "C.ba2" && Cell("C.ba2", 0) != "", "tick: listed, numbered, Save on");
+            mm.SetOn(new List<Mod> { M("C.ba2") }, false);
+            Check(!mm.save.Enabled, "untick again: back to unchanged, Save off");
+            Pick("A.ba2");
+            mm.Move(-1);
+            Check(Names().StartsWith("A.ba2,B.ba2") && mm.save.Enabled, "move up one");
+            mm.Move(-1);
+            Check(Names().StartsWith("A.ba2,B.ba2"), "already on top: stays");
+            Pick("D.ba2", "E.ba2");
+            mm.Move(-mm.mods.Count);
+            Check(Names().StartsWith("D.ba2,E.ba2,A.ba2"), "two picked to the top: they move as a block, in order");
+            mm.SetOn(mm.Selection(), true);
+            Check(M("D.ba2").On && M("E.ba2").On && Cell("D.ba2", 0) == "1", "several picked: ticked together");
+            Check(list.SelectedItems.Count == 2, "the pick stays after a refresh");
+
+            lines.Add("subfolder, delete");
+            Pick("Lost.ba2");
+            mm.MoveToData();
+            Check(File.Exists(Path.Combine(data, "Lost.ba2")) && !File.Exists(Path.Combine(data, "Sub", "Lost.ba2")) && !M("Lost.ba2").Missing, "Move to Data: the file moves, the row is no longer missing");
+            Pick("Gone.ba2");
+            mm.Delete();
+            Check(!Names().Contains("Gone.ba2") && !Ini().Contains("Gone.ba2"), "delete a missing mod: out of the list and the ini");
+            yes = _ => false;
+            Pick("C.ba2");
+            mm.Delete();
+            Check(File.Exists(Path.Combine(data, "C.ba2")) && Names().Contains("C.ba2"), "delete answered No: nothing changes");
+            yes = _ => true;
+            int told = TestTold.Count;
+            Pick("D.ba2", "E.ba2");
+            mm.Delete();
+            Check(!File.Exists(Path.Combine(data, "D.ba2")) && !File.Exists(Path.Combine(data, "E.ba2")) && !Names().Contains("D.ba2") && !Names().Contains("E.ba2"), "delete two: files and rows gone");
+            Check(TestTold.Skip(told).Any(t => t.Contains("D.ba2") && t.Contains("E.ba2") && t.Contains("e.ini")), "one question names both and the loose file");
+            Check(!File.Exists(Path.Combine(data, "e.ini")), "the mod's loose file deleted with it");
+
+            lines.Add("updates on Nexus");
+            const int id = 990002;
+            ModUpdates.RecordDownload($"A mod {id} 1.0 2026-01-01T00-00Z abcDEF123.zip", new[] { "A.ba2" }, quiet);
+            long t1 = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+            ModUpdates.PutForTest(new ModUpdates.NexusMod
+            {
+                ModId = id, Name = "A mod", Version = "2.0", Files = new()
+                {
+                    new() { FileId = 1, Name = "A mod", Version = "1.0", Category = "OLD_VERSION", Date = t1 + 10 },
+                    new() { FileId = 2, Name = "A mod", Version = "2.0", Category = "MAIN", Date = t1 + 86400 },
+                },
+            });
+            mm.Fill(mm.Selection());
+            Check(Cell("A.ba2", 4).Contains("1.0") && Cell("A.ba2", 4).Contains("2.0") && Row("A.ba2").ToolTipText.Contains("2.0"), "Version column shows the installed and the newer version: " + Cell("A.ba2", 4));
+            Check(mm.Updates().Count == 1 && Row("A.ba2").ForeColor == Ui.Accent, "counted as an update (badge), row in the update colour");
+            Pick("A.ba2");
+            Check(mm.nexusPage.Enabled, "Nexus page on for a linked mod");
+            Pick("B.ba2");
+            Check(!mm.nexusPage.Enabled, "...off for one that isn't");
+
+            lines.Add("install from a download");
+            var dl = Directory.CreateDirectory(Path.Combine(sandbox, "dl")).FullName;
+            string Zip(string name, string ba2Text)
+            {
+                var b = Path.Combine(dl, "NewMod.ba2");
+                Ba2(b, @"meshes\" + ba2Text + ".nif");
+                var z = Path.Combine(dl, name);
+                using (var arc = System.IO.Compression.ZipFile.Open(z, System.IO.Compression.ZipArchiveMode.Create)) System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(arc, b, "NewMod.ba2");
+                return z;
+            }
+            mm.InstallFiles(new[] { Zip("New Mod 990003 1.0 2026-01-02T00-00Z abcDEF124.zip", "v1") });
+            Check(mm.mods[^1].Name == "NewMod.ba2" && mm.mods[^1].On && File.Exists(Path.Combine(data, "NewMod.ba2")), "a new mod goes in at the bottom, ticked");
+            Pick("NewMod.ba2");
+            mm.Move(-mm.mods.Count);
+            told = TestTold.Count + ModInstall.TestTold.Count;
+            mm.InstallFiles(new[] { Zip("New Mod 990003 1.1 2026-01-03T00-00Z abcDEF125.zip", "v2") });
+            Check(mm.mods[0].Name == "NewMod.ba2" && mm.mods[0].On && mm.mods.Count(m => m.Name == "NewMod.ba2") == 1, "a newer version keeps its place and tick, one row");
+            Check(Ba2Archive.Open(Path.Combine(data, "NewMod.ba2")).Entries.Any(e => e.Name.Contains("v2")) && TestTold.Count + ModInstall.TestTold.Count == told, "...replaced without asking");
+
+            lines.Add("links");
+            var target = Path.Combine(sandbox, "elsewhere", "Linked.ba2");
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            Ba2(target, @"meshes\linked.nif");
+            bool linked;
+            try { File.CreateSymbolicLink(Path.Combine(data, "Linked.ba2"), target); linked = true; } catch { linked = false; }
+            if (!linked) lines.Add("  skip  links (Windows won't make a link here: needs Developer Mode or admin)");
+            else
+            {
+                mm.mods.Add(mm.Info("Linked.ba2", false));
+                mm.Fill(mm.Selection());
+                Check(mm.banner.Visible && Cell("Linked.ba2", 1).Contains("(link)"), "a link left by an uninstalled mod manager: marked, banner shown");
+            }
+
+            lines.Add("save");
+            var expect = string.Join(",", mm.Current());
+            Check(mm.Save() && Ini() == "sResourceArchive2List=" + expect && File.Exists(ini + ".modmanager-backup"), "Save writes the ticked mods in order: " + Ini());
+            Check(mm.IsDisposed || !mm.Visible, "Save closes the window");
+
+            lines.Add("vortex (a stand-in for Vortex.exe)");
+            // Vortex's saved state as its --get prints it; a mod id with a dot (escaped on --set); Vortex showing another game
+            var state = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["settings.profiles.activeProfileId"] = "\"gk2\"",
+                ["settings.profiles.lastActiveProfile.fallout76"] = "\"p76\"",
+                ["persistent.mods.fallout76.VOff-1.2.attributes.ba2archives"] = "[\"VOff.ba2\"]",
+                ["persistent.mods.fallout76.VOff-1.2.attributes.modId"] = "4242",
+                ["persistent.mods.fallout76.VOff-1.2.attributes.fileId"] = "99",
+                ["persistent.mods.fallout76.VOff-1.2.attributes.version"] = "\"1.2\"",
+                ["persistent.mods.fallout76.VOff-1.2.attributes.uploadedTimestamp"] = "1700000000",
+                ["persistent.profiles.p76.modState.VOff-1.2.enabled"] = "false",
+            };
+            var installed = new List<string>();
+            static string Unesc(string k) => k.Replace("\\.", "\u0001").Replace("\\\\", "\\").Replace("\u0001", ".");
+            Vortex.TestRun = args =>
+            {
+                lock (state)
+                {
+                    var outp = new List<string>();
+                    for (int i = 0; i < args.Length; i++)
+                        switch (args[i])
+                        {
+                            case "--get":
+                                var pre = Unesc(args[++i]);
+                                outp.AddRange(state.Where(kv => kv.Key == pre || kv.Key.StartsWith(pre + ".")).Select(kv => $"{kv.Key} = {kv.Value}"));
+                                break;
+                            case "--set":
+                                var kvp = args[++i];
+                                int eq = kvp.LastIndexOf('=');
+                                state[Unesc(kvp[..eq])] = kvp[(eq + 1)..];
+                                outp.Add("changed");
+                                break;
+                            case "--install-archive": installed.Add(args[++i]); break;
+                            case "--game": i++; break;
+                        }
+                    return outp;
+                }
+            };
+            Vortex.TestManages = true;
+            Vortex.TestRunning = false;
+            var mv = new ModManager(GameData.Load(folder, new List<string>(), quiet), Control.DefaultFont, quiet, new Settings { UseVortex = true })
+                { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
+            mm = mv;
+            mv.Show();
+            until = DateTime.Now.AddSeconds(20);
+            while (!(mv.filesRead && mv.vortex != null && mv.mods.Any(m => m.Name == "VOff.ba2")) && DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(20); }
+            list = mv.list; // the helpers above read the window in use
+            Check(mv.mods.FirstOrDefault(m => m.Name == "VOff.ba2") is { VortexOff: true, Missing: true, On: false }, "a mod that is off in Vortex is listed at the bottom, off");
+            Check(Cell("VOff.ba2", 1).Contains("(Vortex)") && Cell("VOff.ba2", 5).Contains("Vortex"), "...marked as a Vortex mod");
+            Check(ModUpdates.SourceOf("VOff.ba2") is { ModId: 4242, FileId: 99, Version: "1.2", Via: "vortex" }, "Vortex's Nexus record taken over (update check)");
+            told = TestTold.Count;
+            Pick("VOff.ba2");
+            mv.Delete();
+            Check(Names().Contains("VOff.ba2") && TestTold.Skip(told).Any(t => t.Contains("already off in Vortex")), "delete a Vortex-off mod: refused, says to remove it in Vortex");
+
+            Pick("C.ba2");
+            mv.HandToVortex();
+            Check(!File.Exists(Path.Combine(data, "C.ba2")) && !Names().Contains("C.ba2"), "Hand to Vortex: the mod leaves Data and the list");
+            bool packed = false;
+            if (installed.Count == 1 && installed[0].EndsWith("C.zip"))
+                using (var z = System.IO.Compression.ZipFile.OpenRead(installed[0])) packed = z.Entries.Any(e => e.Name == "C.ba2");
+            Check(packed, "...packed and handed to Vortex's install");
+            Check(state["settings.profiles.activeProfileId"] == "\"p76\"", "Vortex switched from another game to Fallout 76 first");
+
+            told = TestTold.Count;
+            var before = Directory.GetFiles(data).Length;
+            mv.InstallFiles(new[] { Zip("New Mod 990003 1.2 2026-01-04T00-00Z abcDEF126.zip", "v3") });
+            Check(installed.Count == 2 && installed[1].EndsWith("abcDEF126.zip") && Directory.GetFiles(data).Length == before, "Install mod with Vortex: the download goes to Vortex, Data untouched");
+            Check(TestTold.Skip(told).Any(t => t.Contains("Install through Vortex")) && TestTold.Skip(told).Any(t => t.Contains("Finish the install in Vortex")), "...asks first, then says to finish it in Vortex");
+
+            mv.SetOn(new List<Mod> { M("VOff.ba2") }, true);
+            Check(mv.save.Enabled && !mv.Current().Contains("VOff.ba2"), "tick a Vortex-off mod: Save on, but it stays out of the ini (Vortex adds it)");
+            Vortex.TestRunning = true;
+            yes = _ => false;
+            told = TestTold.Count;
+            Check(!mv.Save() && state["persistent.profiles.p76.modState.VOff-1.2.enabled"] == "false" && TestTold.Skip(told).Any(t => t.Contains("Vortex is open")), "Vortex open: Save warns, Abort changes nothing");
+            yes = _ => true;
+            Vortex.TestRunning = false;
+            Check(mv.Save() && state["persistent.profiles.p76.modState.VOff-1.2.enabled"] == "true" && !Ini().Contains("VOff"), "Vortex closed: Save turns it on in Vortex (dotted id escaped), ini without it");
+            try { File.Delete(installed[0]); } catch { }
+        }
+        catch (Exception ex) { lines.Add("  FAIL " + ex.GetType().Name + ": " + ex.Message); failed++; }
+        finally
+        {
+            if (mm != null && !mm.IsDisposed) { mm.dirty = false; mm.Close(); }
+            TestAnswer = null;
+            ModInstall.TestAnswer = null;
+            Vortex.TestManages = null;
+            Vortex.TestRun = null;
+            Vortex.TestRunning = false;
+            GameData.TestIni = null;
+            ModUpdates.ForgetLoose(testBa2);
+            ModUpdates.Link(testBa2, 0);
+        }
+        lines.Add(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
+        File.WriteAllLines(logPath, lines);
+        return failed == 0 ? 0 : 1;
+    }
+#endif
 
     Mod? Selected() => list.FocusedItem is { Selected: true, Tag: Mod f } ? f : list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as Mod : null;
 
@@ -640,8 +927,8 @@ sealed class ModManager : Form
     {
         var left = mods.Where(LeftLink).ToList();
         if (left.Count == 0) return;
-        if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
-        if (MessageBox.Show(this, Tf("Copy the {0} linked mod(s) into the Data folder as normal files ({1} in all)?\n\nEach link is replaced by a copy of the file it points at. The mods keep their place, tick and Nexus link.", left.Count, Kb(left.Sum(m => m.Size))),
+        if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (Box(Tf("Copy the {0} linked mod(s) into the Data folder as normal files ({1} in all)?\n\nEach link is replaced by a copy of the file it points at. The mods keep their place, tick and Nexus link.", left.Count, Kb(left.Sum(m => m.Size))),
                 Tr("Make links normal files"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         UseWaitCursor = true;
         Enabled = false;
@@ -668,7 +955,7 @@ sealed class ModManager : Form
         catch (Exception ex)
         {
             log(Tr("Copy failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Copy failed: ") + ex.Message, Text);
+            Box(Tr("Copy failed: ") + ex.Message, Text);
         }
         finally { UseWaitCursor = false; Enabled = true; }
         if (done == 0 || IsDisposed) return;
@@ -773,7 +1060,7 @@ sealed class ModManager : Form
         if (ids.Count == 0)
         {
             if (manual)
-                MessageBox.Show(this, Tr("None of these mods is linked to Nexus yet.\n\nMods installed here from a Nexus download (or by Vortex) are linked by themselves. For the others: pick one and press Link to Nexus..."),
+                Box(Tr("None of these mods is linked to Nexus yet.\n\nMods installed here from a Nexus download (or by Vortex) are linked by themselves. For the others: pick one and press Link to Nexus..."),
                     Tr("Check for updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -799,8 +1086,8 @@ sealed class ModManager : Form
     /// <summary>Links the picked mod (and its sibling archives, e.g. "X - Main" + "X - Textures") to a Nexus mod by hand.</summary>
     async void LinkToNexus()
     {
-        if (Selected() is not Mod m) { MessageBox.Show(this, Tr("Pick a mod in the list first."), Text); return; }
-        if (list.SelectedItems.Count > 1) { MessageBox.Show(this, Tr("Link to Nexus works on one mod at a time - pick just one."), Tr("Link to Nexus")); return; }
+        if (Selected() is not Mod m) { Box(Tr("Pick a mod in the list first."), Text); return; }
+        if (list.SelectedItems.Count > 1) { Box(Tr("Link to Nexus works on one mod at a time - pick just one."), Tr("Link to Nexus")); return; }
         var now = ModUpdates.SourceOf(m.Name);
         using var f = new Form
         {
@@ -825,7 +1112,7 @@ sealed class ModManager : Form
         int id = box.Text.Trim().Length == 0 ? 0 : ModUpdates.ParseModId(box.Text);
         if (id == 0 && box.Text.Trim().Length > 0)
         {
-            MessageBox.Show(this, Tr("That isn't a Fallout 76 Nexus mod address (like https://www.nexusmods.com/fallout76/mods/4445) or number."), Tr("Link to Nexus"));
+            Box(Tr("That isn't a Fallout 76 Nexus mod address (like https://www.nexusmods.com/fallout76/mods/4445) or number."), Tr("Link to Nexus"));
             return;
         }
         if (id > 0 && now?.ModId == id) return; // unchanged: keep what is known about the installed file
@@ -935,14 +1222,14 @@ sealed class ModManager : Form
     void Delete()
     {
         var sel = Selection();
-        if (sel.Count == 0) { MessageBox.Show(this, Tr("Pick a mod in the list first."), Text); return; }
+        if (sel.Count == 0) { Box(Tr("Pick a mod in the list first."), Text); return; }
         if (sel.Count == 1) { Delete(sel[0]); return; }
         var off = sel.Where(m => m.VortexOff).ToList();
         var del = sel.Except(off).ToList();
-        if (del.Count == 0) { MessageBox.Show(this, Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", string.Join(", ", off.Select(m => m.Name))), Tr("Delete mod")); return; }
-        if (del.Any(m => !m.Missing) && GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (del.Count == 0) { Box(Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", string.Join(", ", off.Select(m => m.Name))), Tr("Delete mod")); return; }
+        if (del.Any(m => !m.Missing) && GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         var inVortex = vortexHere ? del.Where(m => m.Link).ToList() : new List<Mod>();
-        if (inVortex.Count > 0 && Vortex.Running) { MessageBox.Show(this, Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
+        if (inVortex.Count > 0 && Vortex.Running) { Box(Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
         var names = string.Join("\n", del.Take(12).Select(m => "   " + m.Name + (m.Missing ? "" : $"  ({Kb(m.Size)})")))
                     + (del.Count > 12 ? "\n   " + Tf("...and {0} more", del.Count - 12) : "");
         var ask = Tf("Delete these {0} mods from the Data folder for good and take them out of {1}?\n\n{2}\n\nThis can't be undone.", del.Count, game.IniName, names);
@@ -950,7 +1237,7 @@ sealed class ModManager : Form
         if (off.Count > 0) ask += "\n\n" + Tf("Left out (already off in Vortex): {0}", string.Join(", ", off.Select(m => m.Name)));
         var loose = ModInstall.LooseOf(del.Select(m => m.Name), mods.Except(del).Select(m => m.Name));
         ask += ModInstall.LooseNote(loose);
-        if (MessageBox.Show(this, ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
             if (inVortex.Count > 0 && (vortex ??= Vortex.ReadMods()) is { } v)
@@ -958,7 +1245,7 @@ sealed class ModManager : Form
                 var changes = inVortex.Select(m => Vortex.Owner(v.Mods, m.Name)).OfType<Vortex.Mod>().Select(o => o.Id).Distinct().Select(id => (id, false)).ToList();
                 if (changes.Count > 0 && !Vortex.SetEnabled(v.Profile, changes, log))
                 {
-                    MessageBox.Show(this, Tr("Vortex didn't take the change - nothing was deleted. Turn the mod off in Vortex instead."), Tr("Delete mod"));
+                    Box(Tr("Vortex didn't take the change - nothing was deleted. Turn the mod off in Vortex instead."), Tr("Delete mod"));
                     return;
                 }
             }
@@ -974,22 +1261,22 @@ sealed class ModManager : Form
         catch (Exception ex)
         {
             log(Tr("Delete failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Delete failed: ") + ex.Message, Text);
+            Box(Tr("Delete failed: ") + ex.Message, Text);
         }
     }
 
     /// <summary>Deletes one mod's file from Data for good and takes it out of the ini (after asking).</summary>
     void Delete(Mod m)
     {
-        if (m.VortexOff) { MessageBox.Show(this, Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", m.Name), Tr("Delete mod")); return; }
-        if (!m.Missing && GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (m.VortexOff) { Box(Tf("{0} is already off in Vortex and not in the game. To delete it for good, remove it in Vortex.", m.Name), Tr("Delete mod")); return; }
+        if (!m.Missing && GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         var ask = m.Missing
             ? Tf("{0} is not in Data. Take it out of {1}?", m.Name, game.IniName)
             : Tf("Delete {0} ({1}) from the Data folder for good and take it out of {2}?\n\nThis can't be undone.", m.Name, Kb(m.Size), game.IniName);
         Vortex.Mod? owner = null;
         if (m.Link && vortexHere)
         {
-            if (Vortex.Running) { MessageBox.Show(this, Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
+            if (Vortex.Running) { Box(Tr("This is a Vortex mod. Close Vortex first - ESP Maker then turns it off in Vortex too (otherwise Vortex puts it back when it deploys)."), Tr("Delete mod")); return; }
             owner = vortex is { } v ? Vortex.Owner(v.Mods, m.Name) : null;
             ask = owner != null
                 ? Tf("{0} is a Vortex mod. Turn it off in Vortex and take it out of the game?\n\nIt stays in Vortex's mod list (off) - remove it there to delete it for good.", m.Name)
@@ -997,12 +1284,12 @@ sealed class ModManager : Form
         }
         var loose = ModInstall.LooseOf(new[] { m.Name }, mods.Where(o => o != m).Select(o => o.Name));
         ask += ModInstall.LooseNote(loose);
-        if (MessageBox.Show(this, ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
             if (owner != null && !Vortex.SetEnabled(vortex!.Value.Profile, new[] { (owner.Id, false) }, log))
             {
-                MessageBox.Show(this, Tr("Vortex didn't take the change - nothing was deleted. Turn the mod off in Vortex instead."), Tr("Delete mod"));
+                Box(Tr("Vortex didn't take the change - nothing was deleted. Turn the mod off in Vortex instead."), Tr("Delete mod"));
                 return;
             }
             game.Uninstall(new[] { m.Name }, log);
@@ -1017,7 +1304,7 @@ sealed class ModManager : Form
         catch (Exception ex)
         {
             log(Tr("Delete failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Delete failed: ") + ex.Message, Text);
+            Box(Tr("Delete failed: ") + ex.Message, Text);
         }
     }
 
@@ -1026,11 +1313,11 @@ sealed class ModManager : Form
     void HandToVortex()
     {
         if (Selected() is not { Missing: false, Link: false } m) return;
-        if (GameData.GameRunning) { MessageBox.Show(this, Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
         var names = new List<string> { m.Name };
         var tex = Path.GetFileNameWithoutExtension(m.Name) + " - Textures.ba2";
         if (mods.FirstOrDefault(o => o.Name.Equals(tex, StringComparison.OrdinalIgnoreCase)) is { Missing: false, Link: false } t) names.Add(t.Name);
-        if (MessageBox.Show(this, Tf("Hand {0} to Vortex?\n\nESP Maker packs it, takes it out of Data and starts Vortex's install. Confirm it in Vortex - Vortex then puts it back in the game and keeps it in the mod list (also after deploys).", string.Join(" + ", names)),
+        if (Box(Tf("Hand {0} to Vortex?\n\nESP Maker packs it, takes it out of Data and starts Vortex's install. Confirm it in Vortex - Vortex then puts it back in the game and keeps it in the mod list (also after deploys).", string.Join(" + ", names)),
                 Tr("Hand to Vortex"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         UseWaitCursor = true;
         bool ready = Vortex.ReadyForInstall(this, log); // Vortex on Fallout 76, not another game
@@ -1050,7 +1337,7 @@ sealed class ModManager : Form
         catch (Exception ex)
         {
             log(Tr("Hand to Vortex failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Hand to Vortex failed: ") + ex.Message, Text);
+            Box(Tr("Hand to Vortex failed: ") + ex.Message, Text);
         }
     }
 
@@ -1063,7 +1350,7 @@ sealed class ModManager : Form
         {
             if (Vortex.Running)
             {
-                var r = MessageBox.Show(this, Tr("Vortex is open. You turned Vortex mods on or off - Vortex undoes that when it deploys unless ESP Maker changes them in Vortex too.\n\nClose Vortex, then press Retry. Ignore saves anyway."),
+                var r = Box(Tr("Vortex is open. You turned Vortex mods on or off - Vortex undoes that when it deploys unless ESP Maker changes them in Vortex too.\n\nClose Vortex, then press Retry. Ignore saves anyway."),
                     Text, MessageBoxButtons.AbortRetryIgnore, MessageBoxIcon.Warning);
                 if (r == DialogResult.Abort) return false;
                 if (r == DialogResult.Retry) return Save();
@@ -1091,7 +1378,7 @@ sealed class ModManager : Form
         catch (Exception ex)
         {
             log(Tr("Saving the mod list failed: ") + ex.Message);
-            MessageBox.Show(this, Tr("Saving failed: ") + ex.Message, Text);
+            Box(Tr("Saving failed: ") + ex.Message, Text);
             return false;
         }
     }

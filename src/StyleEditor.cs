@@ -52,9 +52,9 @@ public sealed class StyleEditor : UserControl
 
     // the layers above the item: the list (top = highest) and the picked layer
     readonly FlowLayoutPanel layerList = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
-    readonly DashedButton addButton = new(Tr("+ Add on top")) { Margin = new Padding(0, 2, 0, 6) };
-    readonly ContextMenuStrip addMenu = new();
-    readonly Label startLabel = new() { AutoSize = true, Text = Tr("Start from"), ForeColor = Color.DimGray };
+    /// <summary>"Add:" and a button per layer kind (<see cref="KindButton"/>) over the layer list.</summary>
+    readonly FlowLayoutPanel addBar = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
+    readonly List<KindButton> kindButtons = new();
     readonly Label skyLabel = new() { AutoSize = false, Text = Tr("▲ higher up"), ForeColor = Color.DimGray, TextAlign = ContentAlignment.MiddleCenter, Margin = new Padding(0, 0, 0, 2) };
     readonly Label stackHint = new() { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(0, 6, 0, 0),
                                        Text = Tr("The item is always the bottom row - it can't move, but it can be Off or Invisible.\nDrag a row (or Alt+Up / Alt+Down) to move it, Delete removes it.") };
@@ -66,6 +66,30 @@ public sealed class StyleEditor : UserControl
 
     /// <summary>The settings' width in the pop-up: the layer list and the picked row's settings side by side.</summary>
     public static int WantedWidth(Font f) => f.Height * 25; // one column: list on top, the picked row's settings under it (user: more room for the 3D view)
+
+    /// <summary><see cref="WantedWidth(Font)"/>, or more when a row's widest part (buttons, colour dots) needs it
+    /// beside its label - rows wrap, but one set of buttons can't (German "Ausblenden nach" was cut).</summary>
+    public int WantedWidthNow()
+    {
+        int need = WantedWidth(Font);
+        foreach (var f in fxFlows)
+            if (f.Parent is TableLayoutPanel t)
+            {
+                int widest = 0;
+                foreach (Control c in f.Controls) widest = Math.Max(widest, c.PreferredSize.Width + c.Margin.Horizontal);
+                need = Math.Max(need, LabelColumn(t) + widest + SystemInformation.VerticalScrollBarWidth);
+            }
+        return need;
+    }
+
+    /// <summary>The room a section's label column and padding take.</summary>
+    static int LabelColumn(TableLayoutPanel t)
+    {
+        int widest = 0;
+        foreach (Control c in t.Controls)
+            if (c is Label && t.GetColumn(c) == 0 && t.GetColumnSpan(c) == 1) widest = Math.Max(widest, c.PreferredSize.Width + c.Margin.Horizontal);
+        return t.Padding.Horizontal + 4 + widest;
+    }
 
     static string KindName(string kind) => kind switch
     {
@@ -166,6 +190,53 @@ public sealed class StyleEditor : UserControl
         }
     }
 
+    /// <summary>One button of the add bar over the layer list (user 2026-12-05: "Start from" didn't fit, buttons with icons
+    /// that add the layer at once): the kind's line picture; lit = already in the look (a click picks its row), greyed =
+    /// not for this item. A click adds the layer, or takes it off when it is lit.</summary>
+    sealed class KindButton : Control
+    {
+        public readonly string Kind;
+        bool hover;
+        public bool Added, Off;
+        public KindButton(string kind)
+        {
+            Kind = kind;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            Margin = new Padding(0, 0, Ui.S(4), Ui.S(4));
+        }
+        public void Set(bool added, bool off)
+        {
+            if (Added == added && Off == off) return;
+            Added = added; Off = off;
+            Cursor = off ? Cursors.Default : Cursors.Hand;
+            Invalidate();
+        }
+        protected override void OnMouseEnter(EventArgs e) { hover = !Off; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode is Keys.Enter or Keys.Space) OnClick(e); base.OnKeyDown(e); }
+        protected override void OnMouseClick(MouseEventArgs e) { Focus(); base.OnMouseClick(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent?.BackColor ?? Ui.Window);
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var bg = new SolidBrush(Added ? Ui.AccentSoft : hover ? Ui.Hover : Ui.Window)) g.FillRectangle(bg, r);
+            using (var pen = new Pen(Added || hover || Focused ? Ui.Accent : Ui.Line)) g.DrawRectangle(pen, r);
+            int d = Math.Min(Width, Height) * 11 / 20;
+            KindIcon(g, Kind, new Rectangle((Width - d) / 2, (Height - d) / 2, d, d), Off ? Ui.Line : Added || hover ? Ui.Accent : Ui.Fg);
+            if (!Off && (!Added || hover)) // a small "+" in the corner: a click adds it; lit, under the mouse: "−", it takes it off
+            {
+                using var p = new Pen(hover ? Ui.Accent : Ui.Muted, Ui.S(1.4f));
+                float s = Ui.S(3), cx = Width - Ui.S(7), cy = Ui.S(7);
+                g.DrawLine(p, cx - s, cy, cx + s, cy);
+                if (!Added) g.DrawLine(p, cx, cy - s, cx, cy + s);
+            }
+        }
+    }
+
     /// <summary>A row of the "+ Add on top" drop-down: colour dot (two halves for the item copy), the layer's name in bold
     /// and what it is underneath, lit under the mouse.</summary>
     sealed class AddRow : Control
@@ -258,6 +329,31 @@ public sealed class StyleEditor : UserControl
                 using (var dash = new Pen(c, 1.4f) { DashStyle = DashStyle.Dot })
                     g.DrawRectangle(dash, x + w * 0.5f, y + h * 0.08f, w * 0.38f, h * 0.36f);
                 break;
+        }
+    }
+
+    /// <summary>A small heading inside a section with a line after it: splits its settings into groups.</summary>
+    sealed class GroupHead : Control
+    {
+        public GroupHead(string text)
+        {
+            Text = text;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        }
+        public override Size GetPreferredSize(Size proposed) => new(TextRenderer.MeasureText(Text, Font).Width + Ui.S(40), Font.Height + Ui.S(14));
+        protected override void OnFontChanged(EventArgs e) { Size = GetPreferredSize(Size.Empty); base.OnFontChanged(e); }
+        protected override void OnParentChanged(EventArgs e) { Size = GetPreferredSize(Size.Empty); base.OnParentChanged(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent?.BackColor ?? Ui.Window);
+            int y = Height - Font.Height - Ui.S(2);
+            var size = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Text, Font, new Point(0, y), Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            using var p = new Pen(Ui.Line);
+            int ly = y + size.Height / 2;
+            g.DrawLine(p, size.Width + Ui.S(8), ly, Width - Ui.S(2), ly);
         }
     }
 
@@ -517,8 +613,10 @@ public sealed class StyleEditor : UserControl
         }
         Control[] Row(Section c, string label, params Control[] cs)
         {
-            var f = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty, Anchor = AnchorStyles.Left };
+            // wraps in a narrow column (the number box and unit go under the buttons); ShowMore sets the width
+            var f = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty, Anchor = AnchorStyles.Left };
             f.Controls.AddRange(cs);
+            fxFlows.Add(f);
             var l = L(label);
             int r = c.Body.RowCount++;
             c.Body.Controls.Add(l, 0, r);
@@ -554,8 +652,6 @@ public sealed class StyleEditor : UserControl
             fxFlows.Add(ticks);
             x.Rows.AddRange(Row(c, Tr("Effects"), ticks));
             var hideRow = Row(c, Tr("Hide after"), Steps(x.Hide, new[] { Tr("Never"), "30 s", Tr("1 min"), Tr("2 min") }, new[] { 0, 30, 60, 120 }), x.Hide, Unit("s"));
-            ((FlowLayoutPanel)hideRow[1]).WrapContents = true; // the seconds box goes under the buttons in a narrow column
-            fxFlows.Add((FlowLayoutPanel)hideRow[1]);
             x.HideFlow = (FlowLayoutPanel)hideRow[1];
             x.Rows.AddRange(hideRow);
             foreach (var b in x.Boxes)
@@ -649,52 +745,28 @@ public sealed class StyleEditor : UserControl
 
         // the layers above the item, top of the list = highest; the item is the bottom row
         layersSection = new Section(Tr("Layers"), Tr("Add a beam, an arrow, an icon, a copy of the item or a line of text - any of them, in any order.\nThe top of the list is the highest above the item: each layer sits on the one under it.\nDrag a row (or ▲ ▼, Alt+Up / Alt+Down) to move it; ✕ or Delete removes it. Click a row for its settings."));
-        addButton.Height = Font.Height + Ui.S(14);
         skyLabel.Height = Font.Height + Ui.S(2);
-        Wide(layersSection, addButton);
+        // the add bar: one icon button per layer kind, a click adds it on top at once (user 2026-12-05: in place of
+        // "Start from" presets and the "+ Add on top" drop-down)
+        addBar.Controls.Add(new Label { Text = Tr("Add:"), AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, Ui.S(10), Ui.S(6), 0) });
+        foreach (var k in Style.Kinds.Concat(new[] { "zone", "ping", "hit" }))
+        {
+            string kind = k;
+            int side = Font.Height * 2 + Ui.S(4);
+            var b = new KindButton(kind) { Size = new Size(side, side) };
+            b.Click += (_, _) =>
+            {
+                if (b.Off) return;
+                if (b.Added) RemoveLayer(kind); // a toggle (user 2026-12-05: add AND remove)
+                else AddLayer(kind);
+            };
+            kindButtons.Add(b);
+            addBar.Controls.Add(b);
+        }
+        Wide(layersSection, addBar);
         Wide(layersSection, skyLabel);
         Wide(layersSection, layerList);
         Wide(layersSection, stackHint);
-        addButton.Click += (_, _) =>
-        {
-            // as wide as the button, roomy rows: the layer's colour dot, its name and what it is (user, 2026-11-15: the
-            // plain menu looked very small)
-            // a drop-down as wide as the button with rows like the layer list's: colour dot, name, what it is underneath
-            var on = style.Stack;
-            var kinds = Style.Kinds.Where(k => !on.Contains(k)).ToList();
-            if (style.PickRange <= 0 || !pickOk) kinds.Add("zone");
-            if (style.PingRange <= 0 || icons3D) kinds.Add("ping");
-            if (hitOk && style.HitHeight <= 0) kinds.Add("hit"); // only where there is a weak spot
-            var panel = new Panel { BackColor = Ui.Window, Width = addButton.Width, Padding = new Padding(Ui.S(4)) };
-            int y = Ui.S(4);
-            var drop = new ToolStripDropDown { Padding = Padding.Empty, BackColor = Ui.Line };
-            foreach (var k in kinds)
-            {
-                string kind = k;
-                var row = new AddRow(KindName(kind), kind switch
-                {
-                    "beam" => Tr("A column of light above it"), "arrow" => Tr("Points down at it"), "icon" => Tr("A picture or 3D model"),
-                    "text" => Tr("Its name or your own words"), "copy" => Tr("A copy of the item's own shape"),
-                    "zone" => pickOk ? Tr("Pick it up from further away") : Tr("Not on this kind of item"),
-                    "ping" => icons3D ? Tr("Not on this kind of item") : Tr("A ring runs out over the ground"),
-                    "hit" => Tr("Shoot its weak spot from the front"), _ => "",
-                }, kind, kind == "zone" && !pickOk || kind == "ping" && icons3D) { Font = Font, Bounds = new Rectangle(Ui.S(4), y, panel.Width - Ui.S(8), Font.Height * 2 + Ui.S(14)) };
-                if (row.Off) fxTips.SetToolTip(row, kind == "ping" ? AnimatedWhy : NotPickWhy);
-                row.Click += (_, _) => { if (row.Off) return; drop.Close(); AddLayer(kind); };
-                panel.Controls.Add(row);
-                y += row.Height + Ui.S(2);
-            }
-            if (kinds.Count == 0)
-            {
-                panel.Controls.Add(new Label { Text = Tr("Everything is added"), ForeColor = Ui.Muted, AutoSize = false, TextAlign = ContentAlignment.MiddleCenter,
-                                               Bounds = new Rectangle(Ui.S(4), y, panel.Width - Ui.S(8), Font.Height + Ui.S(12)) });
-                y += Font.Height + Ui.S(14);
-            }
-            panel.Height = y + Ui.S(2);
-            drop.Items.Add(new ToolStripControlHost(panel) { Padding = Padding.Empty, Margin = new Padding(1), AutoSize = false, Size = panel.Size });
-            drop.Closed += (_, _) => BeginInvoke(() => drop.Dispose());
-            drop.Show(addButton, new Point(0, addButton.Height));
-        };
         // the picked layer's settings
         var beamSection = layerSections["beam"] = new Section(Tr("Beam"), Tr("A light pillar into the sky, so you see where the item is from far away.") + timerNote);
         Row(beamSection, Tr("Height"), Steps(length, new[] { Tr("Short"), Tr("Medium"), Tr("Tall") }, new[] { 10, 20, 30 }), length, Unit("m"));
@@ -765,13 +837,11 @@ public sealed class StyleEditor : UserControl
         };
         pickSeg = Steps(pickRange, new[] { "5 m", "15 m", "30 m" }, pickSteps);
         var rangeRow = Row(zoneSection, Tr("Range"), pickSeg, pickRange, Unit("m"));
-        ((FlowLayoutPanel)rangeRow[1]).WrapContents = true;
-        fxFlows.Add((FlowLayoutPanel)rangeRow[1]);
         foreach (var c in rangeRow) fxTips.SetToolTip(c, PickShapeWhy);
         pickHeightRow = Row(zoneSection, Tr("Thickness"), Steps(pickHeight, new[] { "10 cm", "50 cm", "1 m", "2 m" }, new[] { 10, 50, 100, 200 }), pickHeight, Unit("cm"));
-        ((FlowLayoutPanel)pickHeightRow[1]).WrapContents = true;
-        fxFlows.Add((FlowLayoutPanel)pickHeightRow[1]);
         foreach (var c in pickHeightRow) fxTips.SetToolTip(c, Tr("How far the mat reaches up from the ground. 10 cm: a flat mat you aim at the ground for. Thicker: you can also aim higher, but it covers more of what stands inside it (buttons, doors, plants)."));
+        // the drawing in game apart from the pick-up itself (user 2026-12-05: "separate the look settings a bit")
+        Wide(zoneSection, new GroupHead(Tr("Drawn in game")) { Font = Font });
         Row(zoneSection, "", pickShow);
         fxTips.SetToolTip(pickShow, Tr("Draws the zone in game, so you see how far it reaches. Without it the zone is invisible."));
         pickShow.CheckedChanged += (_, _) => { if (loading) return; style.PickShow = pickShow.Checked; Edited(); };
@@ -818,10 +888,8 @@ public sealed class StyleEditor : UserControl
             var t = new Tile(i, names[i]);
             tips.SetToolTip(t, Tr("Switches the parts on or off - your colours and sizes stay."));
             t.Clicked += ApplyPreset;
-            presetTiles.Add(t);
-            board.Controls.Add(t);
+            presetTiles.Add(t); // not shown any more (user 2026-12-05: didn't fit; the add bar replaces them), kept for the tour's pictures
         }
-        board.Controls.Add(startLabel);
         foreach (var s in new[] { itemSection, layersSection }.Concat(layerSections.Values)) board.Controls.Add(s);
         Controls.Add(board);
         board.BringToFront(); // docked last: fills what the header leaves
@@ -1122,6 +1190,24 @@ public sealed class StyleEditor : UserControl
         labelCat.Checked = style.LabelCategory;
         int p = PresetOf(); // the preset the look matches is lit (none when it matches none)
         foreach (var t in presetTiles) t.Selected = t.Index == p;
+        // the add bar: lit = in the look, greyed = not for this item, the hit area only where there is a weak spot
+        foreach (var b in kindButtons)
+        {
+            bool added = b.Kind switch { "zone" => HasZone, "ping" => HasPing, "hit" => HasHit, _ => stack.Contains(b.Kind) };
+            bool off = b.Kind == "zone" && !pickOk || b.Kind == "ping" && icons3D;
+            b.Visible = b.Kind != "hit" || hitOk;
+            b.Set(added, off);
+            string what = b.Kind switch
+            {
+                "beam" => Tr("A column of light above it"), "arrow" => Tr("Points down at it"), "icon" => Tr("A picture or 3D model"),
+                "text" => Tr("Its name or your own words"), "copy" => Tr("A copy of the item's own shape"),
+                "zone" => Tr("Pick it up from further away"), "ping" => Tr("A ring runs out over the ground"),
+                "hit" => Tr("Shoot its weak spot from the front"), _ => "",
+            };
+            fxTips.SetToolTip(b, off ? KindName(b.Kind) + " - " + (b.Kind == "ping" ? AnimatedWhy : NotPickWhy)
+                               : added ? KindName(b.Kind) + " - " + Tr("in the look: click to remove it")
+                               : Tr("Add") + " " + KindName(b.Kind) + " - " + what);
+        }
         loading = was;
         RefreshRows();
         ShowMore();
@@ -1143,7 +1229,7 @@ public sealed class StyleEditor : UserControl
     internal int HeaderHeight => Height;
 
     /// <summary>Dev (the tour's pictures): the "Start from" presets and the Layers box.</summary>
-    internal IEnumerable<Control> PresetControls => presetTiles;
+    internal IEnumerable<Control> PresetControls => new Control[] { addBar }; // (the presets are gone: the add bar)
     internal Control LayersBox => layersSection;
     internal void DevPreset(int i) => ApplyPreset(i);
 
@@ -1170,20 +1256,16 @@ public sealed class StyleEditor : UserControl
             foreach (var s in layerSections.Values.Append(itemSection)) s.Visible = s == settings;
             var shown = new[] { layersSection, settings };
             int listW = wide ? Math.Min(Font.Height * 20, (w - gap) * 45 / 100) : w, setW = wide ? w - listW - gap : w;
-            // the chips: "Start from  (Glow only) (Glow + beam) (Glow + beam + name)", wrapping when narrow
-            int chipH = Font.Height + Ui.S(12), x = startLabel.Width + Ui.S(10), y = 0;
-            startLabel.Location = new Point(0, (chipH - startLabel.Height) / 2);
-            foreach (var t in presetTiles)
+            int y = 0;
+            // each row as wide as its section leaves next to the labels (German labels are long)
+            foreach (var f in fxFlows)
             {
-                int tw = t.WantedWidth;
-                if (x + tw > w && x > startLabel.Width + Ui.S(10)) { x = startLabel.Width + Ui.S(10); y += chipH + Ui.S(4); }
-                t.Bounds = new Rectangle(x, y, tw, chipH);
-                x += tw + Ui.S(6);
+                int lab = f.Parent is TableLayoutPanel t ? LabelColumn(t) : Ui.S(110);
+                f.MaximumSize = new Size(Math.Max(Ui.S(120), setW - lab), 0);
             }
-            y += chipH + gap;
-            foreach (var f in fxFlows) f.MaximumSize = new Size(Math.Max(Ui.S(120), setW - Ui.S(110)), 0);
             int rowW = Math.Max(Ui.S(160), listW - Ui.S(18));
-            addButton.Width = skyLabel.Width = rowW;
+            skyLabel.Width = rowW;
+            addBar.MaximumSize = new Size(rowW, 0);
             stackHint.MaximumSize = new Size(rowW, 0);
             foreach (Control row in layerList.Controls)
                 row.Size = row is Ground ? new Size(rowW - Ui.S(4), Ui.S(6)) : new Size(rowW, Font.Height * 2 + Ui.S(14));

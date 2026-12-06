@@ -300,26 +300,40 @@ public sealed class Rules
             var c = new Category { Name = x.Name.Trim(), Description = Loc.Tr(x.Description), DefaultStyle = style, Section = x.Section ?? like?.Section ?? "ITEMS", Group = x.Group ?? like?.Group };
             string id = x.Id.Trim().ToLowerInvariant();
             // what the plant has to give when harvested (by the given item's name)
-            HashSet<string>? gives = null;
+            // model -> the names of the matching items its harvest gives (e.g. "Raw Cobalt Flux")
+            Dictionary<string, SortedSet<string>>? gives = null;
             if (x.HarvestGives != null)
             {
-                var items = idx.Records.Where(r => r.Name.Trim().Length > 0 && Rx(x.HarvestGives).IsMatch(r.Name.Trim())).Select(r => r.FormId).ToList();
-                gives = world.Where(r => r.Type == "FLOR" && r.Harvest != 0 && items.Any(i => idx.Gives(r.Harvest, i)))
-                             .Select(r => ItemFinder.Catalog.NormalizeModel(r.Model)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var items = idx.Records.Where(r => r.Name.Trim().Length > 0 && Rx(x.HarvestGives).IsMatch(r.Name.Trim())).ToList();
+                gives = new(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in world.Where(r => r.Type == "FLOR" && r.Harvest != 0))
+                    foreach (var i in items.Where(i => idx.Gives(r.Harvest, i.FormId)))
+                    {
+                        var m = ItemFinder.Catalog.NormalizeModel(r.Model);
+                        if (!gives.TryGetValue(m, out var set)) gives[m] = set = new(StringComparer.OrdinalIgnoreCase);
+                        set.Add(i.Name.Trim());
+                    }
             }
             // Match / Skip: tested on the row's name and each of its models
             bool Any(Entry e, string? p) => p != null && (Rx(p).IsMatch(e.Name) || e.Models.Any(m => Rx(p).IsMatch(m)));
             if (x.From != null && cats.FirstOrDefault(k => Same(k.Name, x.From)) is Category from)
                 foreach (var e in from.Entries.Where(e => e.Group == null && e.Models.Count > 0))
                 {
-                    if (gives != null && !e.Models.Any(gives.Contains)) continue;
+                    var given = gives == null ? null : e.Models.SelectMany(m => gives.GetValueOrDefault(m) ?? new()).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();
+                    if (given != null && given.Count == 0) continue;
                     if (x.Match != null && !Any(e, x.Match) || Any(e, x.Skip)) continue;
                     int colon = e.Id.LastIndexOf(':');
                     c.Entries.Add(new Entry
                     {
                         Id = id + ":" + (colon >= 0 ? e.Id[(colon + 1)..] : e.Id), Category = c.Name, Name = e.Name, Models = e.Models.ToList(),
-                        ItemNames = e.ItemNames.ToList(), Detail = e.Detail, Harvestable = e.Harvestable, NoIcon = e.NoIcon,
+                        ItemNames = e.ItemNames.ToList(), Harvestable = e.Harvestable, NoIcon = e.NoIcon,
                         BeamModels = e.BeamModels?.ToHashSet(), Scenery = e.Scenery, Spots = e.Spots, PreviewModel = e.PreviewModel,
+                        // what it gives first ("Raw Cobalt Flux · 3 models"; translated piece by piece where shown)
+                        Detail = given == null || x.GivesColors == null ? e.Detail : string.Join(" · ", given.Append(e.Detail).Where(s => s.Length > 0)),
+                        // one colour only when everything it gives has the same one (Lightning Flux gives all five: category colour)
+                        Colour = given == null || x.GivesColors == null ? null
+                            : x.GivesColors.Where(kv => given.Any(g => g.Contains(kv.Key, StringComparison.OrdinalIgnoreCase))).Select(kv => kv.Value)
+                               .Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [var one] ? one : null,
                     });
                 }
             foreach (var p in x.Entries)
@@ -389,6 +403,9 @@ public sealed class EnemyRules
     public List<RobotPreview> RobotPreview { get; set; } = new();
     /// <summary>Bosses with models of their own (meshes\ paths; folders end with \). Missing files are skipped.</summary>
     public List<NamedModels> BossModels { get; set; } = new();
+    /// <summary>Event bosses the game data does not place (WorldSpots finds the rest from the event quests): the boss,
+    /// the event, and the map marker it is at (its name as on the Pip-Boy map). Older apps skip this.</summary>
+    public List<BossEvent> BossEvents { get; set; } = new();
     /// <summary>The auras the game hangs on marked enemies (legendaries, bounty targets).</summary>
     public List<NamedModels> MarkedModels { get; set; } = new();
     /// <summary>Human enemies: model folders, the parts that carry the beam (pattern, empty = all but NoBeam ones), a note.</summary>
@@ -426,6 +443,10 @@ public sealed class SharedParts
 {
     public string Robot { get; set; } = ""; public List<string> Parts { get; set; } = new();
     public void Deconstruct(out string robot, out List<string> parts) => (robot, parts) = (Robot, Parts);
+}
+public sealed class BossEvent
+{
+    public string Boss { get; set; } = ""; public string Event { get; set; } = ""; public string At { get; set; } = "";
 }
 public sealed class NamedModels
 {
@@ -515,6 +536,9 @@ public sealed class CategoryRule
     /// <summary>From's rows: only those whose name or one of its models matches / none matches.</summary>
     public string? Match { get; set; }
     public string? Skip { get; set; }
+    /// <summary>With HarvestGives: each row's default colour by what it gives (a part of the given item's name -> "#RRGGBB",
+    /// e.g. "Cobalt" -> cyan; a row giving several kinds keeps the category colour). Such rows also name what they give in their details.</summary>
+    public Dictionary<string, string>? GivesColors { get; set; }
     public List<PickRule> Entries { get; set; } = new();
     public string? Note { get; set; }
 }

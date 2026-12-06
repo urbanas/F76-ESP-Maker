@@ -13,11 +13,26 @@ namespace ItemFinder;
 static class Vortex
 {
     /// <summary>Vortex.exe, or null when Vortex isn't installed.</summary>
-    public static string? Exe => exe ??= Find();
+    public static string? Exe =>
+#if DEVTOOLS
+        TestRun != null ? "Vortex.exe" :
+#endif
+        exe ??= Find();
     static string? exe;
+#if DEVTOOLS
+    /// <summary>Dev (mod manager test): pretend Vortex is / isn't there, so the test never reads or changes the real one.</summary>
+    internal static bool? TestManages;
+    /// <summary>Dev (mod manager test): a stand-in for Vortex.exe's command line (--get / --set / --install-archive):
+    /// gets the arguments, returns what Vortex would print. Set = Vortex counts as installed; TestRunning = it is open.</summary>
+    internal static Func<string[], List<string>>? TestRun;
+    internal static bool TestRunning;
+#endif
 
     /// <summary>Vortex is installed and has managed Fallout 76 on this PC (its fallout76 folder exists).</summary>
     public static bool ManagesGame =>
+#if DEVTOOLS
+        TestManages ??
+#endif
         Exe != null && Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex", "fallout76"));
 
     /// <summary>A file Vortex deployed (it deploys with links).</summary>
@@ -81,6 +96,9 @@ static class Vortex
     public static void Install(string archive, Action<string> log)
     {
         var full = Path.GetFullPath(archive);
+#if DEVTOOLS
+        if (TestRun != null) TestRun(new[] { "--game", "fallout76", "--install-archive", full }); else
+#endif
         Process.Start(Start("--game", "fallout76", "--install-archive", full));
         log(Tf("Handed {0} to Vortex - finish the install there (Vortex enables and deploys it; the game loads it after that).", Path.GetFileName(full)));
     }
@@ -94,7 +112,11 @@ static class Vortex
     }
 
     /// <summary>Vortex is open: its saved state is locked (the --get / --set below only work while it is closed).</summary>
-    public static bool Running => Process.GetProcessesByName("Vortex").Length > 0;
+    public static bool Running =>
+#if DEVTOOLS
+        TestRun != null ? TestRunning :
+#endif
+        Process.GetProcessesByName("Vortex").Length > 0;
 
     /// <summary>A Vortex mod of Fallout 76: its id in Vortex, its .ba2 files and whether the active profile has it on.</summary>
     public sealed record Mod(string Id, List<string> Archives, bool Enabled)
@@ -176,6 +198,9 @@ static class Vortex
 
     static List<string> Run(params string[] args)
     {
+#if DEVTOOLS
+        if (TestRun != null) return TestRun(args);
+#endif
         var psi = Start(args);
         psi.RedirectStandardOutput = psi.RedirectStandardError = true;
         psi.CreateNoWindow = true;

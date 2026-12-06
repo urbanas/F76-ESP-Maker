@@ -53,8 +53,16 @@ static class ModelPreview
 {
     /// <summary>A creature's dismemberment cap shape: HeadCap, BodyCap, radRat_headCap, LegCap01... (+ the preview's glow copy).</summary>
     static readonly System.Text.RegularExpressions.Regex DismemberCap =
-        new(@"(head|body|neck|torso|arm|leg|limb|tail|wing|eye|tentacle|jaw)_?\w{0,3}cap\d*(:\d+)?(_IFGlow)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-    const string GlowTag = "itemfinder-preview-glow", BeamTag = "itemfinder-preview-beam", IconTag = "itemfinder-preview-icon", Icon3DTag = "itemfinder-preview-icon3d",
+        new(@"(head|body|neck|torso|arm|leg|limb|tail|wing|eye|tentacle|jaw)_?\w{0,3}caps?(glowing|glow|packlead\w*)?\d*(:\d+)?(_IFGlow)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// <summary>Other gore shape names: BodyMeatCap, Ogua_Body_MeatCap, DeathclawCrippleCaps, Shell_Cripple_Cap_Gore, HeadStump...</summary>
+    static readonly System.Text.RegularExpressions.Regex GoreName =
+        new(@"meat_?caps?|cripple_?caps?|(head|neck|body|torso|arm|leg|limb|tail|wing|jaw)_?stump", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // (a body part's stump only: a bare "stump" hid tree stumps - Hollow Stump, stump stash boxes - in the 2.11 full QA)
+    /// <summary>A shape the game only shows once that part is shot off (dismemberment cap, stump, the
+    /// Materials\Gore\ExplodedMeatTile* flesh). Drawn on the whole body it looks like missing skin.</summary>
+    public static bool IsGore(string name, string material) =>
+        DismemberCap.IsMatch(name) || GoreName.IsMatch(name) || material.Replace('/', '\\').Contains(@"\gore\", StringComparison.OrdinalIgnoreCase);
+    const string GlowTag ="itemfinder-preview-glow", BeamTag = "itemfinder-preview-beam", IconTag = "itemfinder-preview-icon", Icon3DTag = "itemfinder-preview-icon3d",
                  ModelTag = "itemfinder-preview-model", LabelTag = "itemfinder-preview-label", CopyTag = "itemfinder-preview-copy";
     /// <summary>The label picture of the scene being loaded (previews load on several threads).</summary>
     [ThreadStatic] static Rgba? labelTex, copyTex;
@@ -648,8 +656,9 @@ static class ModelPreview
         var part = new PreviewPart { Name = f.Strings.ElementAtOrDefault(BitConverter.ToInt32(b, 0)) ?? "" };
         if (NifPatch.IsRefraction(part.Name, material)) return null;
         // creatures' dismemberment caps (the gore disc at a cut neck or limb): the game only shows them once that part is
-        // shot off - drawn on the whole body they looked like missing skin (Behemoth, Radrat, Attack Dog - user, 2026-11-11)
-        if (DismemberCap.IsMatch(part.Name)) return null;
+        // shot off - drawn on the whole body they looked like missing skin (Behemoth, Radrat, Attack Dog - user, 2026-11-11;
+        // + meat caps / stumps / gore materials of the other creatures, user 2026-12-06)
+        if (IsGore(part.Name, material)) return null;
         bool blend = false;
         if (f.TypeOf(alpha) == "NiAlphaProperty")
         {

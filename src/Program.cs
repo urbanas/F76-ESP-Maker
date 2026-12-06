@@ -25,10 +25,14 @@ public sealed class Settings
     public int[]? PopupSize { get; set; }
     /// <summary>The look editor sits in a panel on the main window's right (true, 2026-11-20) or floats as the pop-up.</summary>
     public bool LookDocked { get; set; } = true;
+    /// <summary>The look panel's preview shows the item's map instead of the 3D view (its "3D | Map" switch).</summary>
+    public bool LookMap { get; set; }
     /// <summary>The docked look panel is open (false = only its tab on the right edge shows).</summary>
     public bool LookOpen { get; set; }
     /// <summary>The docked look panel's width as dragged (0 = the default).</summary>
     public int DockWidth { get; set; }
+    /// <summary>The Map page's item list width (unscaled px; 0 = default).</summary>
+    public int MapListWidth { get; set; }
     /// <summary>Dark colours for the main window.</summary>
     public bool Dark { get; set; }
     /// <summary>More > Compact rows: lower rows in the category list and the item list.</summary>
@@ -46,6 +50,12 @@ public sealed class Settings
     public bool UseVortex { get; set; } = true;
     /// <summary>Build &amp; save's "Install in the game" box as the user last left it (some install the .ba2 by hand).</summary>
     public bool InstallOnBuild { get; set; } = true;
+    /// <summary>Options > Output folder: where built archives and saved projects go (null = "output" in the data folder).
+    /// Nexus request 2026-12-05: some keep all their modding outside AppData.</summary>
+    public string? OutputFolder { get; set; }
+    /// <summary>The folder a project was last opened from / saved to, and a .ba2 last saved to (the file dialogs start there).</summary>
+    public string? ProjectFolder { get; set; }
+    public string? BuildFolder { get; set; }
 
     static string FilePath => AppPaths.File("settings.json");
 
@@ -104,9 +114,12 @@ static class Program
             sheet.Save(args[1]);
             return;
         }
+        if (args.Length == 2 && args[0] == "--layertest") { Environment.Exit(SelfTest.LayerTest(args[1])); return; }
+        if (args.Length == 3 && args[0] == "--modmanagertest") { ApplicationConfiguration.Initialize(); Environment.Exit(ModManager.RunTest(args[1], args[2])); return; }
         if (args.Length is 2 or 3 && args[0] == "--modupdatestest") { Environment.Exit(ModUpdatesTest.Run(args[1], args.Length == 3 && args[2] == "online")); return; }
         if (args.Length is 3 or 4 && args[0] == "--preview") { Environment.Exit(SelfTest.Preview(args[1], args[2], args.Length == 4 ? args[3] : null)); return; }
         if (args.Length == 3 && args[0] == "--scene") { Environment.Exit(SelfTest.Scene(args[1], args[2])); return; }
+        if (args.Length == 2 && args[0] == "--enemyshapes") { Environment.Exit(SelfTest.EnemyShapes(args[1])); return; }
         if (args.Length == 2 && args[0] == "--partnames") { Environment.Exit(SelfTest.PartNamesDump(args[1])); return; }
         if (args.Length == 2 && args[0] == "--pickdonors") { Environment.Exit(SelfTest.PickDonors(args[1])); return; }
         if (args.Length == 3 && args[0] == "--findblock") { Environment.Exit(SelfTest.FindBlock(args[1], args[2])); return; }
@@ -130,6 +143,19 @@ static class Program
             var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = Ui.S(new Size(1500, 930)) };
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += async (_, _) => { if (!form.Ready) return; wait.Stop(); await form.MakeTourShots(args[1]); Environment.Exit(0); };
+            form.Shown += (_, _) => wait.Start();
+            Application.Run(form);
+            return;
+        }
+        if (args.Length is 2 or 3 && args[0] == "--uicheck")
+        {
+            // dev: text that doesn't fit, cut-off controls, low contrast, light leftovers in dark mode ("dark" = dark mode)
+            ApplicationConfiguration.Initialize();
+            if (args.Length == 3 && args[2] == "dark") { Ui.Dark = true; Ui.Menus(); }
+            MainForm.NoTour = true;
+            var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = Ui.S(new Size(1500, 930)) };
+            var wait = new System.Windows.Forms.Timer { Interval = 300 };
+            wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunUiCheck(args[1], args.Length == 3 && args[2] == "dark"); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
             Application.Run(form);
             return;
@@ -174,10 +200,16 @@ static class Program
             Application.ThreadException += (_, e) => File.AppendAllText(AppPaths.File("error.log"), $"{e.Exception}{Environment.NewLine}");
             MainForm.NoTour = true;
             var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = new Size(Ui.S(1280), Math.Min(Ui.S(960), Screen.PrimaryScreen!.WorkingArea.Height)) };
-            var t = new System.Windows.Forms.Timer { Interval = 12000 };
+            var t = new System.Windows.Forms.Timer { Interval = 12000 + (int.TryParse(Environment.GetEnvironmentVariable("ESPM_SHOTWAIT"), out var extra) ? extra : 0) }; // (ESPM_SHOTWAIT ms more: background loads)
             t.Tick += (_, _) =>
             {
-                using var bmp = new Bitmap(form.Width, form.Height); form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size)); bmp.Save(args[1]);
+                // the screen's pixels (DrawToBitmap leaves the 3D view and the map black); off screen: DrawToBitmap
+                using var bmp = new Bitmap(form.Width, form.Height);
+                form.TopMost = true; form.Activate(); form.Refresh();
+                if (Screen.FromControl(form).Bounds.Contains(form.Bounds))
+                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(form.Location, Point.Empty, form.Size);
+                else form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size));
+                bmp.Save(args[1]);
                 // an open pop-up (the look pop-up): its own picture, "<name>-popup.png"
                 foreach (var f in Application.OpenForms.Cast<Form>().Where(f => f != form && f.Visible).Take(1))
                 {
@@ -196,7 +228,8 @@ static class Program
             Application.Run(form);
             return;
         }
-        if (args.Length == 2 && args[0] == "--names") { Environment.Exit(SelfTest.Names(args[1])); return; }
+        if (args.Length == 2 && args[0] == "--mapspots") { Environment.Exit(SelfTest.MapSpots(args[1])); return; }
+        if (args.Length == 2 && args[0] == "--names"){ Environment.Exit(SelfTest.Names(args[1])); return; }
         if (args.Length == 3 && args[0] == "--indexdiff") { Environment.Exit(SelfTest.IndexDiff(args[1], args[2])); return; }
         if (args.Length is 2 or 3 && args[0] == "--rules-test") { Environment.Exit(SelfTest.RulesTest(args[1], args.Length == 3 ? args[2] : null)); return; }
         if (args.Length == 1 && args[0] == "--list"){ Environment.Exit(SelfTest.List()); return; }

@@ -343,9 +343,16 @@ sealed class RailButton : Control
         var box = new RectangleF(Ui.S(2), 1, Width - Ui.S(4), Height - 2);
         if (On || hover)
         {
-            using var bg = new SolidBrush(On ? Ui.Sel : Ui.Hover);
+            using var bg = new SolidBrush(On ? Ui.AccentSoft : Ui.Hover);
             using var path = Ui.Round(box, Ui.S(7f));
             g.FillPath(bg, path);
+        }
+        if (On)
+        {
+            // an amber bar on the left: the grey-green fill alone did not show what was picked (user 2026-12-05)
+            using var bar = new SolidBrush(Ui.Accent);
+            using var path = Ui.Round(new RectangleF(Ui.S(2), Ui.S(8), Ui.S(4), Height - Ui.S(16)), Ui.S(2f));
+            g.FillPath(bar, path);
         }
         if (Focused && ShowFocusCues)
         {
@@ -381,6 +388,22 @@ sealed class RailButton : Control
         using var pen = new Pen(c, 1.7f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         switch (icon)
         {
+            case "map": // a folded paper map with a pin
+                g.DrawPolygon(pen, new PointF[] { new(3, 6), new(9, 4), new(15, 6), new(21, 4), new(21, 18), new(15, 20), new(9, 18), new(3, 20) });
+                g.DrawLine(pen, 9, 4, 9, 18);
+                g.DrawLine(pen, 15, 6, 15, 20);
+                break;
+            case "settings": // three sliders (the gear is Junk's)
+                g.DrawLine(pen, 4, 7, 20, 7);
+                g.DrawLine(pen, 4, 12, 20, 12);
+                g.DrawLine(pen, 4, 17, 20, 17);
+                using (var knob = new SolidBrush(c))
+                {
+                    g.FillEllipse(knob, 12.5f, 4.8f, 4.4f, 4.4f);
+                    g.FillEllipse(knob, 6.2f, 9.8f, 4.4f, 4.4f);
+                    g.FillEllipse(knob, 10.5f, 14.8f, 4.4f, 4.4f);
+                }
+                break;
             case "mods": // stacked layers = the load order
                 g.DrawPolygon(pen, new PointF[] { new(12, 4), new(20, 8), new(12, 12), new(4, 8) });
                 g.DrawLines(pen, new PointF[] { new(4, 12), new(12, 16), new(20, 12) });
@@ -602,6 +625,64 @@ sealed class PresetTiles : Control
 }
 
 /// <summary>A row of colour dots to pick from, and a last "+" dot that opens the full colour picker.</summary>
+/// <summary>The map pin icons to pick from (the dot colour menu): each drawn as a pin in the item's colour, the
+/// current one ringed; the first cell = a plain dot (no icon).</summary>
+sealed class IconGrid : Control
+{
+    public Color Colour = Color.Cyan;
+    /// <summary>The picked kind ("" = plain dot).</summary>
+    public string Current = "";
+    public event Action<string>? Picked;
+    const int PerRow = 10;
+    readonly int D = Ui.S(24), Gap = Ui.S(4);
+    int hover = -1;
+    static readonly string[] Cells = CatIcons.Kinds.Prepend("").ToArray();
+    readonly ToolTip tip = new();
+
+    public IconGrid()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        Cursor = Cursors.Hand;
+        int rows = (Cells.Length + PerRow - 1) / PerRow;
+        Size = new Size(PerRow * (D + Gap) + Ui.S(6), rows * (D + Gap) + Ui.S(6));
+        Margin = new Padding(3);
+    }
+
+    Rectangle Cell(int i) => new(Ui.S(3) + i % PerRow * (D + Gap), Ui.S(3) + i / PerRow * (D + Gap), D, D);
+    int At(Point p) { for (int i = 0; i < Cells.Length; i++) if (Cell(i).Contains(p)) return i; return -1; }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        int h = At(e.Location);
+        if (h != hover) { hover = h; Invalidate(); tip.SetToolTip(this, h == 0 ? Loc.Tr("Plain dot (no icon)") : ""); }
+        base.OnMouseMove(e);
+    }
+    protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        int i = At(e.Location);
+        if (i >= 0) Picked?.Invoke(Cells[i]);
+        base.OnMouseClick(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Parent?.BackColor ?? Ui.Panel);
+        using var fill = new SolidBrush(Colour);
+        using var dark = new Pen(Color.FromArgb(20, 20, 20), Ui.S(1f));
+        for (int i = 0; i < Cells.Length; i++)
+        {
+            var r = Cell(i);
+            bool on = Cells[i] == Current;
+            if (on || i == hover)
+                using (var bg = new SolidBrush(on ? Ui.AccentSoft : Ui.Hover)) using (var path = Ui.Round(r, Ui.S(4))) g.FillPath(bg, path);
+            if (on) using (var ring = new Pen(Ui.Accent, Ui.S(1.5f))) using (var path = Ui.Round(r, Ui.S(4))) g.DrawPath(ring, path);
+            MapView.Pin(g, fill, dark, r.X + D / 2f, r.Y + D / 2f, Cells[i].Length > 0 ? D * 0.4f : D * 0.22f, 0, Cells[i]);
+        }
+    }
+}
+
 sealed class SwatchRow : Control, Ui.ISelfSized
 {
     public static readonly string[] Colours = { "#FFD23F", "#FF8A00", "#FF3B30", "#FF4FB3", "#A66BFF", "#3D8BFF", "#00E5FF", "#3CE07A", "#C8F03C", "#FFFFFF" };
@@ -855,12 +936,131 @@ sealed class Toggle : Control
         pill.AddArc(1, 1, h, h, 90, 180);
         pill.AddArc(w - h + 1, 1, h, h, 270, 180);
         pill.CloseFigure();
-        using (var b = new SolidBrush(on ? Ui.Accent : Ui.Line)) g.FillPath(b, pill);
+        using (var b = new SolidBrush(!Enabled ? Ui.Hover : on ? Ui.Accent : Ui.Line)) g.FillPath(b, pill);
         if (Focused) using (var p = new Pen(Ui.Fg)) g.DrawPath(p, pill);
         int k = h - Ui.S(4);
-        using var knob = new SolidBrush(Ui.Dark ? Ui.Fg : Ui.Window);
+        using var knob = new SolidBrush(!Enabled ? Ui.Line : Ui.Dark ? Ui.Fg : Ui.Window);
         g.FillEllipse(knob, on ? w - k - Ui.S(1) : Ui.S(3), Ui.S(3), k, k);
     }
+}
+
+/// <summary>A choice in a dialog as a card (Build & save, user 2026-12-06: the map option was easy to miss as a checkbox
+/// under a paragraph): a picture or icon, a bold title (+ an optional count badge), short lines under it, a switch on
+/// the right. A click anywhere on the card flips it; switched on, the card is tinted and framed in the accent colour.
+/// Built in 100 % pixels like the rest of a dialog (Ui.Dialog scales it).</summary>
+sealed class OptionCard : TableLayoutPanel
+{
+    public readonly Toggle Switch = new() { Anchor = AnchorStyles.Right };
+    public readonly FlowLayoutPanel Lines = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Margin = new Padding(10, 0, 8, 0), Anchor = AnchorStyles.Left };
+    readonly PictureBox pic;
+    readonly Label title;
+    Bitmap? image, faded;
+    bool usable = true;
+
+    /// <summary>The switch was flipped (by the switch or a click on the card).</summary>
+    public event Action? Toggled;
+
+    public OptionCard(string titleText, int textWidth, Size picSize, string? glyph = null, int badge = 0)
+    {
+        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        ColumnCount = 3; RowCount = 1;
+        ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        Padding = new Padding(10, 9, 8, 9);
+        Margin = new Padding(3, 8, 3, 0);
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        pic = new PictureBox { Size = picSize, SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.Transparent, Margin = Padding.Empty, Anchor = AnchorStyles.Left };
+        Font? glyphFont = null;
+        if (glyph != null) pic.Paint += (_, e) =>
+        {
+            glyphFont ??= new Font("Segoe UI Emoji", pic.Height * 0.6f, GraphicsUnit.Pixel);
+            TextRenderer.DrawText(e.Graphics, glyph, glyphFont, pic.ClientRectangle, usable ? Ui.Fg : Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        };
+        var head = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Color.Transparent, Margin = Padding.Empty };
+        title = new Label { Text = titleText, AutoSize = true, UseMnemonic = false, BackColor = Color.Transparent, Margin = new Padding(0, 0, 4, 2) };
+        head.Controls.Add(title);
+        if (badge > 0)
+            head.Controls.Add(new Label { Text = badge.ToString("N0"), AutoSize = true, BackColor = Ui.Accent, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 0), Margin = new Padding(0, 1, 0, 0) });
+        Lines.Controls.Add(head);
+        Lines.MaximumSize = new Size(textWidth, 0);
+        Lines.MinimumSize = new Size(textWidth, 0);
+        Controls.Add(pic, 0, 0);
+        Controls.Add(Lines, 1, 0);
+        Controls.Add(Switch, 2, 0);
+        Switch.Toggled += () => { Restyle(); Toggled?.Invoke(); };
+        Cursor = Cursors.Hand;
+        foreach (var c in new Control[] { this, pic, head, title, Lines }) c.MouseClick += (_, _) => Flip();
+        FontChanged += (_, _) => title.Font = new Font(Font, FontStyle.Bold);
+    }
+
+    void Flip() { if (!usable) return; Switch.Checked = !Switch.Checked; Restyle(); Toggled?.Invoke(); }
+
+    /// <summary>A short muted line under the title (clicks on it flip the card too).</summary>
+    public Label AddLine(string text, Color? colour = null)
+    {
+        var l = new Label { Text = text, AutoSize = true, UseMnemonic = false, BackColor = Color.Transparent, ForeColor = colour ?? Ui.Muted, Margin = new Padding(0, 1, 0, 0), MaximumSize = Lines.MaximumSize };
+        l.MouseClick += (_, _) => Flip();
+        Lines.Controls.Add(l);
+        return l;
+    }
+
+    public bool Checked { get => Switch.Checked; set { Switch.Checked = value; Restyle(); } }
+
+    /// <summary>False: greyed, the switch off and disabled (kept: the card keeps its width), clicks do nothing (e.g. nothing to put on the map yet).</summary>
+    public bool Usable { get => usable; set { usable = value; Switch.Enabled = value; Cursor = value ? Cursors.Hand : Cursors.Default; Restyle(); } }
+
+    /// <summary>The card's picture (shown faded while the card is off).</summary>
+    public void SetImage(Bitmap? b)
+    {
+        image = b;
+        faded?.Dispose();
+        faded = null;
+        if (b != null)
+        {
+            faded = new Bitmap(b.Width, b.Height);
+            using var g = Graphics.FromImage(faded);
+            var m = new System.Drawing.Imaging.ColorMatrix(new[] {
+                new[] { .3f, .3f, .3f, 0, 0 }, new[] { .59f, .59f, .59f, 0, 0 }, new[] { .11f, .11f, .11f, 0, 0 }, new[] { 0, 0, 0, .45f, 0f }, new[] { 0, 0, 0, 0, 1f } });
+            using var a = new System.Drawing.Imaging.ImageAttributes();
+            a.SetColorMatrix(m);
+            g.DrawImage(b, new Rectangle(0, 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, a);
+        }
+        Restyle();
+    }
+
+    public Size PictureSize => pic.Size;
+
+    /// <summary>Colours for the state and the theme (call after the dialog was themed, and on every change).</summary>
+    public void Restyle()
+    {
+        bool lit = Switch.Checked && usable;
+        BackColor = lit ? Ui.AccentSoft : Ui.Window;
+        title.ForeColor = usable ? Ui.Fg : Ui.Muted;
+        pic.Image = image == null ? null : lit ? image : faded;
+        Switch.Invalidate();
+        Invalidate(true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Parent?.BackColor ?? Ui.Panel);
+        float r = Ui.S(7f);
+        var box = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+        using var path = new GraphicsPath();
+        path.AddArc(box.X, box.Y, r * 2, r * 2, 180, 90);
+        path.AddArc(box.Right - r * 2, box.Y, r * 2, r * 2, 270, 90);
+        path.AddArc(box.Right - r * 2, box.Bottom - r * 2, r * 2, r * 2, 0, 90);
+        path.AddArc(box.X, box.Bottom - r * 2, r * 2, r * 2, 90, 90);
+        path.CloseFigure();
+        using (var b = new SolidBrush(BackColor)) g.FillPath(b, path);
+        using var p = new Pen(Switch.Checked && usable ? Ui.Accent : Ui.Line, Ui.S(1f));
+        g.DrawPath(p, path);
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) { image?.Dispose(); faded?.Dispose(); } base.Dispose(disposing); }
 }
 
 /// <summary>A borderless window that can still be resized by dragging its edges (the look pop-up).</summary>

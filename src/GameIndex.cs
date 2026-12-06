@@ -255,13 +255,13 @@ public sealed class GameIndex
         return r.Parts.Any(p => Gives(p, item, depth + 1));
     }
 
-    static string ZString(ReadOnlySpan<byte> v)
+    internal static string ZString(ReadOnlySpan<byte> v)
     {
         int end = v.IndexOf((byte)0);
         return Encoding.Latin1.GetString(end >= 0 ? v[..end] : v);
     }
 
-    static IEnumerable<(string Tag, byte[] Value)> Subrecords(byte[] data)
+    internal static IEnumerable<(string Tag, byte[] Value)> Subrecords(byte[] data)
     {
         int i = 0;
         int? big = null;

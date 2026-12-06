@@ -7,7 +7,88 @@ namespace ItemFinder;
 sealed class LookPanel : UserControl
 {
     readonly Label title = new() { Dock = DockStyle.Top, Height = 30, Font = new Font(Loc.UiFont, 11.5f, FontStyle.Bold), AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft };
-    readonly Label sub = new() { Dock = DockStyle.Top, Height = 38, ForeColor = Color.DimGray, UseMnemonic = false, AutoEllipsis = true };
+    readonly Label sub = new() { Dock = DockStyle.Fill, ForeColor = Color.DimGray, UseMnemonic = false, AutoEllipsis = true };
+    /// <summary>The line under the title.</summary>
+    readonly Panel subRow = new() { Dock = DockStyle.Top, Height = 26 };
+    /// <summary>The bar over the preview (user 2026-12-05, option A of the mock-up: the small map under the 3D view was
+    /// cramped): "3D | Map · 658" switches the preview to the item's map, the Pip-Boy map button puts it on your map
+    /// (and once on it: dot colour, Map page, take off).</summary>
+    readonly FlowLayoutPanel viewBar = new() { Dock = DockStyle.Top, Visible = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 4) };
+    readonly Seg viewSeg = new("3D", "Map") { Selected = 0, Margin = new Padding(0, 0, 8, 0) };
+    /// <summary>Everything about the Pip-Boy map in one button (user 2026-12-06: "Add to map", "Dot colour" and "Show on
+    /// map" next to the Map tab were confusing): "+ Add to map", or once on it "● On your map ▾" (the
+    /// dot in its colour) opening a menu with the dot colour, the Map page and "Take off".</summary>
+    readonly Button mapButton = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseMnemonic = false, Margin = new Padding(0, 0, 12, 0), TextImageRelation = TextImageRelation.ImageBeforeText, ImageAlign = ContentAlignment.MiddleLeft };
+    /// <summary>"On your map ▾" was clicked (the main window opens the menu under it).</summary>
+    public event Action<Control>? MapMenuClicked;
+    /// <summary>The map preview was double-clicked (the main window opens the Map page on what is shown).</summary>
+    public event Action? MapClicked;
+    /// <summary>"+ Add to map" was clicked (true; false = take it off, from the menu).</summary>
+    public event Action<bool>? MapAddClicked;
+    /// <summary>The map in place of the 3D view: wheel zooms, drag moves, hover names the spot (user 2026-12-06: the
+    /// picture could not be zoomed). The main window sets its <see cref="MapView.Source"/> (the Map page's picture).</summary>
+    public readonly MapView MapBox = new() { Dock = DockStyle.Fill, Visible = false, ShowLegend = false };
+    bool hasMap, onMap;
+    /// <summary>What the map was last fitted to: a colour change keeps the user's zoom, other items refit.</summary>
+    string mapKey = "";
+
+    /// <summary>The shown items' map: spot count, whether they are on your map, and how to draw it (null = no map:
+    /// the bar hides and the 3D view shows).</summary>
+    public void SetMap(int spots, bool isOnMap, List<MapView.Layer>? layers, Color? dot = null, string icon = "")
+    {
+        // on the map: the button shows the dots' colour (the colour is only offered then)
+        Bitmap? pic = null;
+        if (isOnMap && dot is Color d)
+        {
+            // its pin as on the map: the colour, and the icon in it
+            int s = Ui.S(icon.Length > 0 ? 18 : 12);
+            pic = new Bitmap(s, s);
+            using var g = Graphics.FromImage(pic);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var b = new SolidBrush(d);
+            using var ring = new Pen(Color.FromArgb(90, 0, 0, 0));
+            MapView.Pin(g, b, ring, s / 2f, s / 2f, s / 2f - 1, 0, icon);
+        }
+        var old = mapButton.Image;
+        mapButton.Image = pic;
+        old?.Dispose();
+        hasMap = spots > 0 && layers != null;
+        onMap = isOnMap;
+        viewBar.Visible = layers != null;
+        MapBox.Layers.Clear();
+        if (layers != null) MapBox.Layers.AddRange(layers);
+        var key = string.Join("|", (layers ?? new()).Select(l => l.Name + ":" + l.Pins.Count));
+        if (key != mapKey) { mapKey = key; MapBox.FitTo(MapBox.Layers.SelectMany(l => l.Pins).Select(p => p.At)); }
+        MapBox.Invalidate();
+        viewSeg.SetText(1, spots > 0 ? Tf("Map · {0:N0}", spots) : Tr("Map"));
+        viewSeg.Off = spots > 0 ? -1 : 1;
+        // on the map: an amber chip (as the Map rail badge); else a plain button in the theme
+        if (isOnMap) { mapButton.FlatStyle = FlatStyle.Flat; mapButton.FlatAppearance.BorderColor = Ui.Accent; mapButton.BackColor = Ui.AccentSoft; mapButton.FlatAppearance.MouseOverBackColor = Ui.AccentSoft; }
+        else if (Ui.Dark) { mapButton.FlatStyle = FlatStyle.Flat; mapButton.FlatAppearance.BorderColor = Ui.Line; mapButton.BackColor = Ui.Hover; mapButton.FlatAppearance.MouseOverBackColor = Ui.Hover; }
+        else { mapButton.FlatStyle = FlatStyle.Standard; mapButton.UseVisualStyleBackColor = true; mapButton.FlatAppearance.MouseOverBackColor = Color.Empty; }
+        mapButton.ForeColor = Ui.Fg;
+        mapButton.Text = isOnMap ?" " + Tr("On your map") + " ▾" /* a space: room after the dot */ : Tr("+ Add to map");
+        tips.SetToolTip(mapButton, isOnMap ? Tr("Its dots are on the Pip-Boy map built into the mod. Click for the dot colour, the Map page, or to remove it.")
+                                           : Tr("Puts its dots on the Pip-Boy map built into the mod (ticks it on the Map page)."));
+        ShowMapView();
+    }
+    readonly ToolTip tips = new() { AutoPopDelay = 20000 }, resetTips = new() { AutoPopDelay = 20000 };
+    /// <summary>The switch is on Map (the main window keeps it in the settings).</summary>
+    public bool MapMode { get; set; }
+    /// <summary>The switch was clicked (true = Map).</summary>
+    public event Action<bool>? MapModeChanged;
+
+    /// <summary>The switch to Map (or 3D), as if clicked (the list's "Show on map").</summary>
+    public void ShowMapView(bool map) { MapMode = map; MapModeChanged?.Invoke(map); ShowMapView(); }
+
+    /// <summary>The 3D view or the map, as the switch says (the map only when there is one).</summary>
+    void ShowMapView()
+    {
+        bool map = MapMode && hasMap;
+        viewSeg.Selected = map ? 1 : 0;
+        MapBox.Visible = map;
+        View.Visible = !map;
+    }
     readonly CheckBox tick = new() { Dock = DockStyle.Top, Height = 28, Text = Tr("Lights up in the game"), AutoCheck = false };
     /// <summary>Whose look it uses: "Uses the Bosses look..." or "Own look · use the Bosses look again".</summary>
     readonly FlowLayoutPanel switchRow = new() { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 2, 0, 6) };
@@ -58,7 +139,8 @@ sealed class LookPanel : UserControl
         tick.Font = new Font(Loc.UiFont, 9.5f, FontStyle.Bold);
         switchRow.Controls.AddRange(new Control[] { followText, backLink });
         pickRow.Controls.Add(pick);
-        pickRow.Controls.Add(new Label { Text = Tr("Preview on:"), Dock = DockStyle.Left, Width = 80, TextAlign = ContentAlignment.MiddleLeft });
+        // as wide as its text (a fixed 80 px cut German "Vorschau an:" to "Vorschau"; found by --uicheck)
+        pickRow.Controls.Add(new Label { Text = Tr("Preview on:"), Dock = DockStyle.Left, AutoSize = true, MinimumSize = new Size(80, 0), Padding = new Padding(0, 0, 6, 0), TextAlign = ContentAlignment.MiddleLeft });
         Arrange();
         View.Settings = scroll;
         // the preview is the full 3D view (no separate big window); "Hide settings" gives it the whole pop-up
@@ -95,7 +177,7 @@ sealed class LookPanel : UserControl
         };
         backLink.LinkClicked += (_, _) => OwnSwitched?.Invoke(false);
         reset.Click += (_, _) => ResetClicked?.Invoke();
-        new ToolTip { AutoPopDelay = 20000 }.SetToolTip(reset, Tr("Back to the default look: an item goes back to its category's look, a category to ESP Maker's starting look. Ctrl+Z undoes it."));
+        resetTips.SetToolTip(reset, Tr("Back to the default look: an item goes back to its category's look, a category to ESP Maker's starting look. Ctrl+Z undoes it."));
         tick.Click += (_, _) => TickSwitched?.Invoke(tick.CheckState != CheckState.Checked);
         pick.SelectedIndexChanged += (_, _) => { if (!loading && pick.SelectedItem is Entry e) PreviewPicked?.Invoke(e); };
     }
@@ -113,7 +195,7 @@ sealed class LookPanel : UserControl
 
     /// <summary>The height that shows everything without scrolling (the pop-up grows to it when the screen has room).</summary>
     public int WantedHeight =>
-        titleRow.Height + sub.Height + (hasTick ? tick.Height : 0)
+        titleRow.Height + subRow.Height + (hasTick ? tick.Height : 0)
         + (hasSwitch ? switchRow.GetPreferredSize(new Size(Math.Max(Ui.S(100), header.ClientSize.Width), 0)).Height : 0)
         + Math.Max(Editor.Height, PreviewMin) + Padding.Vertical;
 
@@ -124,9 +206,11 @@ sealed class LookPanel : UserControl
     /// a narrow pop-up gives the settings all of it and the preview goes under them.</summary>
     void FitPreview()
     {
-        header.Height = titleRow.Height + sub.Height + (hasSwitch ? switchRow.GetPreferredSize(new Size(Math.Max(Ui.S(100), header.ClientSize.Width), 0)).Height : 0);
-        int w = Math.Min(StyleEditor.WantedWidth(Editor.Font), Math.Max(Ui.S(300), body.Width - Ui.S(320)));
+        header.Height = titleRow.Height + subRow.Height + (hasSwitch ? switchRow.GetPreferredSize(new Size(Math.Max(Ui.S(100), header.ClientSize.Width), 0)).Height : 0);
+        int w = Math.Min(Editor.WantedWidthNow(), Math.Max(Ui.S(300), body.Width - Ui.S(320)));
         if (scroll.Width != w) scroll.Width = w;
+        // the editor follows (it stayed at the old width when this ran inside its own layout: cut buttons in German)
+        if (Editor.Width != scroll.ClientSize.Width && IsHandleCreated) BeginInvoke(() => scroll.PerformLayout());
     }
 
     /// <summary>Title, "Own look · use ... again" (across the top, over both columns).</summary>
@@ -145,7 +229,13 @@ sealed class LookPanel : UserControl
         titleRow.Controls.Add(reset);
         titleRow.Controls.Add(detachGap);
         titleRow.Controls.Add(Detach);
-        foreach (var c in new Control[] { switchRow, tick, sub, titleRow }) header.Controls.Add(c);
+        subRow.Controls.Add(sub);
+        // the bar over the preview: [3D | Map · n] [+ Add to map / ● On your map ▾]
+        viewBar.Controls.AddRange(new Control[] { viewSeg, mapButton });
+        MapBox.DoubleClick += (_, _) => { if (onMap) MapClicked?.Invoke(); }; // not on your map: nothing to open there
+        mapButton.Click += (_, _) => { if (onMap) MapMenuClicked?.Invoke(mapButton); else MapAddClicked?.Invoke(true); };
+        viewSeg.Picked += i => { MapMode = i == 1; MapModeChanged?.Invoke(MapMode); ShowMapView(); };
+        foreach (var c in new Control[] { switchRow, tick, subRow, titleRow }) header.Controls.Add(c);
         scroll.Controls.Add(Editor);
         scroll.Controls.Add(sameHint);
         // settings on the left (they scroll), the preview fills the right (as in the look-stack mock-up)
@@ -153,7 +243,9 @@ sealed class LookPanel : UserControl
         View.Dock = DockStyle.Fill;
         pickRow.Dock = DockStyle.Top;
         right.Controls.Add(View);
+        right.Controls.Add(MapBox);
         right.Controls.Add(pickRow);
+        right.Controls.Add(viewBar);
         body.Controls.Add(right);
         body.Controls.Add(scroll);
         body.Controls.Add(header);
@@ -172,21 +264,35 @@ sealed class LookPanel : UserControl
     /// <param name="previewOn">Items to choose the preview from (a category); null = no choice.</param>
     /// <param name="pickOk">The pick-up ball can be set (Entry.CanPick).</param>
     public void ShowLook(string heading, string text, CheckState? ticked, string? sameAs, bool isOwn, Style look, bool icons3D, List<Entry>? previewOn,
-                         bool pickOk = true, bool hitOk = false)
+                         bool pickOk = true, bool hitOk = false, bool mapOk = false)
     {
         loading = true;
+        if (!mapOk) SetMap(0, false, null);
         title.Text = heading;
         sub.Text = text;
         tick.Visible = false; // gone (user, 2026-11-09): changing the look selects it - MainForm.LookEdited
         if (ticked is CheckState t) tick.CheckState = t;
         switchRow.Visible = sameAs != null;
         // sameAs comes as "Same as Bosses" / "Same as their categories"
-        var parent = sameAs == null ? "" : sameAs.StartsWith("Same as ") ? sameAs[8..] : sameAs;
-        var whose = parent == "their categories" ? Tr("their categories' looks") : Tf("the {0} look", parent);
+        // (translated: strip the language's own "Same as" - the English prefix left "Wie Wackelpuppen" in German)
+        // ("{0}と同じ": the name can sit anywhere in the pattern)
+        string[] around = Tr("Same as {0}").Split("{0}");
+        string pre = around[0], post = around.Length > 1 ? around[1] : "";
+        var parent = sameAs == null ? ""
+                   : sameAs.Length > pre.Length + post.Length && sameAs.StartsWith(pre) && sameAs.EndsWith(post) ? sameAs[pre.Length..^post.Length]
+                   : sameAs;
+        var whose = sameAs == Tr("Same as their categories") || parent == "their categories" ? Tr("their categories' looks") : Tf("the {0} look", parent);
         follows = sameAs != null && !isOwn;
-        followText.Text = follows ? Tf("Uses {0} - change anything to give it its own.", whose) : Tr("Own look ·");
-        backLink.Text = Tf("use {0} again", whose);
-        backLink.Visible = !follows;
+        // own look: "Own look" (user 2026-12-05: the "use the ... look again" link did what Reset look does - gone; Reset's
+        // tooltip names the look it goes back to)
+        followText.Text = follows ? Tf("Uses {0} - change anything to give it its own.", whose) : Tr("Own look");
+        backLink.Visible = false;
+        // on the line under the title, not a row of its own (user 2026-12-06: a big empty gap above the settings)
+        switchRow.Visible = false;
+        if (sameAs != null) sub.Text = text + "  ·  " + followText.Text;
+        tips.SetToolTip(sub, sub.Text); // cut short in a narrow pop-up
+        resetTips.SetToolTip(reset, Tr("Back to the default look: an item goes back to its category's look, a category to ESP Maker's starting look. Ctrl+Z undoes it.")
+                                    + (sameAs != null ? "\n" + Tf("use {0} again", whose) : ""));
         Editor.Icons3D = icons3D;
         Editor.PickOk = pickOk;
         Editor.HitOk = hitOk;
@@ -199,7 +305,7 @@ sealed class LookPanel : UserControl
         empty.Visible = false;
         body.Visible = true;
         if (pick.Items.Count > 0) pick.SelectedIndex = 0; // shows the first in the preview
-        hasTick = false; hasSwitch = sameAs != null; hasPick = pick.Items.Count > 0;
+        hasTick = false; hasSwitch = false; hasPick = pick.Items.Count > 0;
         WantedHeightChanged?.Invoke();
         FitPreview();
     }

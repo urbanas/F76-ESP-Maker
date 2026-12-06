@@ -6,6 +6,15 @@ namespace ItemFinder;
 /// Drawn on a 24-unit grid like the rail's icons; picked by the category's name, else by its section / sub-heading.</summary>
 static class CatIcons
 {
+    /// <summary>Every icon, in the map icon picker's order (collectibles, places and things, enemies, junk).</summary>
+    public static readonly string[] Kinds =
+    {
+        "bobble", "magazine", "plan", "pot", "sprout", "tape", "can", "pin", "star", "sparkle",
+        "leaf", "aid", "gun", "shirt", "sack", "crate", "tent", "hammer", "vending", "flag",
+        "skull", "paw", "bug", "robot", "person", "crown", "shield", "target", "wrench", "gear",
+        "ingot", "flask", "bricks", "cube",
+    };
+
     public static string KindOf(Category c)
     {
         var n = c.Name.ToLowerInvariant();
@@ -51,13 +60,14 @@ static class CatIcons
 
     public static void Draw(Graphics g, Category c, RectangleF r, Color colour) => Draw(g, KindOf(c), r, colour);
 
-    public static void Draw(Graphics g, string kind, RectangleF r, Color colour)
+    /// <param name="stroke">Line width on the 24 grid (thicker for the small icons in map pins).</param>
+    public static void Draw(Graphics g, string kind, RectangleF r, Color colour, float stroke = 1.8f)
     {
         var state = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TranslateTransform(r.X, r.Y);
         g.ScaleTransform(r.Width / 24f, r.Height / 24f);
-        using var p = new Pen(colour, 1.8f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var p = new Pen(colour, stroke) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         static PointF[] P(params float[] xy) { var a = new PointF[xy.Length / 2]; for (int i = 0; i < a.Length; i++) a[i] = new(xy[i * 2], xy[i * 2 + 1]); return a; }
         void Rr(float x, float y, float w, float h, float rad) { using var path = Ui.Round(new RectangleF(x, y, w, h), rad); g.DrawPath(p, path); }
         switch (kind)
