@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 27,
+  "version": 28,
   "minApp": "2.5",
-  "latestApp": "2.11",
+  "latestApp": "2.11.1",
   "updated": "2026-12-06",
   "changes": [
+    { "version": 28, "text": [ "ESP Maker 2.11.1 is out: Install mod now also installs a mod's plugin .dll inside Data (like Better Containers' XSCAL\\Plugins) - installed such a mod with 2.11? Install it once more" ] },
     { "version": 27, "text": [ "New: ENEMIES > Players' pets - CAMP pets (cats, dogs, radhogs, deathclaws) in every look, yours and other players'" ] },
     { "version": 26, "text": [ "ESP Maker 2.11 is out: a Pip-Boy map - see where your picks are found and mark them on your in-game Pip-Boy map with icons - plus a Settings window, your own output folder and colours for the flux plants" ] },
     { "version": 25, "text": [ "New in EVENTS > Campfire Tales: Camper's diary (journal), Occult tomes, Astronomy books and Camper's lunchbox - all can have a Pick-up zone, so you can take the journal without opening the locker" ] },
