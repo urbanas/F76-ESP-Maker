@@ -1,6 +1,12 @@
 ESP Maker - changes
 ===================
 
+2.11.1
+Fixed
+- Install mod: a mod's plugin .dll inside a Data folder (like Data\XSCAL\Plugins for Better
+  Containers) is installed with the mod. Before, it was left out with a wrong "goes next to
+  Fallout76.exe" note, while its .sig file was updated - reinstall such a mod once.
+
 2.11
 New
 - Pip-Boy map: the Map button in the left bar (View -> Map, Ctrl+M) shows where the things you

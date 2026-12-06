@@ -126,7 +126,8 @@ static class ModInstall
             Show(owner, Tf("Installed {0} file(s) from {1} into Data:\n\n{2}", looseDone.Count, file, List(looseDone)),
                 Tr("Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         // loose files load only from folders the ini lists
-        var folders = looseDone.Where(r => r.Contains('\\')).Select(r => r[..r.IndexOf('\\')]).ToList();
+        var folders = looseDone.Where(r => r.Contains('\\')).Select(r => r[..r.IndexOf('\\')])
+            .Where(f => DataDirs.Contains(f.ToLowerInvariant())).ToList(); // only game folders (not XSCAL)
         if (game.LooseFoldersMissing(folders) is { Count: > 0 } missing
             && Show(owner, Tf("The game loads loose files from {0} only when {1} lists the folder in sResourceDataDirsFinal. Add it now?", string.Join(", ", missing), game.IniName),
                    Tr("Install mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -209,7 +210,8 @@ static class ModInstall
             bool unsafePath = Parts(k).Any(p => p is ".." or ".") || Path.IsPathRooted(k);
             if (root != null && !unsafePath && IsDoc(rel)) { docs++; continue; }
             if (root == null || unsafePath || rel.StartsWith("fomod\\", StringComparison.OrdinalIgnoreCase)
-                || GameExt.Contains(Path.GetExtension(rel).ToLowerInvariant()))
+                || (!rel.Contains('\\') && GameExt.Contains(Path.GetExtension(rel).ToLowerInvariant())))
+                // a .dll in a Data subfolder (Data\XSCAL\Plugins) is a plugin loader's: it goes to Data; one at Data's top is the game folder's
             {
                 if (root == null && IsDoc(Path.GetFileName(rel))) docs++;
                 else plan.Elsewhere.Add(k.Replace('/', '\\'));

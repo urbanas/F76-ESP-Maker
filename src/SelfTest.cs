@@ -1416,6 +1416,8 @@ static class ModUpdatesTest
         string Rels(ModInstall.Plan p) => string.Join("|", p.Data.Select(l => l.Rel).OrderBy(s => s, StringComparer.Ordinal));
         var p1 = ModInstall.Sort(new[] { "Mod/Data/Interface/hud.swf", "Mod/Data/MyMod.ini", "Mod/dxgi.dll", "Mod/readme.txt" }, new[] { "Mod/Data/MyMod.ba2" }, new[] { "Mod/Data/MyMod.ba2" }, null);
         Ok(Rels(p1) == @"Interface\hud.swf|MyMod.ini" && p1.Elsewhere.SequenceEqual(new[] { @"Mod\dxgi.dll" }) && p1.Docs == 1, "Data folder in the download; .dll for the game folder; readme left out");
+        var p1b = ModInstall.Sort(new[] { "Data/XSCAL/Plugins/Mod.dll", "Data/XSCAL/Plugins/Mod.dll.sig", "Data/top.dll" }, new[] { "Data/Mod.ba2" }, new[] { "Data/Mod.ba2" }, null);
+        Ok(Rels(p1b) == @"XSCAL\Plugins\Mod.dll|XSCAL\Plugins\Mod.dll.sig" && p1b.Elsewhere.SequenceEqual(new[] { @"Data\top.dll" }), "plugin .dll in a Data subfolder (XSCAL) installs; one at Data's top doesn't");
         var p2 = ModInstall.Sort(new[] { "A/conf.ini", "B/conf.ini", "Readme.md", "A/shot.png" }, new[] { "A/m.ba2", "B/m.ba2" }, new[] { "A/m.ba2" }, null);
         Ok(Rels(p2) == "conf.ini" && p2.Elsewhere.SequenceEqual(new[] { @"B\conf.ini" }) && p2.Docs == 2, "option folders: only the picked .ba2's folder");
         var p3 = ModInstall.Sort(new[] { "HUDModLoader/Interface/hudmenu.swf", "HUDModLoader/HUDModLoader.ini", "HUDModLoader/README.txt" }, new string[0], new string[0], null);
