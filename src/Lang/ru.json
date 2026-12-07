@@ -293,7 +293,9 @@
 "Hostile animals": "Враждебные животные",
 "House": "Дом",
 "Human enemies": "Враги-люди",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "Враги-люди — такие же люди, как игроки, поэтому их находят по тому, что носят только они, — нарядам и (у Потерянных) лицам. Если игроки могут носить тот же наряд, они тоже светятся (отмечено в записи).",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "Враги-люди — такие же люди, как игроки, поэтому их находят по тому, что носят только они, — их нарядам. Если игроки могут носить тот же наряд, они тоже светятся (отмечено в записи).",
+"The Lost": "Потерянные",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "Потерянные из Скайлайн-Вэлли: их находят по лицам и глазам и по тому, что носят только они, — обгоревшей броне Убежища 63 и силовой броне «Буря». Игроки в силовой броне «Буря» тоже светятся.",
 "Icon": "Значок",
 "Icon above the item": "Значок над предметом",
 "Icon size (cm)": "Размер значка (см)",
@@ -1399,5 +1401,14 @@
 "Icon on the map": "Значок на карте",
 "Same as the category": "Как у категории",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "Значки видны при приближении; предметы с очень многими точками остаются простыми точками.",
-"Plain dot (no icon)": "Простая точка (без значка)"
+"Plain dot (no icon)": "Простая точка (без значка)",
+"Ring = random spawn: often something else there": "Кольцо = случайное появление: часто там что-то другое",
+"random spawn: often something else": "случайное появление: часто что-то другое",
+  "Place names (not on the game map)": "Названия мест (не на карте в игре)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "Только здесь, для ориентира: на карте Pip-Boy в вашем моде названий мест нет.",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "Скрывает её только здесь: на карте Pip-Boy в вашем моде легенда есть всегда.",
+  "Random spawns": "Случайные появления",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Снимите галочку, чтобы показывать только места, где предмет есть всегда, - и на собранной карте Pip-Boy.",
+  "random spawn: can be another item from \"{0}\"": "случайное появление: может быть другой предмет из «{0}»",
+"Map · {0}": "Карта · {0}"
 }

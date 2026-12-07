@@ -293,7 +293,9 @@
 "Hostile animals": "敵對動物",
 "House": "房子",
 "Human enemies": "人類敵人",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "人類敵人和玩家一樣是人，所以要通過只有他們穿戴的東西來識別——服裝和（迷失者的）面孔。玩家也能穿同樣服裝時，玩家也會發光（每個條目都有注明）。",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "人類敵人和玩家一樣是人，所以要通過只有他們穿戴的東西來識別——他們的服裝。玩家也能穿同樣服裝時，玩家也會發光（每個條目都有注明）。",
+"The Lost": "迷失者",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "天際谷的迷失者，通過面孔和眼睛以及只有他們穿戴的東西來識別——燒焦的 63 號避難所護甲和風暴動力裝甲。穿著風暴動力裝甲的玩家也會發光。",
 "Icon": "圖示",
 "Icon above the item": "物品上方的圖示",
 "Icon size (cm)": "圖示大小（公分）",
@@ -1397,5 +1399,14 @@
 "Icon on the map": "地圖上的圖示",
 "Same as the category": "與類別相同",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "放大後顯示圖示；位置非常多的物品保持普通圓點。",
-"Plain dot (no icon)": "普通圓點（無圖示）"
+"Plain dot (no icon)": "普通圓點（無圖示）",
+"Ring = random spawn: often something else there": "圓環 = 隨機刷新：常常是別的物品",
+"random spawn: often something else": "隨機刷新：常常是別的物品",
+  "Place names (not on the game map)": "地名(遊戲地圖上沒有)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "僅在此處幫助辨認位置：模組裡的 Pip-Boy 地圖上不寫地名。",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "只在此處隱藏：模組裡的 Pip-Boy 地圖始終帶有圖例。",
+  "Random spawns": "隨機刷新",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "取消勾選則只顯示物品必定出現的位置——產生的 Pip-Boy 地圖也一樣。",
+  "random spawn: can be another item from \"{0}\"": "隨機刷新：可能是「{0}」中的其他物品",
+"Map · {0}": "地圖 · {0}"
 }

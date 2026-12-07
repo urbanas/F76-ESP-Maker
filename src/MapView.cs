@@ -19,6 +19,8 @@ sealed class MapView : Control
         /// <summary>The icon was picked by the user: shown past the icon budget.</summary>
         public bool IconPicked;
         public bool Visible = true;
+        /// <summary>The hover text of its ring pins ("" = "random spawn: often something else").</summary>
+        public string RandomNote = "";
         public List<(PointF At, string Note, int Shape)> Pins = new();
     }
 
@@ -179,7 +181,9 @@ sealed class MapView : Control
             var colour = hi != null && layer != hi ? Color.FromArgb(70, layer.Colour) : layer.Colour;
             // zoomed in: the item's icon in its pins (zoomed out they would be a few pixels: plain dots)
             var icon = icons.Contains(layer) ? layer.Icon : "";
-            var shapes = new[] { SpritePixels(colour, 0, icon), SpritePixels(colour, 1, icon), SpritePixels(colour, 2, icon) };
+            // 0..2 + RandomShape (hollow): made when first needed
+            var shapes = new (uint[] Px, int Size)[8];
+            shapes[0] = SpritePixels(colour, 0, icon);
             int size = shapes[0].Size, o = size / 2;
             foreach (var (at, _, shape) in layer.Pins)
             {
@@ -188,6 +192,7 @@ sealed class MapView : Control
                 int c = ((int)(p.Y + 10) / cell) * gw + (int)(p.X + 10) / cell;
                 if (stamps[c] == stamp) continue;
                 stamps[c] = stamp;
+                if (shapes[shape].Px == null) shapes[shape] = SpritePixels(colour, shape, icon);
                 Blend(shapes[shape].Px, size, (int)p.X - o, (int)p.Y - o, W, H);
                 any = true;
             }
@@ -230,7 +235,8 @@ sealed class MapView : Control
         var state = g.Save();
         g.TranslateTransform(-origin.X * zoom, -origin.Y * zoom);
         g.ScaleTransform(zoom, zoom);
-        PipBoyMap.Legend(g, map.Width / 4096f, on, Layers.Any(l => l.Visible && l.Pins.Any(p => p.Shape == 2)));
+        PipBoyMap.Legend(g, map.Width / 4096f, on, Layers.Any(l => l.Visible && l.Pins.Any(p => (p.Shape & 3) == 2)),
+                         Layers.Any(l => l.Visible && l.Pins.Any(p => (p.Shape & WorldSpots.RandomShape) != 0)));
         g.Restore(state);
     }
 
@@ -295,10 +301,30 @@ sealed class MapView : Control
 
     /// <summary>One pin: a dot outside, a square inside a building (at its entrance), a diamond where an event
     /// brings it (an event boss) - shape, not colour, so any glow colour (white too) still reads. The built Pip-Boy
-    /// map uses the same marks.</summary>
+    /// map uses the same marks. A random spawn (shape + <see cref="WorldSpots.RandomShape"/>) is the same shape
+    /// hollow: a ring, the map shows through, no icon (user 2026-12-07: "show random spawn spots differently").</summary>
     /// <param name="icon">A <see cref="CatIcons"/> kind drawn inside, in black or white (whichever shows on the colour).</param>
     public static void Pin(Graphics g, Brush fill, Pen outline, float x, float y, float rad, int shape, string icon = "")
     {
+        if ((shape & WorldSpots.RandomShape) != 0)
+        {
+            // the outer edge, the ring in the colour, the inner edge (the hole about half the pin)
+            // with an icon: a thinner ring and the icon in the hole, in the item's colour on a dark backing (the
+            // icon pins lost their icon as a ring - user 2026-12-07: "display hollow circles when an icon is selected")
+            bool withIcon = icon.Length > 0 && fill is SolidBrush;
+            using var ring = new GraphicsPath(FillMode.Alternate);
+            ring.AddPolygon(Outline(x, y, rad, shape & 3));
+            ring.AddPolygon(Outline(x, y, rad * (withIcon ? 0.7f : 0.5f), shape & 3));
+            g.FillPath(fill, ring);
+            g.DrawPath(outline, ring);
+            if (!withIcon) return;
+            var rc = ((SolidBrush)fill).Color;
+            float si = rad * (shape == 2 ? 0.85f : 1.0f);
+            var box = new RectangleF(x - si / 2, y - si / 2, si, si);
+            CatIcons.Draw(g, icon, box, Color.FromArgb(rc.A * 3 / 4, 20, 20, 20), 4.2f); // the backing: a wider dark stroke
+            CatIcons.Draw(g, icon, box, rc, 2.2f);
+            return;
+        }
         DrawShape(g, fill, outline, x, y, rad, shape);
         if (icon.Length == 0 || fill is not SolidBrush sb) return;
         var c = sb.Color;
@@ -328,6 +354,14 @@ sealed class MapView : Control
             g.FillEllipse(fill, x - rad, y - rad, 2 * rad, 2 * rad);
             g.DrawEllipse(outline, x - rad, y - rad, 2 * rad, 2 * rad);
         }
+    }
+
+    /// <summary>The shape's outline as points (as <see cref="DrawShape"/> sizes it), for the hollow pins.</summary>
+    static PointF[] Outline(float x, float y, float rad, int shape)
+    {
+        if (shape == 2) { float s = rad * 1.35f; return new[] { new PointF(x, y - s), new PointF(x + s, y), new PointF(x, y + s), new PointF(x - s, y) }; }
+        if (shape == 1) { float s = rad * 0.9f; return new[] { new PointF(x - s, y - s), new PointF(x + s, y - s), new PointF(x + s, y + s), new PointF(x - s, y + s) }; }
+        return Enumerable.Range(0, 24).Select(i => new PointF(x + rad * MathF.Cos(i * MathF.PI / 12), y + rad * MathF.Sin(i * MathF.PI / 12))).ToArray();
     }
 
     protected override void OnMouseWheel(MouseEventArgs e)
@@ -367,7 +401,8 @@ sealed class MapView : Control
             {
                 var p = ToScreen(at);
                 if (Math.Abs(p.X - e.X) > reach || Math.Abs(p.Y - e.Y) > reach) continue;
-                hits.Add(shape == 1 ? Tf("{0} - inside {1} (the point is its entrance)", layer.Name, note) : note.Length > 0 ? layer.Name + " - " + note : layer.Name);
+                hits.Add((shape & 3) == 1 ? Tf("{0} - inside {1} (the point is its entrance)", layer.Name, note) : note.Length > 0 ? layer.Name + " - " + note : layer.Name);
+                if ((shape & WorldSpots.RandomShape) != 0) hits[^1] += " - " + (layer.RandomNote.Length > 0 ? layer.RandomNote : Tr("random spawn: often something else"));
                 hitAt ??= at;
             }
         string text = "";

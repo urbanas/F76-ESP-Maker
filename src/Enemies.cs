@@ -9,7 +9,9 @@ namespace ItemFinder;
 /// individual entries, and those models are taken out of the species entries.</summary>
 public static class Enemies
 {
-    public const string Humans = "Human enemies";
+    public const string Humans = "Human enemies", Lost = "The Lost";
+    /// <summary>Categories of people found by what they wear (outfit parts are named and sorted like clothes).</summary>
+    public static bool IsHuman(string category) => category is Humans or Lost;
     public const string Bosses = "Bosses", Marked = "Legendary & bounty enemies";
 
     // the lists live in rules.json (Rules.cs: EnemyRules says what each one is for). Notes kept from the code:
@@ -44,6 +46,8 @@ public static class Enemies
         string f = Path.GetFileNameWithoutExtension(model).ToLowerInvariant();
         string piece = f switch
         {
+            _ when f.StartsWith("pa_") && f.Contains("body") => "chest", // power armour torso
+            _ when f.Contains("jetpack") => "jetpack",
             _ when f.Contains("hood") || f.Contains("hate") || f.Contains("headgear") => "hood",
             _ when f.Contains("hatd") => "headpiece",
             _ when f.Contains("helmet") => "helmet",
@@ -61,6 +65,9 @@ public static class Enemies
             _ when f.Contains("outfit") || f.Contains("body") || f.Contains("robe") || f.StartsWith(folder) => "outfit",
             _ => f.Replace('_', ' '),
         };
+        // numbered power armour variants (pa_raider_body_2); PA lamps are left out (humanSkip: no geometry)
+        if (f.StartsWith("pa_") && System.Text.RegularExpressions.Regex.Match(f, @"_(\d)$") is { Success: true } nr)
+            piece += " " + nr.Groups[1].Value;
         string who = System.Text.RegularExpressions.Regex.IsMatch(f, @"(^f_|_f$|_f_|female|^foutfit)") ? " (female)"
                    : System.Text.RegularExpressions.Regex.IsMatch(f, @"(^m_|_m$|_m_|male|^moutfit)") ? " (male)" : "";
         return $"{outfit} - {piece}{who}{(f.Contains("facebones") ? ", face fit" : "")}";
@@ -186,6 +193,11 @@ public static class Enemies
                 boss.Detail = boss.Models.Count == 1 ? Tr("own model") : Tf("{0} models", boss.Models.Count);
                 continue;
             }
+            // head parts no armour record lists (super mutant heads): from the rules, never the beam. Never FaceGen faces
+            // (facegendata\facegeom): a glow copy added there crashed the game (2026-12-07, fast travel to a Burning
+            // Springs Head Hunt) - the engine matches those shapes to the NPC's head parts by name
+            foreach (var m in R.SpeciesModels.Where(s => s.Name == name).SelectMany(s => s.Models).Select(Norm))
+                if (!m.Contains(@"\facegendata\") && !models.Contains(m) && exists(m)) models.Add(m);
             var e = new Entry { Id = $"enemy:{cat.ToLowerInvariant()}:{name.ToLowerInvariant()}", Category = cat, Name = name, Models = models, ItemNames = new() { name } };
             e.BeamModels = body.Count > 0 ? body : new HashSet<string> { models[0] };
             e.Detail = models.Count == 1 ? Tr("1 model") : Tf("{0} models (body and outfits)", models.Count);
@@ -295,10 +307,11 @@ public static class Enemies
         }
         // the robot whose set a shared part comes from is linked too
         foreach (var x in robotEntries.Where(x => x.Models.Any(linked.Contains))) x.LinkParts = true;
-        // the preview shows a robot whole (user 2026-12-01: "not a single part"): a standard set on its posed skeleton
+        // the preview shows a robot whole (user 2026-12-01: "not a single part"): a standard set on its posed skeleton;
+        // other creatures too (a super mutant's body has no head: body + head, eyes, mouth)
         foreach (var rp in R.RobotPreview)
         {
-            if (cats["Robots"].Entries.FirstOrDefault(x => x.Name == rp.Robot) is not Entry r) continue;
+            if (cats.Values.SelectMany(c => c.Entries).FirstOrDefault(x => x.Name == rp.Robot) is not Entry r) continue;
             // "model#1" = another copy of that part (Mr. Handy's arms): kept when the model itself is one of the robot's
             var set = rp.Models.Select(m => m.ToLowerInvariant().Replace('/', '\\')).Where(m => r.Models.Contains(m.Split('#')[0])).Distinct().ToList();
             if (set.Count < 2) continue;
@@ -329,20 +342,29 @@ public static class Enemies
         var humans = new Category
         {
             Name = Humans, Section = "ENEMIES",
-            Description = Tr("Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry)."),
+            Description = Tr("Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry)."),
+            DefaultStyle = new Style { GlowFill = true, GlowColor = Palette.Humans.Hex, BeamColor = Palette.Humans.Hex, BeamLength = 1400 },
+        };
+        var lost = new Category
+        {
+            Name = Lost, Section = "ENEMIES",
+            Description = Tr("The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too."),
             DefaultStyle = new Style { GlowFill = true, GlowColor = Palette.Humans.Hex, BeamColor = Palette.Humans.Hex, BeamLength = 1400 },
         };
         var allMeshes = gameFiles.Where(p => p.StartsWith(@"meshes\") && p.EndsWith(".nif")).Select(p => p[7..]).ToList();
-        foreach (var (name, folders, beam, note) in HumanGroups)
+        foreach (var g in HumanGroups)
         {
+            var (name, folders, beam, note) = g;
+            var into = g.Category == Lost ? lost : humans;
             var files = allMeshes.Where(f => folders.Any(f.StartsWith) && !NotBody.IsMatch(f) && !HumanSkip.IsMatch(Path.GetFileName(f)) && exists(f))
                                  .Distinct().OrderBy(f => f).ToList();
             if (files.Count == 0) continue;
             var beamRx = beam.Length > 0 ? Rules.Rx(beam) : null;
             var body = files.Where(f => beamRx?.IsMatch(Path.GetFileName(f)) ?? !HumanNoBeam.IsMatch(Path.GetFileName(f))).ToHashSet();
-            humans.Entries.Add(new Entry
+            into.Entries.Add(new Entry
             {
-                Id = "human:" + name.ToLowerInvariant(), Category = Humans, Name = name, Models = files, ItemNames = new() { name },
+                // ids stay "human:" for the Lost too (saved setups)
+                Id = "human:" + name.ToLowerInvariant(), Category = into.Name, Name = name, Models = files, ItemNames = new() { name },
                 BeamModels = body.Count > 0 ? body : new HashSet<string> { files[0] },
                 PartNames = files.ToDictionary(f => f, HumanPartName),
                 Detail = Tf("{0} models - {1}", files.Count, note),
@@ -350,13 +372,14 @@ public static class Enemies
         }
 
         // creature models are animated (skinned): the game drops the icon's camera-facing node there
-        foreach (var e in cats.Values.SelectMany(c => c.Entries).Concat(bosses.Entries).Concat(humans.Entries)) e.NoIcon = true;
+        foreach (var e in cats.Values.SelectMany(c => c.Entries).Concat(bosses.Entries).Concat(humans.Entries).Concat(lost.Entries)) e.NoIcon = true;
 
         var result = new List<Category>();
         marked.Section = "ENEMIES";
         if (marked.Entries.Count > 0) result.Add(marked);
         result.Add(bosses);
         if (humans.Entries.Count > 0) result.Add(humans);
+        if (lost.Entries.Count > 0) result.Add(lost);
         result.AddRange(cats.Values.Where(c => c.Entries.Count > 0));
         return result;
     }

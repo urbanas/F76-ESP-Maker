@@ -2225,7 +2225,7 @@ sealed class ModelView : UserControl
         // then the rest, biggest first
         var main = e.BeamModels?.FirstOrDefault(e.Models.Contains);
         // human enemies: by name, so an outfit's pieces stay together
-        var order = e.Category == Enemies.Humans
+        var order = Enemies.IsHuman(e.Category)
             ? e.Models.OrderBy(Label, StringComparer.OrdinalIgnoreCase)
             : e.Models.OrderByDescending(m => m == main).ThenByDescending(m => game.Find(@"meshes\" + m)?.Size ?? 0);
         foreach (var m in order.OrderByDescending(m => this.partLooks.ContainsKey(m))) // parts with their own look first

@@ -293,7 +293,9 @@
 "Hostile animals": "敵対的な動物",
 "House": "家",
 "Human enemies": "人間の敵",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "人間の敵はプレイヤーと同じ人間なので、彼らだけが身に着けているもの - 服と (ロストの場合は) 顔 - で見つけます。プレイヤーも同じ服を着られる場合はプレイヤーも光ります (項目ごとに記載)。",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "人間の敵はプレイヤーと同じ人間なので、彼らだけが身に着けているもの - 服 - で見つけます。プレイヤーも同じ服を着られる場合はプレイヤーも光ります (項目ごとに記載)。",
+"The Lost": "ロスト",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "スカイライン・バレーのロスト。顔と目、そして彼らだけが身に着けているもの - 焼けた Vault 63 のアーマーとストーム・パワーアーマー - で見つけます。ストーム・パワーアーマーを着たプレイヤーも光ります。",
 "Icon": "アイコン",
 "Icon above the item": "アイテムの上のアイコン",
 "Icon size (cm)": "アイコンのサイズ (cm)",
@@ -1396,5 +1398,14 @@
 "Icon on the map": "マップ上のアイコン",
 "Same as the category": "カテゴリと同じ",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "アイコンはズームインすると表示されます。場所がとても多いアイテムは普通の点のままです。",
-"Plain dot (no icon)": "普通の点 (アイコンなし)"
+"Plain dot (no icon)": "普通の点 (アイコンなし)",
+"Ring = random spawn: often something else there": "リング = ランダム出現: 別の物があることが多い",
+"random spawn: often something else": "ランダム出現: 別の物のことが多い",
+  "Place names (not on the game map)": "地名(ゲームのマップには出ません)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "ここだけの目印です: MOD の Pip-Boy マップには地名は書かれません。",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "ここで隠すだけです: MOD の Pip-Boy マップには常に凡例があります。",
+  "Random spawns": "ランダム出現",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "チェックを外すと、アイテムが必ずある場所だけを表示します(作成した Pip-Boy マップにも反映)。",
+  "random spawn: can be another item from \"{0}\"": "ランダム出現: 「{0}」の別のアイテムのこともある",
+"Map · {0}": "マップ · {0}"
 }

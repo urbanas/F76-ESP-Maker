@@ -51,7 +51,7 @@ public static class Palette
         Add(Hunters, "molerat", "wolf", "radrat", "radhog", "attackdog", "fevhound");
         Add(Docile, "radstag", "radtoad", "radturkey", "pheasant", "brahmin", "chicken", "rabbit", "squirrel", "fox", "frog",
             "opossum", "owl", "beaver");
-        Add(Humans, "lost", "rustkingdomraiders", "raiders", "gasmaskraiders", "bloodeaglemercs", "communists", "fanatics");
+        Add(Humans, "lost", "rustkingdomraiders", "raiders", "gasmaskraiders", "bloodeaglemercs", "communists", "fanatics", "raiderpowerarmour", "stormpowerarmour");
         Add(Cult, "cultists");
         Add(Overgrown, "moleminer", "overgrownpollinator", "overgrownthorn", "overgrowntank");
     }

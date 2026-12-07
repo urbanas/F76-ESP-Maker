@@ -145,6 +145,8 @@
       }
     ],
     "robotPreview": [
+      { "robot": "Super Mutant", "skeleton": "",
+        "models": [ "actors\\supermutant\\characterassets\\supermutantbody.nif", "actors\\supermutant\\characterassets\\supermutanthead.nif", "actors\\supermutant\\characterassets\\supermutanteyes.nif", "actors\\supermutant\\characterassets\\supermutantmouth.nif" ] },
       { "robot": "Sentry Bot", "skeleton": "actors\\createabot\\characterassets\\skeleton.hkx|actors\\createabot\\animations\\sentrybot\\idle.hkx|first",
         "models": [ "actors\\robot\\parts\\torsosentrybot.nif", "actors\\robot\\parts\\armleftsentrybot.nif", "actors\\robot\\parts\\armrightsentrybot.nif", "actors\\robot\\parts\\headsentrytype1.nif", "actors\\robot\\parts\\legssentrybot.nif", "actors\\robot\\parts\\sentryfrontarmor.nif", "actors\\robot\\parts\\sentrytoparmor.nif", "actors\\robot\\parts\\sentryleftlegarmor.nif", "actors\\robot\\parts\\sentryrearlegarmor.nif", "actors\\robot\\parts\\sentryrightlegarmor.nif", "actors\\robot\\parts\\handrightcannon.nif", "actors\\robot\\parts\\handleftmachinegun.nif", "actors\\robot\\parts\\sentryleftshoulderclustergrenadelauncher.nif", "actors\\robot\\parts\\sentryrightshoulderclustergrenadelauncher.nif", "actors\\robot\\parts\\armleftsentryarmor.nif", "actors\\robot\\parts\\armrightsentryarmor.nif", "actors\\robot\\parts\\headsentrytype1armor.nif" ] },
       { "robot": "Assaultron", "skeleton": "actors\\createabot\\characterassets\\skeleton.hkx|actors\\createabot\\animations\\assaultron\\combatidle.hkx|first",
@@ -179,6 +181,18 @@
     "sharedRobotParts": [{"robot": "Sentry Bot", "parts": ["armleftsentrybot", "armrightsentrybot", "armleftsentryarmor", "armrightsentryarmor", "headsentrytype1", "headsentrytype1armor", "sentryfrontarmor", "sentrytoparmor", "sentryleftshoulderclustergrenadelauncher", "sentryrightshoulderclustergrenadelauncher", "robots_handleftautomaticlaser", "robots_handrightautomaticlaser", "armleftassaultron", "armleftrobobrain", "armrightassaultron", "armrightrobobrain", "handleftprotectronarmor", "handleftprotectronclaw", "handrightprotectronarmor", "handrightprotectronclaw", "sawhand", "headrobobrain", "legsrobobrain", "waistarmorrobobrain", "armleftprotectron", "armleftprotectronrusty1", "armrightprotectron", "armrightprotectronrusty01", "handleftprotectronarmormelee", "handrightprotectronarmormelee", "headprotectron", "legleftarmorprotectronlow", "legleftarmorprotectronlowrusty01", "legleftarmorprotectronupper", "legleftarmorprotectronupperrusty01", "legrightarmorprotectronlow", "legrightarmorprotectronlowrusty01", "legrightarmorprotectronupper", "legrightarmorprotectronupperrusty01", "legsprotectron", "robots_handleftflamergun", "robots_handleftlightninggun", "robots_handrightflamergun", "robots_handrightlightninggun", "handleftcannon", "handleftmachinegun", "handrightcannon", "handrightmachinegun", "headpioneer"]}, {"robot": "Robobrain", "parts": ["armleftsentrybot", "armrightsentrybot", "armleftsentryarmor", "armrightsentryarmor", "headsentrytype1", "sentryfrontarmor", "sentrytoparmor", "armleftprotectronarmor", "armrightprotectronarmor", "handleftprotectronclaw", "headprotectron", "headsentrytype1armor", "legleftarmorprotectronlow", "legleftarmorprotectronupper", "legrightarmorprotectronlow", "legrightarmorprotectronupper", "legsprotectron", "armleftprotectron", "armleftprotectronrusty1", "armrightprotectron", "armrightprotectronrusty01", "handleftprotectronarmormelee", "handrightprotectronarmormelee", "handrightprotectronclaw", "legleftarmorprotectronlowrusty01", "legleftarmorprotectronupperrusty01", "legrightarmorprotectronlowrusty01", "legrightarmorprotectronupperrusty01", "headpam", "robots_handleftlightninggun", "robots_handrightlightninggun", "chargen_partyhat", "handleftcannon", "handleftmachinegun", "headpioneer"]}, {"robot": "Protectron", "parts": ["armleftsentryarmor", "armrightsentryarmor", "headsentrytype1armor", "sentryfrontarmor", "sentrytoparmor", "robots_handrightautomaticlaser", "armleftassaultronarmor", "armrightassaultronarmor", "dlc01_armleftassaultron", "dlc01_armleftsentrybot", "dlc01_armrightassaultron", "dlc01_armrightsentrybot", "dlc01_handleftassaultronblade", "dlc01_handrightassaultronblade", "legsrobobrain", "waistarmorrobobrain", "legleftarmorassaultronupper", "legrightarmorassaultronupper", "armleftassaultron", "armrightassaultron", "handleftassaultronclaw", "handrightassaultronclaw", "headarmorassaultron", "headassaultron", "legsassaultron", "robots_handleftaxemod", "robots_handleftflamergun", "robots_handleftlaserscattered", "robots_handleftlightninggun", "robots_handleftsawmod", "robots_handrightaxemod", "robots_handrightflamergun", "robots_handrighthookmod", "robots_handrightlaserscattered", "robots_handrightlightninggun", "robots_handrightsawmod", "handleftcannon", "handleftmachinegun", "handrightcannon", "handrightmachinegun", "headpioneer", "santahatbeard", "tyroleanhat"]}, {"robot": "Mr. Handy", "parts": ["armrightsentryarmor", "armleftprotectronarmor", "armleftrobobrain", "armrightprotectronarmor", "armrightrobobrain", "dlc01_armleftprotectron", "dlc01_armleftsentrybot", "dlc01_armrightprotectron", "dlc01_armrightsentrybot", "dlc01_handleftprotectronarmor", "dlc01_handrightprotectronarmor", "dlc01_handrightprotectronclaw", "legleftarmorprotectronlow", "legleftarmorprotectronupper", "legrightarmorprotectronlow", "legrightarmorprotectronupper", "legsprotectron", "armleftprotectron", "armleftprotectronrusty1", "armrightprotectron", "armrightprotectronrusty01", "handleftprotectronarmor", "handleftprotectronarmormelee", "handleftprotectronclaw", "handrightprotectronarmor", "handrightprotectronarmormelee", "handrightprotectronclaw", "legleftarmorprotectronlowrusty01", "legleftarmorprotectronupperrusty01", "legrightarmorprotectronlowrusty01", "legrightarmorprotectronupperrusty01", "robots_handleftbattonmod", "robots_handleftlightninggun", "robots_handrightlightninggun", "chargen_partyhat", "cowboyhat", "drillsergeanthat", "handrightmachinegun", "modtorsofloattype1ar1a", "modtorsofloattype1ar1c", "policehat", "scouthat", "strawbuckethat", "tophat", "witchhat"]}, {"robot": "Assaultron", "parts": ["dlc01_handrightprotectrondefib", "handrightprotectronclaw", "legssentrybot", "sentryleftlegarmor", "sentryrearlegarmor", "sentryrightlegarmor", "armleftprotectron", "armleftprotectronarmor", "armleftprotectronarmorrusty01", "armleftprotectronrusty1", "armrightprotectron", "armrightprotectronarmor", "armrightprotectronarmorrusty01", "armrightprotectronrusty01", "handleftprotectronarmormelee", "handleftprotectronclaw", "handrightprotectronarmormelee", "headprotectron", "legleftarmorprotectronlow", "legleftarmorprotectronlowrusty01", "legleftarmorprotectronupper", "legleftarmorprotectronupperrusty01", "legrightarmorprotectronlow", "legrightarmorprotectronlowrusty01", "legrightarmorprotectronupper", "legrightarmorprotectronupperrusty01", "legsprotectron", "handleftshishkebab", "handrightshishkebab", "robots_handleftlightninggun", "robots_handleftnozzlemod", "robots_handrightlaserscattered", "frontarmordecalpam", "handleftcannon", "handleftmachinegun", "handrightcannon", "handrightmachinegun", "headpioneer"]}, {"robot": "Liberator", "parts": ["actors\\pioneer\\characterassets\\pioneershell.nif"]}, {"robot": "Bubble Turret", "parts": ["actors\\turret\\characterassets\\bubbleturretmod_ballisticsingle.nif", "actors\\turret\\characterassets\\bubbleturretmod_ballistic3shot.nif", "actors\\turret\\characterassets\\bubbleturretmod_lasersingle.nif", "actors\\turret\\characterassets\\bubbleturretmod_laser6shot.nif"]}],
     "bossEvents": [
       {"boss": "Scorchbeast Queen", "event": "Scorched Earth", "at": ""}
+    ],
+    "speciesModels": [
+      {
+        "name": "Super Mutant",
+        "models": [
+          "actors\\supermutant\\characterassets\\supermutanthead.nif",
+          "actors\\supermutant\\characterassets\\supermutantheadstrong.nif",
+          "actors\\supermutant\\characterassets\\supermutanteyes.nif",
+          "actors\\supermutant\\characterassets\\supermutantmouth.nif",
+          "actors\\supermutant\\characterassets\\supermutant_brawlerglowingeyes.nif"
+        ]
+      }
     ],
     "bossModels": [
       {
@@ -326,7 +340,8 @@
           "clothes\\vaultsuitburntlost\\"
         ],
         "beam": "eyes\\.nif$",
-        "note": "faces, eyes and Lost-only armour"
+        "note": "faces, eyes and Lost-only armour",
+        "category": "The Lost"
       },
       {
         "name": "Rust Kingdom raiders",
@@ -390,6 +405,23 @@
         ],
         "beam": "",
         "note": "players wearing these outfits glow too"
+      },
+      {
+        "name": "Raider power armour",
+        "folders": [
+          "actors\\powerarmor\\characterassets\\mods\\pa_raider_"
+        ],
+        "beam": "^pa_raider_body",
+        "note": "players in this power armour glow too"
+      },
+      {
+        "name": "Storm power armour",
+        "folders": [
+          "actors\\powerarmor\\vaultpa\\"
+        ],
+        "beam": "^vaultpa_torso",
+        "note": "players in this power armour glow too",
+        "category": "The Lost"
       }
     ],
     "outfitNames": {
@@ -407,9 +439,11 @@
       "gasmaskraider": "Gas-mask raider",
       "bloodeaglemerc_charmer": "Blood Eagle merc",
       "fanaticspa": "Fanatic power armour",
+      "mods": "Raider power armour",
+      "vaultpa": "Storm power armour",
       "storm_lost": "Lost face"
     },
-    "humanSkip": "(go\\.nif$|_go_|^go_|1st|_fp\\.nif$|_1p\\.nif$)",
+    "humanSkip": "(go\\.nif$|_go_|^go_|1st|_fp\\.nif$|_1p\\.nif$|^pa_.*(head|helmet)lamp)",
     "humanNoBeam": "(helmet|hat|glove|hood|mask|eye|mouth|facebones|arm|leg|scarf|bag)",
     "locationNpc": "^LC\\d+_"
   },
@@ -1354,6 +1388,7 @@
   },
   "partNames": {
     "extraWords": [
+      "strong",
       "body",
       "head",
       "mask",

@@ -293,7 +293,9 @@
 "Hostile animals": "Feindliche Tiere",
 "House": "Haus",
 "Human enemies": "Menschliche Gegner",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "Menschliche Gegner sind Menschen wie Spieler, also werden sie an dem erkannt, was nur sie tragen – ihre Outfits und (bei den Verlorenen) ihre Gesichter. Wo Spieler dasselbe Outfit tragen können, leuchten sie auch (pro Eintrag vermerkt).",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "Menschliche Gegner sind Menschen wie Spieler, also werden sie an dem erkannt, was nur sie tragen – ihre Outfits. Wo Spieler dasselbe Outfit tragen können, leuchten sie auch (pro Eintrag vermerkt).",
+"The Lost": "Die Verlorenen",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "Die Verlorenen aus Skyline Valley, erkannt an Gesicht und Augen und an dem, was nur sie tragen – der verbrannten Vault-63-Rüstung und der Sturm-Powerrüstung. Spieler in Sturm-Powerrüstung leuchten auch.",
 "Icon": "Symbol",
 "Icon above the item": "Symbol über dem Gegenstand",
 "Icon size (cm)": "Symbolgröße (cm)",
@@ -1397,5 +1399,14 @@
 "Icon on the map": "Symbol auf der Karte",
 "Same as the category": "Wie die Kategorie",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "Symbole erscheinen beim Hineinzoomen; Gegenstände mit sehr vielen Fundorten bleiben einfache Punkte.",
-"Plain dot (no icon)": "Einfacher Punkt (kein Symbol)"
+"Plain dot (no icon)": "Einfacher Punkt (kein Symbol)",
+"Ring = random spawn: often something else there": "Ring = zufälliger Spawn: oft liegt dort etwas anderes",
+"random spawn: often something else": "zufälliger Spawn: oft etwas anderes",
+  "Place names (not on the game map)": "Ortsnamen (nicht auf der Spielkarte)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "Nur hier, zur Orientierung: Die Pip-Boy-Karte in deiner Mod hat keine Ortsnamen.",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "Blendet sie nur hier aus: Die Pip-Boy-Karte in deiner Mod hat immer die Legende.",
+  "Random spawns": "Zufällige Spawns",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Haken entfernen, um nur die Stellen zu zeigen, an denen das Item immer ist - auch auf der gebauten Pip-Boy-Karte.",
+  "random spawn: can be another item from \"{0}\"": "zufälliger Spawn: kann ein anderes Teil aus \"{0}\" sein",
+"Map · {0}": "Karte · {0}"
 }

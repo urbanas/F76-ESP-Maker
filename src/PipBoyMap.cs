@@ -34,14 +34,15 @@ static class PipBoyMap
             foreach (var it in items.OrderBy(icons.Contains))
             {
                 using var fill = new SolidBrush(it.Colour);
-                foreach (var p in it.Pins)
+                foreach (var p in it.Pins.OrderBy(s => !s.Maybe)) // sure pins on top of random ones
                 {
                     var (u, v) = WorldSpots.ToMap(p.X, p.Y);
                     MapView.Pin(g, fill, dark, u * paper.Width, v * paper.Height, icons.Contains(it) ? ri : r, WorldSpots.Shape(p), IconOf(it));
                 }
             }
             // on top: many picks (all plants) have spots even under the banner, and the legend must stay readable
-            Legend(g, k, items.Select(i => (i.Name, i.Colour, i.Category, IconOf(i))).ToList(), items.Any(i => i.Pins.Any(p => p.Event >= 0)));
+            Legend(g, k, items.Select(i => (i.Name, i.Colour, i.Category, IconOf(i))).ToList(), items.Any(i => i.Pins.Any(p => p.Event >= 0)),
+                   items.Any(i => i.Pins.Any(p => p.Maybe)));
         }
         return bmp;
     }
@@ -49,11 +50,11 @@ static class PipBoyMap
     /// <summary>What each colour is, on the paper's bottom-left (the "America!" banner and Vault-Tec sign - artwork,
     /// almost no spots there). One row per item while they fit (2 columns), else one row per colour with the names
     /// joined; past that "+N more colours".</summary>
-    public static void Legend(Graphics g, float k, List<(string Name, Color Colour, string Category, string Icon)> items, bool events = false)
+    public static void Legend(Graphics g, float k, List<(string Name, Color Colour, string Category, string Icon)> items, bool events = false, bool random = false)
     {
         if (items.Count == 0) return;
         var box = new RectangleF(190 * k, 3290 * k, 1340 * k, 620 * k);
-        float pad = 22 * k, rowH = 40 * k, head = 52 * k, foot = (events ? 88 : 44) * k;
+        float pad = 22 * k, rowH = 40 * k, head = 52 * k, foot = (1 + (events ? 1 : 0) + (random ? 1 : 0)) * 44 * k;
         int perCol = (int)((box.Height - 2 * pad - head - foot) / rowH), cap = perCol * 2;
         // rows: (colour, text, inside-square sample)
         var rows = new List<(Color C, string T, string Icon)>();
@@ -108,6 +109,7 @@ static class PipBoyMap
         float fy = box.Bottom - pad - foot, lineH = 44 * k;
         var shapes = new List<(int Shape, string Text)> { (1, Tr("Square = inside a building (marked at its entrance)")) };
         if (events) shapes.Add((2, Tr("Diamond = only during an event (the event's place)")));
+        if (random) shapes.Add((WorldSpots.RandomShape, Tr("Ring = random spawn: often something else there")));
         using var sample = new SolidBrush(Color.FromArgb(240, 230, 200));
         foreach (var (shape, text) in shapes)
         {

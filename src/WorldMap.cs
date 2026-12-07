@@ -11,7 +11,7 @@ namespace ItemFinder;
 public sealed class WorldSpots
 {
     public const uint Appalachia = 0x25DA15;
-    const int CacheVersion = 7; // 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic
+    const int CacheVersion = 8; // 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic; 8: interiors placed by name
     /// <summary>A creature spawn counts for its races only when it gives at most this many (else a generic spawn).</summary>
     const int MaxKinds = 20; // (2: Mothman 33, Super Mutant 73; 20: 460, 75; 40: Super Mutant 990, Deathclaw 939 - "random enemy" points)
     /// <summary>World units at the edges of the Pip-Boy paper map texture (papermap_city_d.dds, 4096 px). Not in the
@@ -21,8 +21,10 @@ public sealed class WorldSpots
     const float Cell = 4096;
 
     /// <summary>One pin: where on the map, the building it is inside (index into Insides; -1 = outdoors) and the
-    /// event that brings it there (index into Events; -1 = always there).</summary>
-    public readonly record struct Spot(float X, float Y, int Inside, int Event = -1);
+    /// event that brings it there (index into Events; -1 = always there). Maybe = a random spawn spot: its spawn list
+    /// can give other items too (the server picks one), so the item is often not there (Dandy Boy Apples: 6 placed,
+    /// ~1,200 random packaged-food spots - user 2026-12-07). Set by <see cref="For"/>, not cached.</summary>
+    public readonly record struct Spot(float X, float Y, int Inside, int Event = -1, bool Maybe = false);
     /// <summary>An event that brings a boss: its name, and Crash = the boss is a rare "party crasher" there.</summary>
     public readonly record struct EventSpot(string Name, bool Crash);
     public readonly record struct Marker(float X, float Y, string Name, bool Region);
@@ -38,12 +40,27 @@ public sealed class WorldSpots
     /// <summary>Enemy spots that can be any of many kinds: mostly the generic "LvlMain*" actors (~2,500; Helvetia's
     /// Scorched...) whose faction the server picks at run time (no location in the files says which). One map item.</summary>
     public List<Spot> Generic { get; } = new();
+    /// <summary>Dev (`--mapspots "*zero"`): per race, how many generic spots could give it. Only right after a fresh
+    /// read of the ESM (not cached).</summary>
+    public Dictionary<uint, int> GenericByRace { get; } = new();
+    /// <summary>Dev, the same: per placed base, why placements got no pin ("world X", "no way in: cell", "off the map").</summary>
+    public Dictionary<uint, Dictionary<string, int>> Dropped { get; } = new();
+    internal void Drop(uint b, string why)
+    {
+        var d = Dropped.TryGetValue(b, out var x) ? x : Dropped[b] = new();
+        d[why] = d.GetValueOrDefault(why) + 1;
+    }
+    /// <summary>Dev, the same: interiors with no door path that got a place by their name (cell name: what it took).</summary>
+    public Dictionary<string, string> ByName { get; } = new();
     public const string GenericId = "map:generic-enemies";
     public static readonly Color GenericColour = Color.FromArgb(255, 112, 67);
     /// <summary>The Map page's (and the build's) item for <see cref="Generic"/>: not in any category (nothing to glow).</summary>
     public static Entry GenericEntry() => new() { Id = GenericId, Category = "Generic enemies", Name = Tr("Generic enemy spots") };
-    /// <summary>The pin's shape: 2 diamond = brought by an event, 1 square = inside a building, 0 dot.</summary>
-    public static int Shape(Spot p) => p.Event >= 0 ? 2 : p.Inside >= 0 ? 1 : 0;
+    /// <summary>The pin's shape: 2 diamond = brought by an event, 1 square = inside a building, 0 dot;
+    /// + <see cref="RandomShape"/> = drawn hollow (a random spawn, <see cref="Spot.Maybe"/>).</summary>
+    public static int Shape(Spot p) => (p.Event >= 0 ? 2 : p.Inside >= 0 ? 1 : 0) | (p.Maybe ? RandomShape : 0);
+    /// <summary>Shape flag: a random spawn spot (hollow pin). Shape &amp; 3 = dot / square / diamond.</summary>
+    public const int RandomShape = 4;
     /// <summary>What the hover adds to the name: the event ("event: X" / "may crash the event X") or the building.</summary>
     public string Note(Spot p)
     {
@@ -61,6 +78,8 @@ public sealed class WorldSpots
     Dictionary<string, List<uint>>? byModel;
     Dictionary<string, List<uint>>? racesByModel;
     Dictionary<uint, List<uint>>? listsGiving;
+    /// <summary>Placed spawn list -> every item it can give (nested lists followed; filled with listsGiving).</summary>
+    readonly Dictionary<uint, HashSet<uint>> listGives = new();
 
     static string CachePath => AppPaths.File("world-spots.bin");
     static WorldSpots? loaded;
@@ -242,6 +261,47 @@ public sealed class WorldSpots
             }
             return entrance[cell] = found;
         }
+        // no door path (Vault 63's sectors and Vault 76 are reached by elevator / load screen): the entrance of a
+        // reachable interior, or the map marker, of the same name - or of a shorter form of it ("Vault 63 Sector 2"
+        // -> "Vault 63"), down to two words. Not shelters (their name is a real place they are not at), not "... OLD"
+        // leftover cells.
+        var reachableByName = new Dictionary<string, (float X, float Y)>(StringComparer.OrdinalIgnoreCase);
+        var markerByName = new Dictionary<string, (float X, float Y)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in ws.Markers.Where(m => !m.Region)) markerByName.TryAdd(m.Name, (m.X, m.Y));
+        bool reachableDone = false;
+        var wayOf = new Dictionary<uint, (float X, float Y)?>();
+        (float X, float Y)? Way(uint cell)
+        {
+            if (Entrance(cell) is { } e) return e;
+            if (wayOf.TryGetValue(cell, out var known)) return known;
+            if (!reachableDone)
+            {
+                reachableDone = true;
+                // a name used at places far apart ("Diner Basement") says nothing: left out
+                var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (c, n) in cells)
+                    if (n.Length > 0 && Entrance(c) is { } ce)
+                    {
+                        if (!reachableByName.TryGetValue(n, out var had)) reachableByName[n] = ce;
+                        else if (Math.Abs(had.X - ce.X) + Math.Abs(had.Y - ce.Y) > 20000) shared.Add(n);
+                    }
+                foreach (var n in shared) reachableByName.Remove(n);
+            }
+            (float X, float Y)? found = null;
+            var name = cells.GetValueOrDefault(cell) ?? "";
+            if (name.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(name, @"Shelter|\bOLD\b"))
+            {
+                var words = name.Split(new[] { ' ', '-', ':', ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                for (int n = words.Count; n >= 2 && found == null; n--)
+                {
+                    var key = string.Join(" ", words.Take(n));
+                    var exact = n == words.Count ? name : key;
+                    if (reachableByName.TryGetValue(exact, out var r) || reachableByName.TryGetValue(key, out r)) { found = r; ws.ByName[name] = "interior " + key; }
+                    else if (markerByName.TryGetValue(exact, out var m) || markerByName.TryGetValue(key, out m)) { found = m; ws.ByName[name] = "marker " + key; }
+                }
+            }
+            return wayOf[cell] = found;
+        }
 
         var insideIndex = new Dictionary<string, int>();
         var dedupe = new HashSet<(uint, int, int, int)>();
@@ -251,13 +311,14 @@ public sealed class WorldSpots
             int inside = -1;
             if (world == 0)
             {
-                if (Entrance(cell) is not { } e) continue;
+                if (Way(cell) is not { } e) { ws.Drop(b, "no way in: " + (cells.GetValueOrDefault(cell) is { Length: > 0 } cn ? cn : $"cell {cell:X8}")); continue; }
                 (px, py) = e;
                 var name = cells.GetValueOrDefault(cell) ?? "";
                 if (!insideIndex.TryGetValue(name, out inside)) { inside = insideIndex[name] = ws.Insides.Count; ws.Insides.Add(name); }
             }
-            else if (world != Appalachia) continue;
-            if (!InPlay(px, py) || !dedupe.Add((b, (int)px, (int)py, inside))) continue;
+            else if (world != Appalachia) { ws.Drop(b, $"world {world:X8}"); continue; }
+            if (!InPlay(px, py)) { ws.Drop(b, "off the map"); continue; }
+            if (!dedupe.Add((b, (int)px, (int)py, inside))) continue;
             (ws.ByBase.TryGetValue(b, out var l) ? l : ws.ByBase[b] = new()).Add(new(px, py, inside));
         }
 
@@ -281,7 +342,12 @@ public sealed class WorldSpots
             // a spot that can give any of many creatures ("random animal / cryptid / mutant") says little about one
             // kind: a Mothman came out at ~3,000 spots. Only spots of up to MaxKinds races count.
             var races = Races(b, 0);
-            if (races.Count > MaxKinds) { ws.Generic.AddRange(spots); continue; }
+            if (races.Count > MaxKinds)
+            {
+                ws.Generic.AddRange(spots);
+                foreach (var race in races) ws.GenericByRace[race] = ws.GenericByRace.GetValueOrDefault(race) + spots.Count;
+                continue;
+            }
             foreach (var race in races)
             {
                 var l = ws.ByRace.TryGetValue(race, out var x) ? x : ws.ByRace[race] = new();
@@ -307,7 +373,7 @@ public sealed class WorldSpots
             int inside = -1;
             if (at.World == 0)
             {
-                if (Entrance(at.CellId) is not { } e) continue;
+                if (Way(at.CellId) is not { } e) continue;
                 (px, py) = e;
                 var name = cells.GetValueOrDefault(at.CellId) ?? "";
                 if (!insideIndex.TryGetValue(name, out inside)) { inside = insideIndex[name] = ws.Insides.Count; ws.Insides.Add(name); }
@@ -335,25 +401,87 @@ public sealed class WorldSpots
     }
 
     /// <summary>Every pin of an entry: placements of anything using one of its models, and the spawn spots (placed
-    /// leveled lists) that can give one of those. Pins at the same place count once.</summary>
-    public List<Spot> For(Entry e, GameIndex idx)
+    /// leveled lists) that can give one of those. Pins at the same place count once. A spawn spot whose list can give
+    /// anything else is <see cref="Spot.Maybe"/>.</summary>
+    public List<Spot> For(Entry e, GameIndex idx) => For(e, idx, null);
+
+    /// <summary>The pins of a map row of several entries (<see cref="MapItem"/>: every bobblehead): a spawn list
+    /// that gives only the row's items is a sure spot for the row, though random for each of them.</summary>
+    public List<Spot> For(IReadOnlyCollection<Entry> es, GameIndex idx)
+    {
+        if (es.Count == 1) return For(es.First(), idx);
+        byModel ??= BuildByModel(idx);
+        var all = es.SelectMany(e => e.Models).SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).ToHashSet();
+        var pins = es.SelectMany(e => For(e, idx, all)).ToHashSet();
+        pins.RemoveWhere(p => p.Maybe && pins.Contains(p with { Maybe = false }));
+        return pins.ToList();
+    }
+
+    /// <summary>The pins without the random spawn spots when <paramref name="sureOnly"/> (<see cref="Project.MapNoRandom"/>).</summary>
+    public static List<Spot> Sure(List<Spot> pins, bool sureOnly) => sureOnly ? pins.Where(p => !p.Maybe).ToList() : pins;
+
+    /// <summary>Builds the model / spawn-list / race lookups now (in the background at start-up), not on the first
+    /// item's pins on the UI thread.</summary>
+    public void Warm(GameIndex idx)
+    {
+        byModel ??= BuildByModel(idx);
+        listsGiving ??= BuildListsGiving(idx);
+        racesByModel ??= BuildRacesByModel(idx);
+    }
+
+    /// <summary>What else the random spawns of these entries can give (form ids; not the entries' own items).</summary>
+    public HashSet<uint> RandomOthers(IEnumerable<Entry> es, GameIndex idx)
+    {
+        byModel ??= BuildByModel(idx);
+        listsGiving ??= BuildListsGiving(idx);
+        var fids = es.SelectMany(e => e.Models).SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).ToHashSet();
+        var others = new HashSet<uint>();
+        foreach (var fid in fids)
+            foreach (var list in listsGiving.GetValueOrDefault(fid) ?? new())
+                if (ByBase.ContainsKey(list) && listGives.TryGetValue(list, out var gives)) others.UnionWith(gives);
+        others.ExceptWith(fids);
+        return others;
+    }
+
+    /// <summary>The form ids of an entry's items (its models' records).</summary>
+    public HashSet<uint> FormIds(Entry e, GameIndex idx)
+    {
+        byModel ??= BuildByModel(idx);
+        return e.Models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).ToHashSet();
+    }
+
+    /// <param name="same">The items that count as this one for <see cref="Spot.Maybe"/> (null: the entry's own).</param>
+    List<Spot> For(Entry e, GameIndex idx, HashSet<uint>? same)
     {
         if (e.Id == GenericId) return Generic;
         byModel ??= BuildByModel(idx);
         listsGiving ??= BuildListsGiving(idx);
         var pins = new HashSet<Spot>();
-        foreach (var fid in e.Models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).Distinct())
+        var fids = e.Models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).ToHashSet();
+        same ??= fids;
+        foreach (var fid in fids)
         {
             if (ByBase.TryGetValue(fid, out var own)) pins.UnionWith(own);
             foreach (var list in listsGiving.GetValueOrDefault(fid) ?? new())
-                if (ByBase.TryGetValue(list, out var spawn)) pins.UnionWith(spawn);
+                if (ByBase.TryGetValue(list, out var spawn))
+                {
+                    // a list that can also give something else (another food...) is a random spawn: hollow pins
+                    bool maybe = listGives.TryGetValue(list, out var gives) && gives.Any(g => !same.Contains(g));
+                    pins.UnionWith(maybe ? spawn.Select(s => s with { Maybe = true }) : spawn);
+                }
         }
+        // a spot that is both sure and random: the sure pin
+        pins.RemoveWhere(p => p.Maybe && pins.Contains(p with { Maybe = false }));
         // an enemy (a species or a boss): where its race spawns - the races whose body / outfit parts are its models
         if (e.Id.StartsWith("enemy:") || e.Id.StartsWith("boss:"))
         {
             racesByModel ??= BuildRacesByModel(idx);
             var own = e.Models.Select(Catalog.NormalizeModel).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var race in own.SelectMany(m => racesByModel.GetValueOrDefault(m) ?? new()).Distinct())
+            // robots are built from parts their races don't name (an Assaultron's ARMA has no model): no spots at all
+            // (user 2026-12-07) - their races by name too: every 3+ letter word of it in the race's EditorId
+            // (Assaultron -> AssaultronRace, Bubble Turret -> TurretBubbleRace, Mr. Handy -> HandyRace)
+            var robotRaces = e.Id.StartsWith("enemy:robots:") ? RobotRaces(e.Name, idx) : new List<uint>();
+            foreach (var race in own.SelectMany(m => racesByModel.GetValueOrDefault(m) ?? new()).Concat(robotRaces).Distinct())
             {
                 // a boss that is a skin of a common race (Wise Mothman = Mothman race) would get every one of that
                 // race's spots (460 - user 2026-12-05): skipped when another creature's body is of this race only
@@ -377,6 +505,16 @@ public sealed class WorldSpots
             pins.Add(a with { Event = ev });
         }
         return pins.ToList();
+    }
+
+    /// <summary>A robot's races by its name: every word of 3+ letters in the race's EditorId; not cut / test races.</summary>
+    static List<uint> RobotRaces(string name, GameIndex idx)
+    {
+        var words = System.Text.RegularExpressions.Regex.Matches(name.ToLowerInvariant(), "[a-z]{3,}").Select(m => m.Value).ToList();
+        if (words.Count == 0) return new();
+        return idx.Records.Where(r => r.Type == "RACE" && !System.Text.RegularExpressions.Regex.IsMatch(r.EditorId, "CUT|DONOTUSE|DUPLICATE|^zzz|test", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                                      && words.All(w => r.EditorId.Contains(w, StringComparison.OrdinalIgnoreCase)))
+                          .Select(r => r.FormId).ToList();
     }
 
     /// <summary>Model -> the races it is a body / outfit part of (ARMA records). Human races are left out: their
@@ -407,6 +545,16 @@ public sealed class WorldSpots
                     var l = d.TryGetValue(key, out var x) ? x : d[key] = new();
                     if (!l.Contains(r.FormId)) l.Add(r.FormId);
                 }
+        // weapons are put together from their default mods (receiver, barrel, grip...): those models are the weapon's,
+        // as in Catalog.Build - else weapon entries had no pin at all (Assault Rifle: 1,205 spots, 0 pins - 2026-12-07)
+        foreach (var w in idx.Records.Where(r => r.Type == "WEAP" && r.Parts != null))
+            foreach (var p in w.Parts!.Distinct())
+                if (idx.ById.TryGetValue(p, out var o) && o.Type == "OMOD" && o.Model.Length > 0)
+                {
+                    var key = Catalog.NormalizeModel(o.Model);
+                    var l = d.TryGetValue(key, out var x) ? x : d[key] = new();
+                    if (!l.Contains(w.FormId)) l.Add(w.FormId);
+                }
         return d;
     }
 
@@ -423,7 +571,11 @@ public sealed class WorldSpots
                 if (depth > 6 || !seen.Add(list) || !idx.ById.TryGetValue(list, out var l) || l.Parts == null) return;
                 foreach (var p in l.Parts.Distinct())
                     if (idx.ById.TryGetValue(p, out var x) && x.Type == "LVLI") Spread(p, depth + 1);
-                    else (d.TryGetValue(p, out var g) ? g : d[p] = new()).Add(top);
+                    else
+                    {
+                        (d.TryGetValue(p, out var g) ? g : d[p] = new()).Add(top);
+                        if (x != null) (listGives.TryGetValue(top, out var gv) ? gv : listGives[top] = new()).Add(p);
+                    }
             }
             Spread(top, 0);
         }

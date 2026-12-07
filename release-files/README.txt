@@ -83,8 +83,10 @@ list: a newer version replaces the old one and keeps its place. A red badge on t
 counts the mods with an update.
 Map (left bar, View -> Map, Ctrl+M): where the things you picked are found, on the game's Pip-Boy
 map. Wheel zooms, drag moves, point at a mark to see what it is. Square = inside a building (marked
-at its entrance), diamond = only during an event. Tick what to show; pick a category on the left
-to add items you didn't pick. Build & save can mark the same on your in-game Pip-Boy map, with a
+at its entrance), diamond = only during an event, ring = a random spawn (something else often
+spawns there; untick "Random spawns" to show only the sure spots). Place names are only on this
+screen, not on the game map. Tick what to show; pick a category on the left to add items you
+didn't pick. Build & save can mark the same on your in-game Pip-Boy map, with a
 legend. In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
 map, and "On your map" picks its dot colour and icon.
 File -> Settings (Ctrl+,): dark mode, language, output folder, online checks and more.

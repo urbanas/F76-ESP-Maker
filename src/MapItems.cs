@@ -28,6 +28,15 @@ sealed class MapItem
 
     public bool Shown(HashSet<string> on) => Entries.Any(e => on.Contains(e.Id));
 
+    /// <summary>Spots that are random spawns (<see cref="WorldSpots.Spot.Maybe"/>, hollow pins).</summary>
+    public int RandomPins => Pins.Count(p => p.Maybe);
+
+    /// <summary>A spot count with the random spawns apart, ○ = the ring pins: "106 + 1,200 ○", "418 ○", "106"
+    /// (user 2026-12-07: Dandy Boy Apples said 1,306, nearly all random food spots). A symbol, not a word: the
+    /// word cut the Map list's rows at the default width; the row tooltip says what a ring is.</summary>
+    public static string CountText(int all, int random) =>
+        random == 0 ? all.ToString("N0") : random == all ? $"{random:N0} ○" : $"{all - random:N0} + {random:N0} ○";
+
     /// <summary>The rows for these entries: entries with identical spots become one row.</summary>
     /// <summary>The category icon in its pins (<see cref="CatIcons"/> kind; "" = a plain dot). Items with more spots
     /// than <see cref="IconMax"/> (plants, junk) keep plain dots: hundreds of bigger icon pins would cover the map.</summary>
@@ -58,7 +67,12 @@ sealed class MapItem
         return set;
     }
 
-    public static List<MapItem> Make(IEnumerable<Entry> entries, Func<Entry, Color> colour, Func<Entry, List<WorldSpots.Spot>> pins, Func<Entry, string>? icon = null, Func<Entry, bool>? picked = null)
+    /// <param name="rowPins">A row of several entries: its pins (<see cref="WorldSpots.For(IReadOnlyCollection{Entry}, GameIndex)"/>:
+    /// a spawn that only picks among the row's items is sure for the row). Null: the first entry's.</param>
+    /// <param name="sureOnly">Leave the random spawn spots out (<see cref="Project.MapNoRandom"/>) - after grouping:
+    /// the 20 bobbleheads stay one row with its sure pins, though each alone has only random ones.</param>
+    public static List<MapItem> Make(IEnumerable<Entry> entries, Func<Entry, Color> colour, Func<Entry, List<WorldSpots.Spot>> pins, Func<Entry, string>? icon = null, Func<Entry, bool>? picked = null,
+                                     Func<List<Entry>, List<WorldSpots.Spot>>? rowPins = null, bool sureOnly = false)
     {
         var groups = new Dictionary<string, List<(Entry E, List<WorldSpots.Spot> P)>>();
         foreach (var e in entries.Where(e => e.Group == null).GroupBy(e => e.Id).Select(g => g.First()))
@@ -74,7 +88,8 @@ sealed class MapItem
             var first = g[0].E;
             var names = g.Select(x => x.E.Shown).Distinct().ToList();
             var cat = g.GroupBy(x => x.E.Category).OrderByDescending(c => c.Count()).First().Key;
-            var it = new MapItem { Entries = g.Select(x => x.E).ToList(), Pins = g[0].P, Colour = colour(first), Category = cat, Random = names.Count > 1,
+            var es = g.Select(x => x.E).ToList();
+            var it = new MapItem { Entries = es, Pins = WorldSpots.Sure(g.Count > 1 && rowPins != null ? rowPins(es) : g[0].P, sureOnly), Colour = colour(first), Category = cat, Random = names.Count > 1,
                                    IconPicked = picked?.Invoke(first) == true };
             // a picked icon always shows (user 2026-12-06); the category's only up to IconMax spots
             it.Icon = icon == null || g[0].P.Count == 0 ? "" : it.IconPicked || g[0].P.Count <= IconMax ? icon(first) : "";

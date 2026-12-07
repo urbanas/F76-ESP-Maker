@@ -14,7 +14,7 @@ Above the item you stack layers in any order: a beam into the sky, an arrow, a f
 
 The app speaks all 13 of the game's languages (**View → Language**). Item, enemy and category names come from your game's own text. The window text was translated with AI help, so some wording may be off; corrections are welcome.
 
-**Pip-Boy map:** the **Map** button shows where the things you picked are found, on the game's own Pip-Boy map: zoom, drag, point at a mark to see what it is (squares are inside buildings, diamonds only during events). Pins carry their category's icon, and each item can have its own dot colour and icon. **Build & save** can mark the same spots on your in-game Pip-Boy map, with a legend. In the look editor, **3D | Map** shows one item's spots and **+ Add to map** puts it on your map.
+**Pip-Boy map:** the **Map** button shows where the things you picked are found, on the game's own Pip-Boy map: zoom, drag, point at a mark to see what it is (squares are inside buildings, diamonds only during events, rings are random spawns - untick **Random spawns** to show only the sure spots). Pins carry their category's icon, and each item can have its own dot colour and icon. **Build & save** can mark the same spots on your in-game Pip-Boy map, with a legend. In the look editor, **3D | Map** shows one item's spots and **+ Add to map** puts it on your map.
 
 The 3D preview shows robots whole, standing in their idle pose, with every part in its own look. Parts that robots share are linked: colour one and it changes on every robot that uses it.
 

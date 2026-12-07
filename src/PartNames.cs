@@ -26,7 +26,7 @@ public static class PartNames
             var names = e.PartNames != null ? new Dictionary<string, string>(e.PartNames) : new();
             var added = new List<string>();
             // human enemies: the game's apparel names where there are some (their folder-based names are a fallback)
-            if (e.Category == Enemies.Humans)
+            if (Enemies.IsHuman(e.Category))
                 foreach (var m in e.Models.Where(m => GameName(m) != null)) names.Remove(m);
             foreach (var m in e.Models.Where(m => !names.ContainsKey(m)))
             {

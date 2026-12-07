@@ -430,6 +430,36 @@ public static class SelfTest
             big.Save(Path.Combine(Dir, "near.png"));
             return 0;
         }
+        if (name == "*pins")
+        {
+            // every pin kind (dot / square / diamond, sure / ring, plain / icon) at the Map page's sizes, 4x: selftest/pins.png
+            var kinds = new[] { "", "bobble", "book", "leaf" };
+            var colours = new[] { Color.FromArgb(255, 200, 60), Color.FromArgb(90, 200, 255), Color.White };
+            using var bmp = new Bitmap(40 * 6 * 4, 40 * kinds.Length * colours.Length * 4);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(120, 110, 90));
+                g.ScaleTransform(4, 4);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                int row = 0;
+                foreach (var c in colours)
+                    foreach (var k in kinds)
+                    {
+                        for (int s = 0; s < 6; s++)
+                        {
+                            int shape = (s % 3) | (s >= 3 ? WorldSpots.RandomShape : 0);
+                            using var fill = new SolidBrush(c);
+                            using var dark = new Pen(Color.FromArgb(20, 20, 20), 1.2f);
+                            MapView.Pin(g, fill, dark, 20 + s * 40, 20 + row * 40, k.Length > 0 ? 8.5f : 4.5f, shape, k);
+                        }
+                        row++;
+                    }
+            }
+            Directory.CreateDirectory("selftest");
+            bmp.Save(Path.Combine("selftest", "pins.png"));
+            Console.WriteLine(Path.GetFullPath(Path.Combine("selftest", "pins.png")));
+            return 0;
+        }
         if (name.StartsWith("*legend:"))
         {
             // the built map's legend for every item of these categories (|-separated), each category one colour:
@@ -438,7 +468,7 @@ public static class SelfTest
             var colours = new[] { Color.White, Color.LimeGreen, Color.DeepSkyBlue, Color.Orange, Color.HotPink, Color.Gold };
             var es = cats.Where(c => names.Contains(c.Name)).SelectMany(c => c.Entries).Where(e => e.Group == null).ToList();
             var items = MapItem.Make(es, e => colours[Array.IndexOf(names, e.Category) % colours.Length], e => ws.For(e, idx),
-                                     e => CatIcons.KindOf(cats.First(c => c.Name == e.Category))).Where(i => i.Pins.Count > 0).ToList();
+                                     e => CatIcons.KindOf(cats.First(c => c.Name == e.Category)), rowPins: g => ws.For(g, idx)).Where(i => i.Pins.Count > 0).ToList();
             using var paper = MapView.LoadPaperMap(game)!;
             using var bmp = PipBoyMap.Paint(paper, items);
             using var crop = bmp.Clone(new Rectangle(0, bmp.Height * 3 / 4, bmp.Width / 2, bmp.Height / 4), bmp.PixelFormat);
@@ -482,6 +512,44 @@ public static class SelfTest
             }
             return 0;
         }
+        if (name == "*zero")
+        {
+            // enemies / bosses with no map spot, and the races NPCs of that name have (+ how many spots each race
+            // has): a race with spots = a missed link (Assaultron, 2026-12-07); none = events / scripts bring it
+            var npcs = idx.Records.Where(r => r.Type == "NPC_" && r.Name.Length > 0).ToLookup(r => r.Name, StringComparer.OrdinalIgnoreCase);
+            var all = cats.SelectMany(c => c.Entries).Where(e => e.Group == null && (e.Id.StartsWith("enemy:") || e.Id.StartsWith("boss:"))).GroupBy(e => e.Id).Select(g => g.First()).ToList();
+            Console.WriteLine($"{all.Count} enemies / bosses, {all.Count(e => ws.For(e, idx).Count == 0)} without spots");
+            foreach (var e in all.Where(e => ws.For(e, idx).Count == 0).OrderBy(e => e.Category))
+            {
+                var races = npcs[e.Name].Select(n => n.Link).Where(l => l != 0).Distinct()
+                                .Select(l => $"{(idx.ById.TryGetValue(l, out var rr) ? rr.EditorId : l.ToString("X8"))}={ws.ByRace.GetValueOrDefault(l)?.Count ?? 0} (generic {ws.GenericByRace.GetValueOrDefault(l)})");
+                Console.WriteLine($"  {e.Category} / {e.Name}: {npcs[e.Name].Count()} NPCs; races {string.Join(", ", races)}");
+            }
+            // items the index counts in the world (Spots > 0) without a single pin: a missed link too
+            var items = cats.SelectMany(c => c.Entries).Where(e => e.Group == null && e.Spots > 0 && !e.Id.StartsWith("enemy:") && !e.Id.StartsWith("boss:"))
+                            .GroupBy(e => e.Id).Select(g => g.First()).ToList();
+            var none = items.Where(e => ws.For(e, idx).Count == 0).ToList();
+            Console.WriteLine($"{items.Count} items placed in the world (index), {none.Count} without pins");
+            // why: the drop reasons of the records using their models (other worlds, interiors with no way in...)
+            var basesOf = idx.Records.Where(r => r.Model.Length > 0).ToLookup(r => Catalog.NormalizeModel(r.Model), r => r.FormId, StringComparer.OrdinalIgnoreCase);
+            var reasons = new Dictionary<string, int>();
+            var unexplained = new List<Entry>();
+            foreach (var e in none)
+            {
+                var why = e.Models.SelectMany(m => basesOf[Catalog.NormalizeModel(m)]).Distinct()
+                                  .SelectMany(b => ws.Dropped.GetValueOrDefault(b) ?? new()).Select(kv => kv.Key)
+                                  .Select(k => k.StartsWith("world ") && idx.ById.TryGetValue(Convert.ToUInt32(k[6..], 16), out var w) ? "world " + w.EditorId : k).Distinct().ToList();
+                if (why.Count == 0) unexplained.Add(e);
+                foreach (var k in why) reasons[k] = reasons.GetValueOrDefault(k) + 1;
+            }
+            Console.WriteLine("why (items per reason):");
+            foreach (var (k, n) in reasons.OrderByDescending(kv => kv.Value).Take(40)) Console.WriteLine($"  {n,4}  {k}");
+            Console.WriteLine($"interiors with no door path placed by name: {ws.ByName.Count}");
+            foreach (var (k, v) in ws.ByName.OrderBy(kv => kv.Key)) Console.WriteLine($"  {k} -> {v}");
+            Console.WriteLine($"no reason found: {unexplained.Count}");
+            foreach (var e in unexplained.Take(40)) Console.WriteLine($"  {e.Category} / {e.Name}: index says {e.Spots}; {string.Join(", ", e.Models.Take(2))}");
+            return 0;
+        }
         if (name.StartsWith("*project:"))
         {
             // what the Map page's list would hold for a saved setup
@@ -507,15 +575,35 @@ public static class SelfTest
                 (byKey.TryGetValue(key, out var l) ? l : byKey[key] = new()).Add((e, pins.Count));
             }
             foreach (var g in byKey.Values.Where(l => l.Count > 1).OrderByDescending(l => l.Count))
-                Console.WriteLine($"{g.Count} items x {g[0].N} spots: " + string.Join(" | ", g.Take(12).Select(x => $"{x.E.Category}/{x.E.Name}")) + (g.Count > 12 ? " ..." : ""));
+                Console.WriteLine($"{g.Count} items x {g[0].N} spots ({ws.For(g.Select(x => x.E).ToList(), idx).Count(p => p.Maybe)} random for the row): " + string.Join(" | ", g.Take(12).Select(x => $"{x.E.Category}/{x.E.Name}")) + (g.Count > 12 ? " ..." : ""));
             Console.WriteLine($"({sw.ElapsedMilliseconds} ms)");
+            return 0;
+        }
+        if (name == "*randomkinds")
+        {
+            // per category: entries with random pins, and whether their random spawns give only that category's items
+            var ents = cats.SelectMany(c => c.Entries).Where(e => e.Group == null).GroupBy(e => e.Id).Select(g => g.First()).ToList();
+            var catOf = new Dictionary<uint, HashSet<string>>();
+            foreach (var e in ents) foreach (var f in ws.FormIds(e, idx)) (catOf.TryGetValue(f, out var s) ? s : catOf[f] = new()).Add(e.Category);
+            foreach (var g in ents.Where(e => ws.For(e, idx).Any(p => p.Maybe)).GroupBy(e => e.Category).OrderBy(g => g.Key))
+            {
+                var otherCats = new Dictionary<string, int>();
+                int only = 0;
+                foreach (var e in g)
+                {
+                    var oc = ws.RandomOthers(new[] { e }, idx).Select(f => catOf.TryGetValue(f, out var s) ? (s.Contains(e.Category) ? e.Category : string.Join("/", s.Order())) : "(not listed)").ToHashSet();
+                    if (oc.All(c => c == e.Category)) only++;
+                    foreach (var c in oc) otherCats[c] = otherCats.GetValueOrDefault(c) + 1;
+                }
+                Console.WriteLine($"{g.Key}: {g.Count()} with random pins, {only} give only {g.Key}; others: {string.Join(", ", otherCats.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value}"))}");
+            }
             return 0;
         }
         foreach (var e in cats.SelectMany(c => c.Entries).Where(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
             var pins = ws.For(e, idx);
-            Console.WriteLine($"{e.Category} / {e.Name} <{e.Id}>: {pins.Count} pins ({pins.Count(p => p.Inside >= 0)} inside), list says {e.Spots} spots");
-            foreach (var p in pins.Take(5)) Console.WriteLine($"   {p.X:0}, {p.Y:0}  {(p.Inside >= 0 ? "inside " + ws.Insides[p.Inside] : "")}");
+            Console.WriteLine($"{e.Category} / {e.Name} <{e.Id}>: {pins.Count} pins ({pins.Count(p => p.Inside >= 0)} inside, {pins.Count(p => p.Maybe)} random), list says {e.Spots} spots");
+            foreach (var p in pins.OrderBy(p => p.Maybe).Take(8)) Console.WriteLine($"   {p.X:0}, {p.Y:0}  {(p.Inside >= 0 ? "inside " + ws.Insides[p.Inside] : "")}{(p.Maybe ? " (random)" : "")}");
         }
         return 0;
     }

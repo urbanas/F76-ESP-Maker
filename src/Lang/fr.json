@@ -293,7 +293,9 @@
 "Hostile animals": "Animaux hostiles",
 "House": "Maison",
 "Human enemies": "Ennemis humains",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "Les ennemis humains sont des gens comme les joueurs, on les trouve donc par ce qu'eux seuls portent - leurs tenues et (pour les Égarés) leurs visages. Si des joueurs peuvent porter la même tenue, ils brillent aussi (noté par entrée).",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "Les ennemis humains sont des gens comme les joueurs, on les trouve donc par ce qu'eux seuls portent - leurs tenues. Si des joueurs peuvent porter la même tenue, ils brillent aussi (noté par entrée).",
+"The Lost": "Les Égarés",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "Les Égarés de Skyline Valley, trouvés par leurs visages et leurs yeux et par ce qu'eux seuls portent - l'armure brûlée de l'Abri 63 et l'armure assistée Tempête. Les joueurs en armure assistée Tempête brillent aussi.",
 "Icon": "Icône",
 "Icon above the item": "Icône au-dessus de l'objet",
 "Icon size (cm)": "Taille de l'icône (cm)",
@@ -1398,5 +1400,14 @@
 "Icon on the map": "Icône sur la carte",
 "Same as the category": "Comme la catégorie",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "Les icônes s'affichent en zoomant ; les objets aux très nombreux emplacements restent des points simples.",
-"Plain dot (no icon)": "Point simple (sans icône)"
+"Plain dot (no icon)": "Point simple (sans icône)",
+"Ring = random spawn: often something else there": "Anneau = apparition aléatoire : souvent autre chose à cet endroit",
+"random spawn: often something else": "apparition aléatoire : souvent autre chose",
+  "Place names (not on the game map)": "Noms des lieux (pas sur la carte du jeu)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "Seulement ici, pour s'y retrouver : la carte du Pip-Boy de votre mod n'a pas de noms de lieux.",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "La masque seulement ici : la carte du Pip-Boy de votre mod a toujours la légende.",
+  "Random spawns": "Apparitions aléatoires",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Décochez pour ne montrer que les endroits où l'objet se trouve toujours - aussi sur la carte du Pip-Boy générée.",
+  "random spawn: can be another item from \"{0}\"": "apparition aléatoire : peut être un autre objet de « {0} »",
+"Map · {0}": "Carte · {0}"
 }

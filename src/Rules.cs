@@ -403,12 +403,17 @@ public sealed class EnemyRules
     public List<RobotPreview> RobotPreview { get; set; } = new();
     /// <summary>Bosses with models of their own (meshes\ paths; folders end with \). Missing files are skipped.</summary>
     public List<NamedModels> BossModels { get; set; } = new();
+    /// <summary>Models a species wears that no armour record ties to its race (meshes\ paths): head parts the race
+    /// draws by itself. Not FaceGen faces (facegendata\ - patched ones crashed the game; skipped). Missing files are
+    /// skipped; older apps ignore this.</summary>
+    public List<NamedModels> SpeciesModels { get; set; } = new();
     /// <summary>Event bosses the game data does not place (WorldSpots finds the rest from the event quests): the boss,
     /// the event, and the map marker it is at (its name as on the Pip-Boy map). Older apps skip this.</summary>
     public List<BossEvent> BossEvents { get; set; } = new();
     /// <summary>The auras the game hangs on marked enemies (legendaries, bounty targets).</summary>
     public List<NamedModels> MarkedModels { get; set; } = new();
-    /// <summary>Human enemies: model folders, the parts that carry the beam (pattern, empty = all but NoBeam ones), a note.</summary>
+    /// <summary>Human enemies: model folders, the parts that carry the beam (pattern, empty = all but NoBeam ones), a note,
+    /// the category (Human enemies or The Lost).</summary>
     public List<HumanGroup> HumanGroups { get; set; } = new();
     /// <summary>Readable outfit names for the parts list (folder names run words together).</summary>
     public Dictionary<string, string> OutfitNames { get; set; } = new();
@@ -460,6 +465,8 @@ public sealed class HumanGroup
     public List<string> Folders { get; set; } = new();
     public string Beam { get; set; } = "";
     public string Note { get; set; } = "";
+    /// <summary>The ENEMIES category it goes in: empty = Human enemies (Enemies.Lost = The Lost). Older apps ignore it.</summary>
+    public string Category { get; set; } = "";
     public void Deconstruct(out string name, out List<string> folders, out string beam, out string note) => (name, folders, beam, note) = (Name, Folders, Beam, Note);
 }
 

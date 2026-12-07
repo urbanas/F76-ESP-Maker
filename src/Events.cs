@@ -149,7 +149,7 @@ public static class EventCatalog
                 });
         if (copies.Entries.Count == 0) return;
         copies.Entries.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        int at = cats.FindIndex(c => c.Name == "Human enemies");
+        int at = cats.FindLastIndex(c => Enemies.IsHuman(c.Name));
         cats.Insert(at >= 0 ? at + 1 : cats.Count, copies);
     }
 
@@ -214,7 +214,7 @@ public static class EventCatalog
         }
         if (cat.Entries.Count == 0) return;
         cat.Entries.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        int at = cats.FindIndex(c => c.Name == Enemies.Humans);
+        int at = cats.FindLastIndex(c => Enemies.IsHuman(c.Name));
         cats.Insert(at >= 0 ? at + 1 : cats.Count, cat);
         if (cats.FirstOrDefault(c => c.Name == "Atlantic City expeditions") is Category ac)
         {

@@ -293,7 +293,9 @@
 "Hostile animals": "적대적인 동물",
 "House": "집",
 "Human enemies": "인간 적",
-"Human enemies are people like players, so they are found by what only they wear - their outfits and (for the Lost) their faces. Where players can wear the same outfit, they glow too (noted per entry).": "인간 적은 플레이어와 같은 사람이라, 그들만 입는 것 - 의상과 (로스트는) 얼굴 - 으로 찾습니다. 플레이어도 같은 의상을 입을 수 있으면 플레이어도 빛납니다 (항목마다 표시).",
+"Human enemies are people like players, so they are found by what only they wear - their outfits. Where players can wear the same outfit, they glow too (noted per entry).": "인간 적은 플레이어와 같은 사람이라, 그들만 입는 것 - 의상 - 으로 찾습니다. 플레이어도 같은 의상을 입을 수 있으면 플레이어도 빛납니다 (항목마다 표시).",
+"The Lost": "로스트",
+"The Lost of Skyline Valley, found by their faces and eyes and by what only they wear - the burnt Vault 63 armour and Storm power armour. Players wearing Storm power armour glow too.": "스카이라인 밸리의 로스트. 얼굴과 눈, 그리고 그들만 입는 것 - 불탄 Vault 63 아머와 스톰 파워 아머 - 으로 찾습니다. 스톰 파워 아머를 입은 플레이어도 빛납니다.",
 "Icon": "아이콘",
 "Icon above the item": "아이템 위 아이콘",
 "Icon size (cm)": "아이콘 크기 (cm)",
@@ -1396,5 +1398,14 @@
 "Icon on the map": "지도 아이콘",
 "Same as the category": "카테고리와 같게",
 "Icons show when zoomed in; items with very many spots keep plain dots.": "아이콘은 확대하면 보입니다. 위치가 아주 많은 아이템은 일반 점으로 남습니다.",
-"Plain dot (no icon)": "일반 점 (아이콘 없음)"
+"Plain dot (no icon)": "일반 점 (아이콘 없음)",
+"Ring = random spawn: often something else there": "고리 = 무작위 스폰: 다른 물건이 있는 경우가 많음",
+"random spawn: often something else": "무작위 스폰: 다른 물건인 경우가 많음",
+  "Place names (not on the game map)": "장소 이름(게임 지도에는 없음)",
+  "Only here, to find your way: the Pip-Boy map in your mod has no place names written on it.": "여기서 길 찾기용일 뿐입니다: 모드의 Pip-Boy 지도에는 장소 이름이 없습니다.",
+  "Only hides it here: the Pip-Boy map in your mod always has the legend.": "여기서만 숨깁니다: 모드의 Pip-Boy 지도에는 항상 범례가 있습니다.",
+  "Random spawns": "무작위 스폰",
+  "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "체크를 해제하면 아이템이 항상 있는 곳만 표시합니다 - 만든 Pip-Boy 지도에도 적용됩니다.",
+  "random spawn: can be another item from \"{0}\"": "무작위 스폰: \"{0}\"의 다른 물건일 수 있음",
+"Map · {0}": "지도 · {0}"
 }

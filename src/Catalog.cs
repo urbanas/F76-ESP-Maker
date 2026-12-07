@@ -396,6 +396,9 @@ public sealed class Project
     public bool PipBoyMap { get; set; }
     /// <summary>Entry ids ticked in the Map page's list: shown there and marked on the built Pip-Boy map.</summary>
     public HashSet<string> MapShown { get; set; } = new();
+    /// <summary>Only sure spots on the maps (Map page, look panel, built Pip-Boy map): random spawn spots (rings)
+    /// left out (user 2026-12-07).</summary>
+    public bool MapNoRandom { get; set; }
     /// <summary>Map dot colours picked apart from the glow (entry id -> "#RRGGBB"; user 2026-12-05). None = the glow colour.</summary>
     public Dictionary<string, string> MapColours { get; set; } = new();
     /// <summary>The colour of an entry's dots on the maps (the Map page, the look panel's map, the built Pip-Boy map).</summary>
@@ -416,7 +419,7 @@ public sealed class Project
     /// Missing in older files (0).</summary>
     public int Version { get; set; }
     /// <summary>The newest setup format (MainForm.MigrateSetup brings older ones up to it).</summary>
-    public const int CurrentVersion = 9; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime
+    public const int CurrentVersion = 10; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime; 10: The Lost
     /// <summary>A new, empty setup - already in the newest format (a plain new Project() reads as a very old one).</summary>
     public static Project Fresh() => new() { Version = CurrentVersion };
     /// <summary>Entries whose own look came from ticking an XP recipe (and follows the XP recipes look); unticking them

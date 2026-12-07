@@ -60,7 +60,8 @@ sealed class LookPanel : UserControl
         var key = string.Join("|", (layers ?? new()).Select(l => l.Name + ":" + l.Pins.Count));
         if (key != mapKey) { mapKey = key; MapBox.FitTo(MapBox.Layers.SelectMany(l => l.Pins).Select(p => p.At)); }
         MapBox.Invalidate();
-        viewSeg.SetText(1, spots > 0 ? Tf("Map · {0:N0}", spots) : Tr("Map"));
+        int random = (layers ?? new()).Sum(l => l.Pins.Count(p => (p.Shape & WorldSpots.RandomShape) != 0));
+        viewSeg.SetText(1, spots > 0 ? Tf("Map · {0}", MapItem.CountText(spots, random)) : Tr("Map"));
         viewSeg.Off = spots > 0 ? -1 : 1;
         // on the map: an amber chip (as the Map rail badge); else a plain button in the theme
         if (isOnMap) { mapButton.FlatStyle = FlatStyle.Flat; mapButton.FlatAppearance.BorderColor = Ui.Accent; mapButton.BackColor = Ui.AccentSoft; mapButton.FlatAppearance.MouseOverBackColor = Ui.AccentSoft; }
@@ -77,6 +78,15 @@ sealed class LookPanel : UserControl
     public bool MapMode { get; set; }
     /// <summary>The switch was clicked (true = Map).</summary>
     public event Action<bool>? MapModeChanged;
+
+    /// <summary>What is shown has no map (a category's look, an item placed nowhere): the 3D view shows, and the
+    /// switch goes to 3D too - the next item opens on what the user was looking at, not a Map choice from items ago
+    /// (user 2026-12-07: glow of an item, then an Eyebot showed its map). Not for the moment the world is loading.</summary>
+    public void NoMap()
+    {
+        SetMap(0, false, null);
+        if (MapMode) { MapMode = false; MapModeChanged?.Invoke(false); }
+    }
 
     /// <summary>The switch to Map (or 3D), as if clicked (the list's "Show on map").</summary>
     public void ShowMapView(bool map) { MapMode = map; MapModeChanged?.Invoke(map); ShowMapView(); }
@@ -267,7 +277,7 @@ sealed class LookPanel : UserControl
                          bool pickOk = true, bool hitOk = false, bool mapOk = false)
     {
         loading = true;
-        if (!mapOk) SetMap(0, false, null);
+        if (!mapOk) NoMap();
         title.Text = heading;
         sub.Text = text;
         tick.Visible = false; // gone (user, 2026-11-09): changing the look selects it - MainForm.LookEdited

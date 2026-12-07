@@ -246,8 +246,10 @@ public static class Builder
                     catOf.TryAdd(e, c);
             var mapEntries = catOf.Keys.ToList();
             if (project.MapShown.Contains(WorldSpots.GenericId)) mapEntries.Add(WorldSpots.GenericEntry());
-            var items = MapItem.Make(mapEntries, e => project.MapDot(e, catOf.TryGetValue(e, out var ec) ? Materials.Parse(project.StyleOf(e, ec).GlowColor) : WorldSpots.GenericColour), e => ws.For(e, gi),
-                                     e => project.MapIcon(e, catOf.TryGetValue(e, out var ic) ? CatIcons.KindOf(ic) : "target"), e => project.MapIcons.ContainsKey(e.Id))
+            var items = MapItem.Make(mapEntries, e => project.MapDot(e, catOf.TryGetValue(e, out var ec) ? Materials.Parse(project.StyleOf(e, ec).GlowColor) : WorldSpots.GenericColour),
+                                     e => ws.For(e, gi),
+                                     e => project.MapIcon(e, catOf.TryGetValue(e, out var ic) ? CatIcons.KindOf(ic) : "target"), e => project.MapIcons.ContainsKey(e.Id),
+                                     es => ws.For(es, gi), project.MapNoRandom)
                                .Where(i => i.Pins.Count > 0).ToList();
             int pins = items.Sum(i => i.Pins.Count);
             if (pins > 0 && MapView.LoadPaperMap(game) is Bitmap paper)

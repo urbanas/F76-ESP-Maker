@@ -168,6 +168,9 @@ public sealed partial class MainForm : Form
     readonly SideTab dockTab = new() { Dock = DockStyle.Right, Width = 24 };
     /// <summary>The Look cell's words while the mouse is on it (the cell itself shows icons).</summary>
     readonly ToolTip lookTip = new();
+    /// <summary>The Map page's "Random spawns" tick (<see cref="Project.MapNoRandom"/>).</summary>
+    CheckBox? mapRandomBox;
+    readonly ToolTip mapTip = new() { AutoPopDelay = 20000 };
     Action categoryPicked = () => { };
 
     /// <summary>"1.0", "1.0.1"... (the project's Version).</summary>
@@ -1108,6 +1111,7 @@ public sealed partial class MainForm : Form
         try
         {
             var exclude = project.ImportedFrom.ToList();
+            randomCats = null;
             (game, cats) = await Task.Run(() =>
             {
                 var g = GameData.Load(folder, exclude, Status);
@@ -1173,6 +1177,9 @@ public sealed partial class MainForm : Form
             ShowInstallState();
             if (game.OwnInstalled.Count > 0) Log(Tf("Installed now: {0} (not used as a starting point - rebuilds start from the original models).", string.Join(", ", game.OwnInstalled)));
             SetBusy(false);
+            // the map's world spots and picture in the background now: on the first click the look panel's Map tab
+            // took 5-10 s to come (user 2026-12-07)
+            EnsureWorld(() => { });
             // a new user: the tour, once
             if (!settings.TourSeen && project.Selected.Count == 0 && !NoTour)
             {
@@ -1477,15 +1484,32 @@ public sealed partial class MainForm : Form
         mapSearch.TextChanged += (_, _) => FillMapTree();
         mapScope.Font = new Font(Font, FontStyle.Bold);
         mapScope.LinkClicked += (_, _) => { mapScopeNode = null; FillMap(); };
-        var names = new CheckBox { Text = Tr("Place names"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
+        // the names are only here: the game's own map has its own (user 2026-12-07: say they won't be in the game)
+        var names = new CheckBox { Text = Tr("Place names (not on the game map)"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
+        mapTip.SetToolTip(names, Tr("Only here, to find your way: the Pip-Boy map in your mod has no place names written on it."));
         names.CheckedChanged += (_, _) => { mapView.ShowNames = names.Checked; mapView.Invalidate(); };
         var legend = new CheckBox { Text = Tr("Legend"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), 0, 0) };
         legend.CheckedChanged += (_, _) => { mapView.ShowLegend = legend.Checked; mapView.Invalidate(); };
+        mapTip.SetToolTip(legend, Tr("Only hides it here: the Pip-Boy map in your mod always has the legend."));
+        // random spawn spots (rings) on / off - for the built Pip-Boy map too, saved with the setup (user 2026-12-07)
+        var random = new CheckBox { Text = Tr("Random spawns"), Checked = !project.MapNoRandom, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
+        mapTip.SetToolTip(random, Tr("Ring = random spawn: often something else there") + ". " + Tr("Untick to show only the spots where the item always is - on the built Pip-Boy map too."));
+        random.CheckedChanged += (_, _) =>
+        {
+            if (project.MapNoRandom == !random.Checked) return;
+            project.MapNoRandom = !random.Checked;
+            Save();
+            if (worldSpots == null) return;
+            if (mapShown) FillMap();
+            if (inspItems.Count > 0) UpdateLookMap(inspItems);
+        };
+        mapRandomBox = random;
         var toggles = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
         toggles.Controls.Add(names);
+        toggles.Controls.Add(random);
         toggles.Controls.Add(legend);
         var hint = new Label { Dock = DockStyle.Bottom, Height = Ui.S(84), ForeColor = Ui.Muted,
-                               Text = Tr("Tick what to show - the Pip-Boy map in your mod marks the same. Pick a category on the left to add items you didn't pick (they go on the map without glowing). Wheel: zoom · drag: move · point at a mark to see what it is. Square = inside a building (marked at its entrance).") };
+                               Text = Tr("Tick what to show - the Pip-Boy map in your mod marks the same. Pick a category on the left to add items you didn't pick (they go on the map without glowing). Wheel: zoom · drag: move · point at a mark to see what it is. Square = inside a building (marked at its entrance).") + " " + Tr("Ring = random spawn: often something else there") + "." };
         var side = new Panel { Dock = DockStyle.Left, Width = Ui.S(settings.MapListWidth > 0 ? settings.MapListWidth : 300), Padding = new Padding(Ui.S(8)), BackColor = SystemColors.Window };
         side.Controls.Add(mapTree);
         // a search left in the box: the list is cut down but the map still shows everything ticked (user 2026-12-06:
@@ -1688,6 +1712,8 @@ public sealed partial class MainForm : Form
 
     List<WorldSpots.Spot> MapPinsOf(Entry e) =>
         mapPins.TryGetValue(e.Id, out var p) ? p : mapPins[e.Id] = worldSpots!.For(e, index!);
+    /// <summary>A map row of several entries (MapItem): its pins, random spawns judged against the whole row.</summary>
+    List<WorldSpots.Spot> MapRowPins(List<Entry> es) => worldSpots!.For(es, index!);
 
     readonly List<Action> worldWaiting = new();
     /// <summary>A small copy of the paper map (1024 px) for the look panel's preview.</summary>
@@ -1705,9 +1731,11 @@ public sealed partial class MainForm : Form
         mapView.Message = Tr("Loading the map...");
         mapView.Invalidate();
         var (g, idx) = (game, index);
+        bool said = false; // (loaded at start-up: the "Ready" line stays unless the world had to be read anew)
         Task.Run(() =>
         {
-            var ws = WorldSpots.Load(g, idx, s => BeginInvoke(() => Status(s)));
+            var ws = WorldSpots.Load(g, idx, s => BeginInvoke(() => { said = true; Status(s); }));
+            ws.Warm(idx);
             Bitmap? bmp = null, small = null;
             try { bmp = MapView.LoadPaperMap(g); } catch { }
             if (bmp != null) small = new Bitmap(bmp, 1024, 1024);
@@ -1727,7 +1755,7 @@ public sealed partial class MainForm : Form
                 var (u, v) = WorldSpots.ToMap(m.X, m.Y);
                 mapView.Places.Add((new PointF(u * 4096, v * 4096), m.Name, m.Region));
             }
-            Status("");
+            if (said) Status("");
             var run = worldWaiting.ToList();
             worldWaiting.Clear();
             foreach (var a in run) a();
@@ -1747,9 +1775,9 @@ public sealed partial class MainForm : Form
             return;
         }
         // the same pins as the Map page (shapes, icons when zoomed in, hover names), on a zoomable copy of its map
-        var layers = MapItem.Make(items.Take(20).SelectMany(Leaves), MapColour, MapPinsOf, MapIcon, IconPicked).Where(i => i.Pins.Count > 0).Select(MapLayerOf).ToList();
+        var layers = MapItem.Make(items.Take(20).SelectMany(Leaves), MapColour, MapPinsOf, MapIcon, IconPicked, MapRowPins, project.MapNoRandom).Where(i => i.Pins.Count > 0).Select(MapLayerOf).ToList();
         int count = layers.Sum(l => l.Pins.Count);
-        if (count == 0) return;
+        if (count == 0) { inspector.NoMap(); return; } // placed nowhere: 3D, and the switch with it
         bool on = items.All(e => project.MapShown.Contains(e.Id));
         inspector.MapBox.Source = mapView;
         inspector.MapBox.Hint = on ? Tr("Wheel: zoom · drag: move · double-click: the Map page") : Tr("Wheel: zoom · drag: move");
@@ -1761,7 +1789,7 @@ public sealed partial class MainForm : Form
     (int Count, Func<Size, Bitmap>? Draw) MapPicture(IEnumerable<Entry> items)
     {
         if (index == null || worldSpots == null || paperSmall == null) return (0, null);
-        var layers = items.Select(e => (Colour: MapColour(e), Pins: MapPinsOf(e))).Where(l => l.Pins.Count > 0).ToList();
+        var layers = items.Select(e => (Colour: MapColour(e), Pins: WorldSpots.Sure(MapPinsOf(e), project.MapNoRandom))).Where(l => l.Pins.Count > 0).ToList();
         int count = layers.Sum(l => l.Pins.Count);
         if (count == 0) return (0, null);
         var pts = layers.SelectMany(l => l.Pins.Select(p => { var (u, v) = WorldSpots.ToMap(p.X, p.Y); return new PointF(u * 1024, v * 1024); })).ToList();
@@ -1895,13 +1923,14 @@ public sealed partial class MainForm : Form
     void FillMap()
     {
         if (game == null || index == null) return;
+        if (mapRandomBox != null) mapRandomBox.Checked = !project.MapNoRandom; // (another setup loaded since)
         if (worldSpots == null) { EnsureWorld(() => { if (mapShown) FillMap(); }); return; }
         // the list holds the scope (picks / a category); the map also keeps everything that is on, wherever it is listed
         var scope = MapScopeEntries();
         mapScopeIds = scope.Select(e => e.Id).ToHashSet();
         var on = MapOn;
         var onEntries = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Append(genericEntry).Where(e => on.Contains(e.Id));
-        mapItems = MapItem.Make(scope.Concat(onEntries).Concat(mapExtra), MapColour, MapPinsOf, MapIcon, IconPicked);
+        mapItems = MapItem.Make(scope.Concat(onEntries).Concat(mapExtra), MapColour, MapPinsOf, MapIcon, IconPicked, MapRowPins, project.MapNoRandom);
         mapLayers.Clear();
         mapView.Layers.Clear();
         mapSearchExtra.Clear();
@@ -1980,8 +2009,9 @@ public sealed partial class MainForm : Form
                 it.Note,
                 mapOnly ? Tr("Not selected for glowing - ticked here it is still on the map (no glow in the game)") : "",
                 it.Pins.Count == 0 ? Tr("Not placed in the world (only in inventories, vendors or events)") : "",
+                it.RandomPins > 0 ? Tr("Ring = random spawn: often something else there") + "." : "",
             }.Where(s => s.Length > 0));
-            return new TreeNode(it.Pins.Count > 0 ? $"{it.Name}  · {it.Pins.Count:N0}" : it.Name)
+            return new TreeNode(it.Pins.Count > 0 ? $"{it.Name}  · {MapItem.CountText(it.Pins.Count, it.RandomPins)}" : it.Name)
             {
                 Tag = it, ImageIndex = img, SelectedImageIndex = img, ToolTipText = tip, StateImageIndex = it.Pins.Count > 0 ? 0 : -1,
                 ForeColor = mapOnly || it.Pins.Count == 0 ? Ui.Muted : Color.Empty, // (empty: follows the tree's, also after a theme switch)
@@ -2005,7 +2035,7 @@ public sealed partial class MainForm : Form
                            .GroupBy(e => e.Id).Select(g => g.First()).Take(150).ToList();
             // (one already on the map, from another category, is reused: no second layer)
             var known = mapItems.Where(i => !list.Contains(i)).ToDictionary(i => i.Entries[0].Id, i => i);
-            var extra = MapItem.Make(more, MapColour, MapPinsOf, MapIcon, IconPicked).Where(i => i.Pins.Count > 0)
+            var extra = MapItem.Make(more, MapColour, MapPinsOf, MapIcon, IconPicked, MapRowPins, project.MapNoRandom).Where(i => i.Pins.Count > 0)
                                .Select(i => known.GetValueOrDefault(i.Entries[0].Id) ?? i).Distinct().ToList();
             if (extra.Count > 0)
             {
@@ -2052,10 +2082,31 @@ public sealed partial class MainForm : Form
         mapView.Layers.Add(layer);
     }
 
+    /// <summary>Per item form id: the categories it is listed in (for <see cref="RandomNote"/>).</summary>
+    Dictionary<uint, HashSet<string>>? randomCats;
+
+    /// <summary>The hover text of a row's ring pins when its random spawns only ever give other things of its own
+    /// category (every bobblehead spot gives a bobblehead, 2026-12-07: "often something else" was wrong there);
+    /// "" = the general text.</summary>
+    string RandomNote(MapItem it)
+    {
+        if (it.RandomPins == 0 || worldSpots == null || index == null) return "";
+        if (randomCats == null)
+        {
+            randomCats = new();
+            foreach (var e in cats.SelectMany(c => c.Entries).Where(e => e.Group == null))
+                foreach (var f in worldSpots.FormIds(e, index))
+                    (randomCats.TryGetValue(f, out var s) ? s : randomCats[f] = new()).Add(e.Category);
+        }
+        var others = worldSpots.RandomOthers(it.Entries, index);
+        return others.Count > 0 && others.All(f => randomCats.TryGetValue(f, out var s) && s.Contains(it.Category))
+            ? Tf("random spawn: can be another item from \"{0}\"", Loc.Name(it.Category)) : "";
+    }
+
     MapView.Layer MapLayerOf(MapItem it)
     {
-        var layer = new MapView.Layer { Name = it.Name, Colour = it.Colour, Category = it.Category, Icon = it.Icon, IconPicked = it.IconPicked };
-        foreach (var p in it.Pins)
+        var layer = new MapView.Layer { Name = it.Name, Colour = it.Colour, Category = it.Category, Icon = it.Icon, IconPicked = it.IconPicked, RandomNote = RandomNote(it) };
+        foreach (var p in it.Pins.OrderBy(s => s.Maybe)) // sure pins first: MapView skips a pin whose cell is taken
         {
             var (u, v) = WorldSpots.ToMap(p.X, p.Y);
             layer.Pins.Add((new PointF(u * 4096, v * 4096), worldSpots!.Note(p), WorldSpots.Shape(p)));
@@ -2820,7 +2871,8 @@ public sealed partial class MainForm : Form
             if (!open) continue;
             if (HasRows(e)) { foreach (var g in e.Group!) AddRow(g, "          "); continue; }
             // parts with their own look first, then the beam-carrying main part, then by name
-            var main = e.BeamModels?.FirstOrDefault(e.Models.Contains);
+            // (people: by name only, so an outfit's pieces - both eyes - stay together)
+            var main = Enemies.IsHuman(e.Category) ? null : e.BeamModels?.FirstOrDefault(e.Models.Contains);
             var looks = project.PartLooks.GetValueOrDefault(e.Id);
             foreach (var m in e.Models.OrderByDescending(m => looks?.ContainsKey(m) == true).ThenByDescending(m => m == main)
                                       .ThenBy(m => e.PartNames?.GetValueOrDefault(m) ?? m, StringComparer.OrdinalIgnoreCase))
@@ -3183,6 +3235,9 @@ public sealed partial class MainForm : Form
         if (project.Version < 9) // the big look pop-up: Bright is a glow shape, icon or name (one at a time); no blink (9)
             foreach (var st in project.CategoryStyles.Values.Concat(project.Overrides.Values).Concat(project.PartLooks.Values.SelectMany(p => p.Values)))
                 st.OneAtATime();
+        // the Lost moved out of Human enemies into The Lost (10): a Human enemies look the user set goes with them
+        if (project.Version < 10 && project.CategoryStyles.GetValueOrDefault(Enemies.Humans) is Style humanLook)
+            project.CategoryStyles.TryAdd(Enemies.Lost, humanLook.Clone());
         project.Version =Math.Max(project.Version, Project.CurrentVersion);
         project.RecipeLooks.RemoveWhere(id => !project.Overrides.ContainsKey(id) || !known.Contains(id));
         // parts lists: only entries and models that still exist
@@ -3338,6 +3393,7 @@ public sealed partial class MainForm : Form
                                                     : cats.SelectMany(c => c.Entries).Where(e => e.Name == name).Take(1);
                 foreach (var e in found.ToList()) { project.Selected.Add(e.Id); if (show) project.MapShown.Add(e.Id); }
             }
+            if (open?.Contains("!norandom") == true) project.MapNoRandom = true; // "!norandom": "Random spawns" unticked
             ShowMap();
             if (scopeCat != null)
                 foreach (TreeNode sec in roots.ToList())
@@ -4969,6 +5025,8 @@ public sealed partial class MainForm : Form
                 project = p;
                 MigrateSetup(all);
                 string once = project.Fingerprint();
+                // (10) a Human enemies look goes to The Lost too
+                bool lostLook = version >= 10 || !p.CategoryStyles.ContainsKey(Enemies.Humans) || project.CategoryStyles.ContainsKey(Enemies.Lost);
                 var unknown = project.Selected.Where(id => !known.Contains(id)).ToList();
                 var lostLooks = project.Overrides.Keys.Where(id => !known.Contains(id)).ToList();
                 var dropped = p.Selected.ToHashSet();
@@ -4978,10 +5036,10 @@ public sealed partial class MainForm : Form
                 MigrateSetup(all);
                 bool stable = project.Fingerprint() == once;
                 var (models, _) = Builder.Estimate(project, cats, game!);
-                bool ok = stable && unknown.Count == 0 && lostLooks.Count == 0 && project.Version == Project.CurrentVersion && (ticks == 0 || models > 0);
+                bool ok = stable && lostLook && unknown.Count == 0 && lostLooks.Count == 0 && project.Version == Project.CurrentVersion && (ticks == 0 || models > 0);
                 if (!ok) failed++;
                 log.Add($"{(ok ? "  ok   " : "  FAIL ")}{name}: v{version}->v{project.Version}, ticks {ticks}->{project.Selected.Count}, looks {looks}->{project.Overrides.Count}, {models} models" +
-                        (stable ? "" : ", NOT STABLE on a second migrate") +
+                        (stable ? "" : ", NOT STABLE on a second migrate") + (lostLook ? "" : ", Human enemies look not copied to The Lost") +
                         (unknown.Count > 0 ? $", unknown ticks: {string.Join(" | ", unknown.Take(5))}" : "") +
                         (lostLooks.Count > 0 ? $", looks on unknown ids: {string.Join(" | ", lostLooks.Take(5))}" : ""));
             }

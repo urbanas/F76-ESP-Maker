@@ -1,6 +1,27 @@
 ESP Maker - changes
 ===================
 
+2.11.2
+New
+- Map: random spawn spots are drawn as rings. The game often spawns something else there (a
+  random food spot can give Dandy Boy Apples or any other food). Counts show both: "106 + 1,200 ○"
+  = 106 sure spots and 1,200 random ones. Pointing at a ring says what else can be there - for
+  bobbleheads, magazines and plants it's always another one of the same kind.
+- Map: "Random spawns" tick - untick it to show only the spots where an item always is, on the
+  Map page, in the look editor and on the in-game Pip-Boy map you build.
+- Enemies: Raider power armour, and a new The Lost category (the Lost, their faces and armour,
+  Storm power armour). Players in Raider or Storm power armour glow too.
+Fixed
+- Map: Assaultrons, Protectrons and 47 weapons (Assault Rifle, Hunting Rifle, pipe guns...) had
+  no spots. Things inside Vault 76, the Vault 63 sectors, Milepost Zero and other places reached
+  by elevator or loading screen now show at that place.
+- Super mutants glow on the head, eyes and mouth too.
+Changed
+- The look editor opens on 3D or Map, whichever you looked at last; the map is ready right after
+  the app starts (it used to take several seconds on the first item).
+- "Place names" on the Map page says they are not on the game map; the Legend tick only hides it
+  on this screen (the in-game map always has it).
+
 2.11.1
 Fixed
 - Install mod: a mod's plugin .dll inside a Data folder (like Data\XSCAL\Plugins for Better
