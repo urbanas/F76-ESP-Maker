@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 28,
+  "version": 29,
   "minApp": "2.5",
-  "latestApp": "2.11.1",
-  "updated": "2026-12-06",
+  "latestApp": "2.11.2",
+  "updated": "2026-12-07",
   "changes": [
+    { "version": 29, "text": [ "ESP Maker 2.11.2 is out: random spawn spots show as rings on the map (with a tick to hide them), Assaultrons, Protectrons, weapons and elevator-only places get their map spots, and new Raider power armour and The Lost entries" ] },
     { "version": 28, "text": [ "ESP Maker 2.11.1 is out: Install mod now also installs a mod's plugin .dll inside Data (like Better Containers' XSCAL\\Plugins) - installed such a mod with 2.11? Install it once more" ] },
     { "version": 27, "text": [ "New: ENEMIES > Players' pets - CAMP pets (cats, dogs, radhogs, deathclaws) in every look, yours and other players'" ] },
     { "version": 26, "text": [ "ESP Maker 2.11 is out: a Pip-Boy map - see where your picks are found and mark them on your in-game Pip-Boy map with icons - plus a Settings window, your own output folder and colours for the flux plants" ] },
