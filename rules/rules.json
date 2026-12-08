@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 30,
+  "version": 31,
   "minApp": "2.5",
   "latestApp": "2.11.3",
   "updated": "2026-12-08",
   "changes": [
+    { "version": 31, "text": [ "New: EVENTS > Project Paradise - toxic sludge, moist radkelp, fragrant venison and the feeding troughs" ] },
     { "version": 30, "text": [ "ESP Maker 2.11.3 is out: with UniMap installed, your Pip-Boy map becomes a page in its own ESP Maker map book, and Build & save can install only the map (ESP mod switch off)" ] },
     { "version": 29, "text": [ "ESP Maker 2.11.2 is out: random spawn spots show as rings on the map (with a tick to hide them), Assaultrons, Protectrons, weapons and elevator-only places get their map spots, and new Raider power armour and The Lost entries" ] },
     { "version": 28, "text": [ "ESP Maker 2.11.1 is out: Install mod now also installs a mod's plugin .dll inside Data (like Better Containers' XSCAL\\Plugins) - installed such a mod with 2.11? Install it once more" ] },
@@ -1088,6 +1089,44 @@
         ]
       },
       {
+        "name": "Project Paradise",
+        "group": "Public events",
+        "prefixes": "^SFS09_Habitat",
+        "ownModels": "(?!)",
+        "color": "#80FF60",
+        "description": "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.",
+        "picks": [
+          {
+            "name": "Toxic sludge",
+            "models": [
+              "landscape\\plants\\ingredients\\arktosradfungus.nif"
+            ],
+            "detail": ""
+          },
+          {
+            "name": "Moist radkelp",
+            "models": [
+              "landscape\\plants\\habitatbush.nif"
+            ],
+            "detail": ""
+          },
+          {
+            "name": "Fragrant venison",
+            "models": [
+              "props\\creatureparts\\habitat_meat_fx.nif"
+            ],
+            "detail": ""
+          },
+          {
+            "name": "Feeding troughs",
+            "models": [
+              "setdressing\\arktos\\arktos_feederdevice_01.nif"
+            ],
+            "detail": ""
+          }
+        ]
+      },
+      {
         "name": "Atlantic City expeditions",
         "group": "Raids & expeditions",
         "prefixes": "^XPD_AC",
@@ -1619,6 +1658,12 @@
   ],
   "translations": {
     "de": {
+      "Project Paradise": "Projekt Paradies",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projekt Paradies (Arktos Pharma): Giftschlamm, feuchter Radtang und duftendes Wildbret als Futter für die Habitate, und die Futtertröge.",
+      "Toxic sludge": "Giftschlamm",
+      "Moist radkelp": "Feuchter Radtang",
+      "Fragrant venison": "Duftendes Wildbret",
+      "Feeding troughs": "Futtertröge",
       "Players' pets": "Haustiere der Spieler",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP-Haustiere (Katzen, Hunde, Radhogs, Todeskrallen) in jedem Atomic-Shop-Look - deine und die anderer Spieler, im CAMP oder wenn sie ihrem Besitzer folgen (World-Pets-Update). Sie stehen nie fest in der Welt, deshalb haben sie keine Kartenpunkte. Die Radhogs Gruyere, Hampshire, Glowing und Blood Eagle teilen ihr Modell mit dem RadHog in Other creatures.",
       "Nuked flora (Stable Flux)": "Verstrahlte Flora (Stabiler Flux)",
@@ -1627,6 +1672,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen außerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den Stürmen im Skyline Valley...). Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt."
     },
     "es": {
+      "Project Paradise": "Proyecto Paraíso",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Proyecto Paraíso (Arktos Pharma): lodo tóxico, radalga húmeda y venado aromático para alimentar los hábitats, y los comederos.",
+      "Toxic sludge": "Lodo tóxico",
+      "Moist radkelp": "Radalga húmeda",
+      "Fragrant venison": "Venado aromático",
+      "Feeding troughs": "Comederos",
       "Players' pets": "Mascotas de los jugadores",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Mascotas de CAMP (gatos, perros, radjabalíes, sanguinarios) con cualquier aspecto de la Tienda Atómica: las tuyas y las de otros jugadores, en su CAMP o siguiendo a su dueño (actualización World Pets). Nunca están colocadas en el mundo, así que no tienen puntos en el mapa. Los radjabalíes Gruyere, Hampshire, Glowing y Blood Eagle comparten modelo con el RadHog de Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
@@ -1635,6 +1686,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí."
     },
     "esmx": {
+      "Project Paradise": "Proyecto Paraíso",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Proyecto Paraíso (Arktos Pharma): lodo tóxico, radalga húmeda y venado aromático para alimentar los hábitats, y los comederos.",
+      "Toxic sludge": "Lodo tóxico",
+      "Moist radkelp": "Radalga húmeda",
+      "Fragrant venison": "Venado aromático",
+      "Feeding troughs": "Comederos",
       "Players' pets": "Mascotas de los jugadores",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Mascotas de CAMP (gatos, perros, radjabalíes, garras mortales) con cualquier aspecto de la Tienda Atómica: las tuyas y las de otros jugadores, en su CAMP o siguiendo a su dueño (actualización World Pets). Nunca están colocadas en el mundo, así que no tienen puntos en el mapa. Los radjabalíes Gruyere, Hampshire, Glowing y Blood Eagle comparten modelo con el RadHog de Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclear (Flujo estable)",
@@ -1643,6 +1700,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una estación de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá."
     },
     "fr": {
+      "Project Paradise": "Projet Paradis",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projet Paradis (Arktos Pharma) : boue toxique, radvarech humide et venaison parfumée pour nourrir les habitats, et les mangeoires.",
+      "Toxic sludge": "Boue toxique",
+      "Moist radkelp": "Radvarech humide",
+      "Fragrant venison": "Venaison parfumée",
+      "Feeding troughs": "Mangeoires",
       "Players' pets": "Animaux des joueurs",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Animaux de CAMP (chats, chiens, radsangliers, écorcheurs) sous toutes les apparences de la boutique Atomique - les tiens et ceux des autres joueurs, dans leur CAMP ou en suivant leur maître (mise à jour World Pets). Ils ne sont jamais placés dans le monde, donc ils n'ont pas de points sur la carte. Les radsangliers Gruyere, Hampshire, Glowing et Blood Eagle partagent leur modèle avec le RadHog de Other creatures.",
       "Nuked flora (Stable Flux)": "Flore irradiée (Flux stable)",
@@ -1651,6 +1714,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nucléaire dont la récolte peut aussi donner du flux brut, transformé en flux stable à un établi de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempêtes de Skyline Valley...). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
     },
     "it": {
+      "Project Paradise": "Progetto Paradiso",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Progetto Paradiso (Arktos Pharma): fango tossico, radalga umida e selvaggina fragrante per nutrire gli habitat, e le mangiatoie.",
+      "Toxic sludge": "Fango tossico",
+      "Moist radkelp": "Radalga umida",
+      "Fragrant venison": "Selvaggina fragrante",
+      "Feeding troughs": "Mangiatoie",
       "Players' pets": "Animali dei giocatori",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Animali del CAMP (gatti, cani, radmaiali, artigli della morte) con ogni aspetto del Negozio Atomico: i tuoi e quelli degli altri giocatori, nel loro CAMP o mentre seguono il padrone (aggiornamento World Pets). Non sono mai piazzati nel mondo, quindi non hanno punti sulla mappa. I radmaiali Gruyere, Hampshire, Glowing e Blood Eagle condividono il modello con il RadHog di Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclearizzata (Flusso stabile)",
@@ -1659,6 +1728,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta può dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì."
     },
     "ja": {
+      "Project Paradise": "プロジェクト・パラダイス",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "プロジェクト・パラダイス (Arktos Pharma): 生息区画のエサになる有毒スラッジ、湿ったラドケルプ、香りのよい鹿肉、そしてエサ箱。",
+      "Toxic sludge": "有毒スラッジ",
+      "Moist radkelp": "湿ったラドケルプ",
+      "Fragrant venison": "香りのよい鹿肉",
+      "Feeding troughs": "エサ箱",
       "Players' pets": "プレイヤーのペット",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP ペット (猫、犬、ラッドホッグ、デスクロー) のアトミックショップの全外見 - 自分のものも他のプレイヤーのものも、CAMP にいるときも飼い主について歩くときも (World Pets アップデート)。ワールドに配置されていないため、マップ上の地点はありません。Gruyere、Hampshire、Glowing、Blood Eagle のラッドホッグは Other creatures の RadHog とモデルが共通です。",
       "Nuked flora (Stable Flux)": "核汚染植物 (安定フラックス)",
@@ -1667,6 +1742,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンの外で、収穫すると未加工のフラックスも手に入る植物 (Flash Fern、Afterwind Vine、Skyline Valley の嵐の Lightning Flux など)。ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
     },
     "ko": {
+      "Project Paradise": "프로젝트 파라다이스",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "프로젝트 파라다이스 (Arktos Pharma): 서식지에 먹이로 줄 독성 슬러지, 촉촉한 래드켈프, 향긋한 사슴고기, 그리고 먹이통.",
+      "Toxic sludge": "독성 슬러지",
+      "Moist radkelp": "촉촉한 래드켈프",
+      "Fragrant venison": "향긋한 사슴고기",
+      "Feeding troughs": "먹이통",
       "Players' pets": "플레이어의 펫",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "CAMP 펫 (고양이, 개, 래드호그, 데스클로)의 모든 아톰 상점 외형 - 내 펫과 다른 플레이어의 펫, CAMP에 있을 때와 주인을 따라다닐 때 모두 (World Pets 업데이트). 월드에 배치되지 않으므로 지도 지점이 없습니다. Gruyere, Hampshire, Glowing, Blood Eagle 래드호그는 Other creatures의 RadHog와 모델이 같습니다.",
       "Nuked flora (Stable Flux)": "핵 오염 식물 (안정 플럭스)",
@@ -1675,6 +1756,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역 밖에서 수확해도 원료 플럭스를 얻을 수 있는 식물 (Flash Fern, Afterwind Vine, Skyline Valley 폭풍의 Lightning Flux...). 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다."
     },
     "pl": {
+      "Project Paradise": "Projekt Raj",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projekt Raj (Arktos Pharma): toksyczny szlam, wilgotny radwodorost i aromatyczna dziczyzna do karmienia habitatów oraz koryta z paszą.",
+      "Toxic sludge": "Toksyczny szlam",
+      "Moist radkelp": "Wilgotny radwodorost",
+      "Fragrant venison": "Aromatyczna dziczyzna",
+      "Feeding troughs": "Koryta z paszą",
       "Players' pets": "Zwierzaki graczy",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Zwierzaki z CAMP (koty, psy, radwieprze, szpony śmierci) w każdym wyglądzie ze Sklepu Atomowego - twoje i innych graczy, w ich CAMP lub idące za właścicielem (aktualizacja World Pets). Nigdy nie są umieszczone w świecie, więc nie mają punktów na mapie. Radwieprze Gruyere, Hampshire, Glowing i Blood Eagle mają ten sam model co RadHog w Other creatures.",
       "Nuked flora (Stable Flux)": "Napromieniowana flora (Stabilny strumień)",
@@ -1683,6 +1770,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny poza strefami wybuchu atomowego, których zbiór też może dać surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
     },
     "ptbr": {
+      "Project Paradise": "Projeto Paraíso",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projeto Paraíso (Arktos Pharma): lodo tóxico, radalga úmida e carne de cervo aromática para alimentar os habitats, e os cochos.",
+      "Toxic sludge": "Lodo tóxico",
+      "Moist radkelp": "Radalga úmida",
+      "Fragrant venison": "Carne de cervo aromática",
+      "Feeding troughs": "Cochos",
       "Players' pets": "Pets dos jogadores",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Pets de CAMP (gatos, cães, radjavalis, garras da morte) em qualquer visual da Loja Atômica - os seus e os de outros jogadores, no CAMP ou seguindo o dono (atualização World Pets). Nunca são colocados no mundo, então não têm pontos no mapa. Os radjavalis Gruyere, Hampshire, Glowing e Blood Eagle usam o mesmo modelo do RadHog em Other creatures.",
       "Nuked flora (Stable Flux)": "Flora nuclear (Fluxo estável)",
@@ -1691,6 +1784,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosão nuclear cuja colheita também pode dar fluxo bruto, transformado em fluxo estável numa estação de química (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá."
     },
     "ru": {
+      "Project Paradise": "Проект «Рай»",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Проект «Рай» (Arktos Pharma): токсичный ил, влажная радводоросль и ароматная оленина для кормления обитателей вольеров, и кормушки.",
+      "Toxic sludge": "Токсичный ил",
+      "Moist radkelp": "Влажная радводоросль",
+      "Fragrant venison": "Ароматная оленина",
+      "Feeding troughs": "Кормушки",
       "Players' pets": "Питомцы игроков",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "Питомцы C.A.M.P. (кошки, собаки, радсвиньи, когти смерти) в любом облике из Атомного магазина - ваши и других игроков, в их C.A.M.P. или следующие за хозяином (обновление World Pets). Они никогда не размещены в мире, поэтому точек на карте у них нет. Радсвиньи Gruyere, Hampshire, Glowing и Blood Eagle используют ту же модель, что и RadHog в Other creatures.",
       "Nuked flora (Stable Flux)": "Облучённая флора (Стабильный флюс)",
@@ -1699,6 +1798,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения вне зон ядерного удара, сбор которых тоже может дать сырой флюс, из которого на химической станции делают стабильный флюс (Flash Fern, Afterwind Vine, Lightning Flux из бурь Skyline Valley...). Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там."
     },
     "zhhans": {
+      "Project Paradise": "天堂计划",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "天堂计划（Arktos Pharma）：用来喂养栖息地的有毒淤泥、潮湿辐射海藻和芳香鹿肉，以及喂食槽。",
+      "Toxic sludge": "有毒淤泥",
+      "Moist radkelp": "潮湿辐射海藻",
+      "Fragrant venison": "芳香鹿肉",
+      "Feeding troughs": "喂食槽",
       "Players' pets": "玩家的宠物",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "营地宠物 (猫、狗、辐射猪、死亡爪) 的所有原子商店外观 - 你的和其他玩家的,在营地里或跟随主人时 (World Pets 更新)。它们从不放置在世界中,因此没有地图点。Gruyere、Hampshire、Glowing 和 Blood Eagle 辐射猪与 Other creatures 中的 RadHog 共用模型。",
       "Nuked flora (Stable Flux)": "核爆植物 (稳定通量)",
@@ -1707,6 +1812,12 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆区外、采集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 风暴中的 Lightning Flux……），在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。"
     },
     "zhhant": {
+      "Project Paradise": "天堂計畫",
+      "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "天堂計畫（Arktos Pharma）：用來餵養棲息地的有毒淤泥、潮濕輻射海藻和芳香鹿肉，以及餵食槽。",
+      "Toxic sludge": "有毒淤泥",
+      "Moist radkelp": "潮濕輻射海藻",
+      "Fragrant venison": "芳香鹿肉",
+      "Feeding troughs": "餵食槽",
       "Players' pets": "玩家的寵物",
       "CAMP pets (cats, dogs, radhogs, deathclaws) in every Atomic Shop look - yours and other players', at their CAMP or following their owner (World Pets update). They are never placed in the world, so they have no map spots. The Gruyere, Hampshire, Glowing and Blood Eagle radhogs share their model with the RadHog in Other creatures.": "營地寵物 (貓、狗、輻射豬、死亡爪) 的所有原子商店外觀 - 你的和其他玩家的,在營地裡或跟隨主人時 (World Pets 更新)。它們從不放置在世界中,因此沒有地圖點。Gruyere、Hampshire、Glowing 和 Blood Eagle 輻射豬與 Other creatures 中的 RadHog 共用模型。",
       "Nuked flora (Stable Flux)": "核爆植物 (穩定通量)",
