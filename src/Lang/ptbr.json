@@ -1407,5 +1407,19 @@
   "Random spawns": "Surgimentos aleatórios",
   "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Desmarque para mostrar só os locais onde o item sempre está - também no mapa do Pip-Boy criado.",
   "random spawn: can be another item from \"{0}\"": "surgimento aleatório: pode ser outro item de \"{0}\"",
-"Map · {0}": "Mapa · {0}"
+"Map · {0}": "Mapa · {0}",
+"UniMap found: a page in its \"ESP Maker\" map book": "UniMap encontrado: uma página no seu livro de mapas \"ESP Maker\"",
+"Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is).": "Mapa do Pip-Boy: o UniMap está instalado – o mapa é uma página do livro de mapas \"ESP Maker\" do UniMap (o mapa do jogo fica como está).",
+"It is a UniMap page: ESP Maker adds it to UniMap's \"ESP Maker\" map book when it starts and finds the map in the game.": "É uma página do UniMap: o ESP Maker a adiciona ao livro de mapas \"ESP Maker\" do UniMap quando inicia e encontra o mapa no jogo.",
+"UniMap shows {0} pages per book: {1} of your maps left out ({2}).": "O UniMap mostra {0} páginas por livro: {1} dos seus mapas ficaram de fora ({2}).",
+"UniMap: the ESP Maker map book was taken out (no ESP Maker map is on).": "UniMap: o livro de mapas do ESP Maker foi retirado (nenhum mapa do ESP Maker está ativado).",
+"UniMap: the ESP Maker map book has {0} page(s): {1}": "UniMap: o livro de mapas do ESP Maker tem {0} página(s): {1}",
+"UniMap: could not update the map book ({0})": "UniMap: não foi possível atualizar o livro de mapas ({0})",
+"ESP mod": "Mod ESP",
+"Glow and beams on the {0:N0} item(s) you picked": "Brilho e feixes nos {0:N0} itens que você escolheu",
+"Pick items in the list first.": "Escolha itens na lista primeiro.",
+"Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.": "Desligado: só o mapa do Pip-Boy é criado e instalado – o mod ESP do jogo fica como está.",
+"Turn on the ESP mod or the Pip-Boy map.": "Ligue o mod ESP ou o mapa do Pip-Boy.",
+"Done: the Pip-Boy map. File: {0}": "Pronto: o mapa do Pip-Boy. Arquivo: {0}",
+"Nothing ticked on the Map page is placed in the world - nothing was installed.": "Nada do que está marcado na página Mapa fica no mundo – nada foi instalado."
 }

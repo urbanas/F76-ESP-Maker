@@ -1,6 +1,19 @@
 ESP Maker - changes
 ===================
 
+2.11.3
+New
+- Pip-Boy map with UniMap (Multi Map Extender): when UniMap is installed, the map you build no
+  longer replaces the game's map. It becomes a page in an "ESP Maker" map book in UniMap (Home /
+  End switch books in the Pip-Boy, Page Up / Page Down switch pages), one page per map mod. Turning
+  a map mod off or deleting it in the Mod manager takes its page out; UniMap's other books stay as
+  they are. Without UniMap the map replaces the game's Pip-Boy map, as before.
+- Build & save: "ESP mod" switch. Turn it off to build and install only the Pip-Boy map, with no
+  glow mod.
+Fixed
+- A look change made with several items picked now also reaches item parts that have their own
+  look (e.g. the irradiated Sugar Bombs box), and part rows picked in the list.
+
 2.11.2
 New
 - Map: random spawn spots are drawn as rings. The game often spawns something else there (a

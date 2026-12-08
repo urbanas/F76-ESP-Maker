@@ -272,6 +272,7 @@ static class Program
             return;
         }
         if (args.Length == 3 && args[0] == "--build") { Environment.Exit(SelfTest.Build(args[1], args[2])); return; }
+        if (args.Length == 4 && args[0] == "--build" && args[3] == "map") { Environment.Exit(SelfTest.Build(args[1], args[2], mapOnly: true)); return; }
         if (args.Length == 3 && args[0] == "--selftest") { Environment.Exit(SelfTest.Run(args[1], args[2])); return; }
 #endif
         ApplicationConfiguration.Initialize();

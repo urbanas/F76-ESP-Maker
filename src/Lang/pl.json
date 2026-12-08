@@ -1407,5 +1407,19 @@
   "Random spawns": "Losowe pojawienia",
   "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Odznacz, aby pokazać tylko miejsca, w których przedmiot jest zawsze - także na zbudowanej mapie Pip-Boya.",
   "random spawn: can be another item from \"{0}\"": "losowe pojawienie: może być inny przedmiot z „{0}”",
-"Map · {0}": "Mapa · {0}"
+"Map · {0}": "Mapa · {0}",
+"UniMap found: a page in its \"ESP Maker\" map book": "Znaleziono UniMap: strona w jego atlasie „ESP Maker”",
+"Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is).": "Mapa Pip-Boya: UniMap jest zainstalowany – mapa jest stroną w atlasie „ESP Maker” UniMapa (mapa gry zostaje bez zmian).",
+"It is a UniMap page: ESP Maker adds it to UniMap's \"ESP Maker\" map book when it starts and finds the map in the game.": "To strona UniMapa: ESP Maker dodaje ją do atlasu „ESP Maker” UniMapa, gdy się uruchomi i znajdzie mapę w grze.",
+"UniMap shows {0} pages per book: {1} of your maps left out ({2}).": "UniMap pokazuje {0} stron na atlas: pominięto {1} twoich map ({2}).",
+"UniMap: the ESP Maker map book was taken out (no ESP Maker map is on).": "UniMap: usunięto atlas ESP Maker (żadna mapa ESP Maker nie jest włączona).",
+"UniMap: the ESP Maker map book has {0} page(s): {1}": "UniMap: atlas ESP Maker ma stron: {0}: {1}",
+"UniMap: could not update the map book ({0})": "UniMap: nie udało się zaktualizować atlasu ({0})",
+"ESP mod": "Mod ESP",
+"Glow and beams on the {0:N0} item(s) you picked": "Poświata i promienie na wybranych przedmiotach: {0:N0}",
+"Pick items in the list first.": "Najpierw wybierz przedmioty z listy.",
+"Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.": "Wyłączone: tworzona i instalowana jest tylko mapa Pip-Boya – mod ESP w grze zostaje bez zmian.",
+"Turn on the ESP mod or the Pip-Boy map.": "Włącz mod ESP albo mapę Pip-Boya.",
+"Done: the Pip-Boy map. File: {0}": "Gotowe: mapa Pip-Boya. Plik: {0}",
+"Nothing ticked on the Map page is placed in the world - nothing was installed.": "Nic z zaznaczonego na stronie Mapa nie leży w świecie – nic nie zainstalowano."
 }

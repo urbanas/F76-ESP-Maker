@@ -394,6 +394,9 @@ public sealed class Project
     public bool KeepOtherMods { get; set; } = true;
     /// <summary>The build also marks the picks' spots on the Pip-Boy map (a replaced map texture in the textures archive).</summary>
     public bool PipBoyMap { get; set; }
+    /// <summary>Build & save builds the ESP mod (glow, beams...); false = only the Pip-Boy map, the installed mod stays
+    /// as it is (the "ESP mod" switch in Build & save, user 2026-12-08).</summary>
+    public bool BuildMod { get; set; } = true;
     /// <summary>Entry ids ticked in the Map page's list: shown there and marked on the built Pip-Boy map.</summary>
     public HashSet<string> MapShown { get; set; } = new();
     /// <summary>Only sure spots on the maps (Map page, look panel, built Pip-Boy map): random spawn spots (rings)

@@ -7,7 +7,8 @@ namespace ItemFinder;
 /// only takes replacements of its own textures from a texture archive.</param>
 /// <param name="Brightened">Game materials this mod replaces with brighter ones.</param>
 /// <param name="MapArchive">The Pip-Boy map as a mod of its own ("X - Map.ba2"; null: none) - turned off / deleted on its own.</param>
-public sealed record BuildResult(string Archive, int Models, int Failed, List<string> Conflicts, string? TextureArchive = null, int Brightened = 0, string? MapArchive = null);
+/// <param name="ModBuilt">False: only the map was built (Archive was not written).</param>
+public sealed record BuildResult(string Archive, int Models, int Failed, List<string> Conflicts, string? TextureArchive = null, int Brightened = 0, string? MapArchive = null, bool ModBuilt = true);
 
 /// <summary>Turns the ticked entries into one general BA2: patched models + the colour materials they use.</summary>
 public static class Builder
@@ -234,31 +235,7 @@ public static class Builder
                 }
             }
         if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException("Nothing to build - select at least one item that has glow or beam on.");
-        TextureOut? mapTexture = null;
-        if (project.PipBoyMap && GameIndex.Current is GameIndex gi)
-        {
-            // the spots of what is ticked on the Map page painted on the Pip-Boy map, each in its glow colour, with a
-            // legend (same rows and pins as the Map page)
-            var ws = WorldSpots.Load(game, gi, log);
-            var catOf = new Dictionary<Entry, Category>();
-            foreach (var c in cats)
-                foreach (var e in c.Entries.SelectMany(MapLeaves).Where(e => project.MapShown.Contains(e.Id))) // picked or only on the map
-                    catOf.TryAdd(e, c);
-            var mapEntries = catOf.Keys.ToList();
-            if (project.MapShown.Contains(WorldSpots.GenericId)) mapEntries.Add(WorldSpots.GenericEntry());
-            var items = MapItem.Make(mapEntries, e => project.MapDot(e, catOf.TryGetValue(e, out var ec) ? Materials.Parse(project.StyleOf(e, ec).GlowColor) : WorldSpots.GenericColour),
-                                     e => ws.For(e, gi),
-                                     e => project.MapIcon(e, catOf.TryGetValue(e, out var ic) ? CatIcons.KindOf(ic) : "target"), e => project.MapIcons.ContainsKey(e.Id),
-                                     es => ws.For(es, gi), project.MapNoRandom)
-                               .Where(i => i.Pins.Count > 0).ToList();
-            int pins = items.Sum(i => i.Pins.Count);
-            if (pins > 0 && MapView.LoadPaperMap(game) is Bitmap paper)
-            {
-                using (paper) mapTexture = PipBoyMap.Make(paper, items);
-                log(Tf("Pip-Boy map: {0:N0} points marked", pins));
-            }
-            else log(pins == 0 ? Tr("Pip-Boy map: nothing ticked on the Map page is placed in the world - map left as it is") : Tr("Pip-Boy map: the game's map picture was not found - map left as it is"));
-        }
+        var mapTexture = MapTexture(project, cats, game, outFile, log);
         files.AddRange(materials.Select(kv => (kv.Key, kv.Value)));
         files.AddRange(brightened.Select(kv => (kv.Key, kv.Value)));
         files.Add((Importer.SetupPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SavedSetup(project, cats), Json.Options))); // for Import
@@ -267,14 +244,61 @@ public static class Builder
         var texFile = TextureArchive(outFile);
         if (replaced.Count > 0) Ba2Writer.WriteTextures(texFile, replaced);
         else if (File.Exists(texFile)) File.Delete(texFile); // an earlier build's: no longer part of this one
+        var mapFile = WriteMap(outFile, mapTexture);
+        return new BuildResult(outFile, files.Count(f => f.Path.EndsWith(".nif")), failed, conflicts, replaced.Count > 0 ? texFile : null, brightened.Count,
+                               mapFile);
+    }
+
+    /// <summary>Only the map ("&lt;mod&gt; - Map.ba2"; Build & save with the ESP mod switched off, user 2026-12-08): the
+    /// mod's own archives are left as they are. MapArchive null = nothing on the map (an old map file is removed).</summary>
+    public static BuildResult BuildMap(Project project, List<Category> cats, GameData game, string outFile, Action<string> log)
+    {
+        project = Json.Clone(project);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outFile))!);
+        return new BuildResult(outFile, 0, 0, new List<string>(), MapArchive: WriteMap(outFile, MapTexture(project, cats, game, outFile, log)), ModBuilt: false);
+    }
+
+    /// <summary>The spots of what is ticked on the Map page painted on the Pip-Boy map, each in its glow colour, with a
+    /// legend (same rows and pins as the Map page); null = nothing to mark.</summary>
+    static TextureOut? MapTexture(Project project, List<Category> cats, GameData game, string outFile, Action<string> log)
+    {
+        if (!project.PipBoyMap || GameIndex.Current is not GameIndex gi) return null;
+        var ws = WorldSpots.Load(game, gi, log);
+        var catOf = new Dictionary<Entry, Category>();
+        foreach (var c in cats)
+            foreach (var e in c.Entries.SelectMany(MapLeaves).Where(e => project.MapShown.Contains(e.Id))) // picked or only on the map
+                catOf.TryAdd(e, c);
+        var mapEntries = catOf.Keys.ToList();
+        if (project.MapShown.Contains(WorldSpots.GenericId)) mapEntries.Add(WorldSpots.GenericEntry());
+        var items = MapItem.Make(mapEntries, e => project.MapDot(e, catOf.TryGetValue(e, out var ec) ? Materials.Parse(project.StyleOf(e, ec).GlowColor) : WorldSpots.GenericColour),
+                                 e => ws.For(e, gi),
+                                 e => project.MapIcon(e, catOf.TryGetValue(e, out var ic) ? CatIcons.KindOf(ic) : "target"), e => project.MapIcons.ContainsKey(e.Id),
+                                 es => ws.For(es, gi), project.MapNoRandom)
+                           .Where(i => i.Pins.Count > 0).ToList();
+        int pins = items.Sum(i => i.Pins.Count);
+        if (pins == 0 || MapView.LoadPaperMap(game) is not Bitmap paper)
+        {
+            log(pins == 0 ? Tr("Pip-Boy map: nothing ticked on the Map page is placed in the world - map left as it is") : Tr("Pip-Boy map: the game's map picture was not found - map left as it is"));
+            return null;
+        }
+        // UniMap in the game: a page of its own in UniMap's map books, the game's map stays as it is
+        bool uniMap = UniMap.Installed(game.DataFolder);
+        TextureOut map;
+        using (paper) map = PipBoyMap.Make(paper, items, uniMap ? UniMap.TexturePath(Path.GetFileNameWithoutExtension(outFile)) : null);
+        log(Tf("Pip-Boy map: {0:N0} points marked", pins));
+        if (uniMap) log(Tr("Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is)."));
+        return map;
+    }
+
+    static string? WriteMap(string outFile, TextureOut? map)
+    {
         // the map: its own small mod (user 2026-12-05: it is often wanted only for a while - the mod manager turns it
         // off or deletes it without touching the glow). The marker texture makes it ESP Maker's own (GameData.IsOwn).
         var mapFile = MapArchive(outFile);
-        if (mapTexture != null)
-            Ba2Writer.WriteTextures(mapFile, new List<TextureOut> { mapTexture, new TextureOut(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }) });
+        if (map != null)
+            Ba2Writer.WriteTextures(mapFile, new List<TextureOut> { map, new TextureOut(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }) });
         else if (File.Exists(mapFile)) File.Delete(mapFile);
-        return new BuildResult(outFile, files.Count(f => f.Path.EndsWith(".nif")), failed, conflicts, replaced.Count > 0 ? texFile : null, brightened.Count,
-                               mapTexture != null ? mapFile : null);
+        return map != null ? mapFile : null;
     }
 
     /// <summary>An entry, or the entries a grouped row stands for (the map works per single entry).</summary>

@@ -9,10 +9,11 @@ namespace ItemFinder;
 /// BC1 (8 MB for 4096 px, the original is BC7) with one mip, like the original.</summary>
 static class PipBoyMap
 {
-    public static TextureOut Make(Bitmap paper, List<MapItem> items)
+    /// <param name="path">Where it goes: the game's paper map (replaced), or a UniMap page (UniMap.TexturePath).</param>
+    public static TextureOut Make(Bitmap paper, List<MapItem> items, string? path = null)
     {
         using var bmp = Paint(paper, items);
-        return new TextureOut(WorldSpots.MapTexture, bmp.Width, bmp.Height, 71, new List<byte[]> { Bc1(bmp) });
+        return new TextureOut(path ?? WorldSpots.MapTexture, bmp.Width, bmp.Height, 71, new List<byte[]> { Bc1(bmp) });
     }
 
     /// <summary>The map with the dots and the legend.</summary>

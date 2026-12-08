@@ -1410,5 +1410,19 @@
   "Random spawns": "Случайные появления",
   "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "Снимите галочку, чтобы показывать только места, где предмет есть всегда, - и на собранной карте Pip-Boy.",
   "random spawn: can be another item from \"{0}\"": "случайное появление: может быть другой предмет из «{0}»",
-"Map · {0}": "Карта · {0}"
+"Map · {0}": "Карта · {0}",
+"UniMap found: a page in its \"ESP Maker\" map book": "Найден UniMap: страница в его атласе «ESP Maker»",
+"Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is).": "Карта Пип-Боя: установлен UniMap – карта станет страницей атласа «ESP Maker» в UniMap (карта игры остаётся как есть).",
+"It is a UniMap page: ESP Maker adds it to UniMap's \"ESP Maker\" map book when it starts and finds the map in the game.": "Это страница UniMap: ESP Maker добавляет её в атлас «ESP Maker» в UniMap при запуске, когда находит карту в игре.",
+"UniMap shows {0} pages per book: {1} of your maps left out ({2}).": "UniMap показывает {0} страниц в атласе: не вошли ваши карты ({1}): {2}.",
+"UniMap: the ESP Maker map book was taken out (no ESP Maker map is on).": "UniMap: атлас ESP Maker убран (нет включённых карт ESP Maker).",
+"UniMap: the ESP Maker map book has {0} page(s): {1}": "UniMap: страниц в атласе ESP Maker: {0}: {1}",
+"UniMap: could not update the map book ({0})": "UniMap: не удалось обновить атлас ({0})",
+"ESP mod": "ESP-мод",
+"Glow and beams on the {0:N0} item(s) you picked": "Свечение и лучи на выбранных предметах: {0:N0}",
+"Pick items in the list first.": "Сначала выберите предметы в списке.",
+"Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.": "Выкл.: создаётся и устанавливается только карта Пип-Боя – ESP-мод в игре остаётся как есть.",
+"Turn on the ESP mod or the Pip-Boy map.": "Включите ESP-мод или карту Пип-Боя.",
+"Done: the Pip-Boy map. File: {0}": "Готово: карта Пип-Боя. Файл: {0}",
+"Nothing ticked on the Map page is placed in the world - nothing was installed.": "Ничего из отмеченного на странице «Карта» нет в мире – ничего не установлено."
 }

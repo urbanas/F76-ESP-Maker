@@ -915,8 +915,9 @@ public static class SelfTest
         return fails == 0 ? 0 : 1;
     }
 
-    /// <summary>--build &lt;project.json&gt; &lt;out.ba2&gt;: builds a saved setup exactly like the app, log in build.log.</summary>
-    public static int Build(string projectFile, string outFile)
+    /// <summary>--build &lt;project.json&gt; &lt;out.ba2&gt; [map]: builds a saved setup exactly like the app (map: only the
+    /// Pip-Boy map, like Build & save with the ESP mod off), log in build.log.</summary>
+    public static int Build(string projectFile, string outFile, bool mapOnly = false)
     {
         var sb = new StringBuilder();
         try
@@ -926,6 +927,13 @@ public static class SelfTest
             project.Upgrade();
             var (em, eb) = Builder.Estimate(project, cats, game);
             sb.AppendLine($"estimate: {em} models, {eb / 1_000_000} MB");
+            if (mapOnly)
+            {
+                var m = Builder.BuildMap(project, cats, game, outFile, s => sb.AppendLine(s));
+                sb.AppendLine($"map only: {m.MapArchive ?? "(none)"}, mod written: {File.Exists(outFile)}");
+                File.WriteAllText(Path.Combine(Dir, "build.log"), sb.ToString());
+                return 0;
+            }
             var r = Builder.Build(project, cats, game, outFile, s => sb.AppendLine(s));
             sb.AppendLine($"built {r.Models} models, {r.Failed} failed");
             foreach (var c in r.Conflicts) sb.AppendLine("conflict: " + c);
@@ -1338,6 +1346,62 @@ public static class SelfTest
                     ModUpdates.Link(new[] { "CoolHud.ba2" }, 0);
                     if (Directory.Exists(D("Interface"))) Directory.Delete(D("Interface"), true);
                 }
+            }
+
+            log.Add("UniMap map book");
+            {
+                // UniMap 1.3.13's own config, cut down (book 1 = its sample)
+                const string cfg = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<UniMap Creator=\"Unikko\" Ver=\"1\">\r\n\r\n <MapBooks>\r\n  <MapBook Book=\"1\">UniMap_MapBooks\\MapBookSample.xml</MapBook><MapPages Book=\"1\">2</MapPages>\r\n </MapBooks>\r\n\r\n <MapBooksPitt>\r\n  <MapBookPitt Book=\"1\">UniMap_MapBooks\\MapBookPittSample.xml</MapBookPitt><MapPagesPitt Book=\"1\">1</MapPagesPitt>\r\n </MapBooksPitt>\r\n <Settings><Find Type =\"1\">6</Find></Settings>\r\n</UniMap>\r\n";
+                string config = Path.Combine(data, UniMap.ConfigName), book = Path.Combine(data, UniMap.BookPath);
+                string Cfg() => File.ReadAllText(config);
+                string MapBa2(string stem, string texture)
+                {
+                    var p = Path.Combine(built, stem + " - Map.ba2");
+                    Ba2Writer.WriteTextures(p, new List<TextureOut> { new(texture, 4, 4, 71, new() { new byte[8] }), new(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }) });
+                    return p;
+                }
+                string mine = MapBa2("Mine", UniMap.TexturePath("Mine")), two = MapBa2("Two Words", UniMap.TexturePath("Two Words")),
+                       old = MapBa2("Old", WorldSpots.MapTexture);
+                Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
+                if (Directory.Exists(Path.Combine(data, "UniMap_MapBooks"))) Directory.Delete(Path.Combine(data, "UniMap_MapBooks"), true);
+                g.Install(new[] { mine }, Array.Empty<string>(), quiet);
+                Check(!File.Exists(book), "no UniMap in the game: no book made");
+                File.WriteAllText(config, cfg);
+                g.Install(new[] { mine }, Array.Empty<string>(), quiet);
+                Check(Cfg() == cfg.Replace(" </MapBooks>", "  <MapBook Book=\"2\">UniMap_MapBooks\\ESPMaker.xml</MapBook><MapPages Book=\"2\">1</MapPages>\r\n </MapBooks>"),
+                      "installed: our book is 2, its own line, the rest byte for byte:\r\n" + Cfg());
+                Check(File.Exists(config + ".before-espmaker") && File.ReadAllText(config + ".before-espmaker") == cfg, "config backed up as it was");
+                Check(File.Exists(book) && File.ReadAllText(book).Contains("<Texture>Mine.dds</Texture>") && File.ReadAllText(book).Contains(@"<Directory>textures\itemfinder\unimap\</Directory>")
+                      && System.Xml.Linq.XDocument.Parse(File.ReadAllText(book)) != null, "book written, page 1 = Mine.dds");
+                g.Install(new[] { two, old }, Array.Empty<string>(), quiet);
+                Check(Cfg().Contains("<MapPages Book=\"2\">2</MapPages>") && System.Text.RegularExpressions.Regex.Matches(Cfg(), "ESPMaker.xml").Count == 1, "second map: same book, 2 pages");
+                var bk = File.ReadAllText(book);
+                Check(bk.Contains("<MapName>Two Words</MapName>") && System.Text.RegularExpressions.Regex.IsMatch(bk, @"<Texture>Two_Words_[0-9a-f]{6}\.dds</Texture>") && !bk.Contains("Old"),
+                      "page 2 = Two Words (safe texture name); a map that replaces the paper map is no page");
+                g.WriteArchiveList(new[] { "Other.ba2", "Two Words - Map.ba2" }, quiet);
+                Check(Cfg().Contains("<MapPages Book=\"2\">1</MapPages>") && !File.ReadAllText(book).Contains("Mine.dds"), "Mine turned off in the mod manager: its page gone");
+                File.WriteAllText(config, cfg); // UniMap updated: its config overwritten
+                UniMap.Sync(g, quiet);
+                Check(Cfg().Contains("<MapBook Book=\"2\">UniMap_MapBooks\\ESPMaker.xml</MapBook>"), "config overwritten by a UniMap update: our line comes back");
+                g.Uninstall(new[] { "Two Words - Map.ba2", "Mine - Map.ba2", "Old - Map.ba2" }, quiet);
+                Check(Cfg() == cfg && !File.Exists(book), "all maps gone: config exactly as UniMap made it, book deleted");
+                var mid = cfg.Replace(" </MapBooks>", "  <MapBook Book=\"2\">UniMap_MapBooks\\ESPMaker.xml</MapBook><MapPages Book=\"2\">1</MapPages>\r\n  <MapBook Book=\"3\">UniMap_MapBooks\\TZM.xml</MapBook><MapPages Book=\"3\">10</MapPages>\r\n </MapBooks>");
+                File.WriteAllText(config, mid);
+                UniMap.Sync(g, quiet);
+                Check(Cfg() == cfg.Replace(" </MapBooks>", "  <MapBook Book=\"2\">UniMap_MapBooks\\TZM.xml</MapBook><MapPages Book=\"2\">10</MapPages>\r\n </MapBooks>"),
+                      "ours between two books taken out: the next one moves up (1..n):\r\n" + Cfg());
+                UniMap.Sync(g, quiet, new[] { "Mine - Map.ba2" });
+                Check(Cfg().Contains("<MapBook Book=\"3\">UniMap_MapBooks\\ESPMaker.xml</MapBook><MapPages Book=\"3\">1</MapPages>"), "handed to Vortex (not in Data yet): page added, after the other books");
+                File.WriteAllBytes(config, Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(cfg)).ToArray());
+                UniMap.Sync(g, quiet);
+                Check(File.ReadAllBytes(config).SequenceEqual(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(cfg))), "config with a byte order mark: nothing of ours, left untouched");
+                UniMap.Sync(g, quiet, new[] { "Mine - Map.ba2" });
+                var withBom = File.ReadAllBytes(config);
+                Check(withBom.Take(3).SequenceEqual(Encoding.UTF8.GetPreamble()) && Encoding.UTF8.GetString(withBom, 3, withBom.Length - 3).Contains("ESPMaker.xml</MapBook>"), "...and with ours added: still one byte order mark");
+                Check(UniMap.TexturePath("Šviesa & co").All(c => c < 128) && UniMap.TexturePath("Šviesa & co") != UniMap.TexturePath("Sviesa & co"), "texture name: plain letters, different names stay apart");
+                Check(UniMap.Book(new() { "A & <B>" }).Contains("<MapName>A &amp; &lt;B&gt;</MapName>"), "mod name escaped in the book");
+                File.Delete(config);
+                foreach (var f in Directory.GetFiles(data)) File.Delete(f);
             }
 
             log.Add("failures");

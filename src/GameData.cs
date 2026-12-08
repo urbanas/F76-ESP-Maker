@@ -133,6 +133,7 @@ public sealed class GameData
             }
             catch (Exception ex) { status(Tf("Skipped {0}: {1}", name, ex.Message)); }
         }
+        UniMap.Sync(g, status); // the UniMap book matches what is on now (a Vortex deploy or a UniMap update since last time)
         status(Tf("Ready - {0:N0} game files indexed.", g.index.Count));
         return g;
     }
@@ -233,6 +234,7 @@ public sealed class GameData
         File.Copy(IniPath, IniPath + ".modmanager-backup", true);
         File.WriteAllLines(IniPath, lines, encoding);
         log(Tf("Saved the mod list in {0} ({1} on).", IniName, names.Count));
+        UniMap.Sync(this, log); // a map turned off: its UniMap page goes
     }
 
     static readonly Regex DirsLine = new(@"^\s*sResourceDataDirsFinal\s*=(.*)$", RegexOptions.IgnoreCase);
@@ -277,6 +279,12 @@ public sealed class GameData
 
     /// <summary>Removes the archives from Data and from the ini list.</summary>
     public void Uninstall(IReadOnlyList<string> names, Action<string> log)
+    {
+        try { RemoveListed(names, log); }
+        finally { UniMap.Sync(this, log); } // a map deleted: its UniMap page goes
+    }
+
+    void RemoveListed(IReadOnlyList<string> names, Action<string> log)
     {
         foreach (var n in names)
         {
@@ -352,5 +360,6 @@ public sealed class GameData
         if (!File.Exists(backup)) File.Copy(IniPath, backup);
         File.WriteAllLines(IniPath, lines, encoding);
         log(Tf("Updated {0} (archives listed last so they win).", IniName));
+        UniMap.Sync(this, log); // a map built as a UniMap page: in the book now
     }
 }

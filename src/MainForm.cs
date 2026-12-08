@@ -3382,11 +3382,12 @@ public sealed partial class MainForm : Form
         // every item of a category): the Map page
         if (category == "map")
         {
-            string? scopeCat = null, find = null;
+            string? scopeCat = null, find = null, zoomTo = null;
             foreach (var raw in (open ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
             {
                 if (raw.StartsWith('@')) { scopeCat = raw[1..]; continue; } // "@Category": picked on the left with the map open
                 if (raw.StartsWith('?')) { find = raw[1..]; continue; } // "?text": typed into the map list's search
+                if (raw.StartsWith('~')) { zoomTo = raw[1..]; continue; } // "~x,y,w": the map shows that square (map px)
                 bool show = raw.StartsWith('+');
                 string name = show ? raw[1..] : raw;
                 var found = name.StartsWith("cat:") ? cats.Where(c => c.Name == name[4..]).SelectMany(c => c.Entries).SelectMany(Leaves)
@@ -3400,6 +3401,8 @@ public sealed partial class MainForm : Form
                     foreach (TreeNode n in CatNodes(sec))
                         if (n.Tag is Category sc && sc.Name == scopeCat) { SelectNode(n, keepMap: true); mapScopeNode = n; FillMap(); }
             if (find != null) mapSearch.Text = find;
+            if (zoomTo?.Split(',').Select(float.Parse).ToArray() is [var zx, var zy, var zw])
+                mapView.FitTo(new[] { new PointF(zx, zy), new PointF(zx + zw, zy + zw * 0.7f) });
             // "!theme": then switched to the other theme (the rows must follow; not saved)
             if (open?.Contains("!theme") == true) { settings.Dark = !settings.Dark; ApplyTheme(); }
             return;
@@ -3428,6 +3431,8 @@ public sealed partial class MainForm : Form
         }
         // "save": the Build & save dialog (--mainshot saves it as the pop-up picture; nothing is built)
         if (category == "save") { BeginInvoke(() => AskSave()); return; }
+        // "mods": the Mod manager (--mainshot saves it as the pop-up picture)
+        if (category == "mods") { BeginInvoke(OpenModManager); return; }
         // "settings": the Settings window (--mainshot saves it as <name>-popup.png); open = text for its search box
         if (category == "settings") { BeginInvoke(OpenSettings); return; }
         foreach (TreeNode sec in roots.ToList())
@@ -3688,6 +3693,9 @@ public sealed partial class MainForm : Form
     Style? inspBase;
     /// <summary>inspItems were picked from XP recipes rows: their "Same as" is the XP recipes look.</summary>
     bool inspFromRecipe;
+    /// <summary>Several rows picked (one recipe ingredient row counts as several): a look change also reaches the
+    /// picked items' parts that have their own look.</summary>
+    bool inspSeveral;
     PartRow? inspPart;
 
     /// <summary>Can be opened in the list: a recipe (its ingredients) or a thing made of several models (its parts).</summary>
@@ -3704,7 +3712,7 @@ public sealed partial class MainForm : Form
     void ShowInspector()
     {
         if (game == null) return;
-        inspCat = null; inspItems = new(); inspPart = null;
+        inspCat = null; inspItems = new(); inspPart = null; inspSeveral = false;
         var tags = list.SelectedItems.Cast<ListViewItem>().Select(li => li.Tag).ToList();
         if (tags.Count == 1 && tags[0] is PartRow pr)
         {
@@ -3723,10 +3731,13 @@ public sealed partial class MainForm : Form
             UpdateLookMap(new() { e });
             return;
         }
-        var items = tags.OfType<Entry>().SelectMany(Leaves).Distinct().ToList();
+        // a part row picked with other rows: its item joins (part rows were left out, so a part with its own look -
+        // the irradiated Sugar Bombs box - kept its look through a several-items change; user 2026-12-07)
+        var items = tags.OfType<Entry>().SelectMany(Leaves).Concat(tags.OfType<PartRow>().Select(p => p.Entry)).Distinct().ToList();
         if (items.Count > 0)
         {
             inspItems = items;
+            inspSeveral = tags.Count > 1 || items.Count > 1;
             var first = items[0];
             inspBase = project.StyleOf(first, CatOf(first)).Clone();
             int tickedNow = items.Count(e => project.Selected.Contains(e.Id));
@@ -3789,6 +3800,9 @@ public sealed partial class MainForm : Form
             {
                 project.Overrides[e.Id] = inspItems.Count == 1 ? look.Clone() : project.StyleOf(e, CatOf(e)).WithChanges(before, look);
                 project.RecipeLooks.Remove(e.Id); // their own now
+                // their parts with an own look get the change too (else only editing the part alone changed it)
+                if (inspSeveral && project.PartLooks.TryGetValue(e.Id, out var parts))
+                    foreach (var m in parts.Keys.ToList()) { parts[m] = parts[m].WithChanges(before, look); SharePartLook(e, m); }
             }
             inspBase = look.Clone();
             MirrorLooks(inspItems);
@@ -4235,14 +4249,16 @@ public sealed partial class MainForm : Form
     }
 
     /// <param name="sizeShown">The Build & save dialog already showed the size warning: don't ask again.</param>
-    async Task<BuildResult?> Build(string outFile, bool sizeShown = false)
+    /// <param name="mod">False: only the Pip-Boy map ("&lt;mod&gt; - Map.ba2"), the mod's own archives are not touched.</param>
+    async Task<BuildResult?> Build(string outFile, bool sizeShown = false, bool mod = true)
     {
         if (game == null) return null;
-        if (project.Selected.Count == 0) { Box(Tr("Select at least one item first."), Text); return null; }
-        if (!sizeShown && SizeWarning(true) is string big && Box(big, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
+        if (mod && project.Selected.Count == 0) { Box(Tr("Select at least one item first."), Text); return null; }
+        if (!mod && MapCount() == 0) { Box(Tr("Tick what to mark in the Map page's list first (Map, on the left)."), Text); return null; }
+        if (mod && !sizeShown && SizeWarning(true) is string big && Box(big, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
         SetBusy(true);
         logBox.Clear();
-        Log(Tf("Building {0}...", Path.GetFileName(outFile)));
+        Log(Tf("Building {0}...", Path.GetFileName(mod ? outFile : Builder.MapArchive(outFile))));
         try
         {
             var p = project;
@@ -4251,6 +4267,12 @@ public sealed partial class MainForm : Form
             var exclude = project.ImportedFrom.ToList();
             game = await Task.Run(() => GameData.Load(folder, exclude, _ => { }));
             var g = game;
+            if (!mod)
+            {
+                var m = await Task.Run(() => Builder.BuildMap(p, cats, g, outFile, Log));
+                if (m.MapArchive != null) Log(Tf("Done: the Pip-Boy map. File: {0}", m.MapArchive));
+                return m;
+            }
             var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log));
             foreach (var c in r.Conflicts) Log(Tr("Note: ") + c);
             Log(Tf("Done: {0} model(s) changed{1}{2}. File: {3}", r.Models, (r.Brightened > 0 ? Tf(", {0} material(s) brightened", r.Brightened) : ""), (r.Failed > 0 ? Tf(", {0} could not be changed", r.Failed) : ""), outFile));
@@ -4330,7 +4352,7 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>The mod's name (a mod of this app with that name is replaced, another mod's file never) and whether to install it.</summary>
-    (string Name, bool Install, bool Vortex)? AskSave()
+    (string Name, bool Install, bool Vortex, bool Mod)? AskSave()
     {
         var box = new ComboBox { Text = project.ModName, Width = 360, DropDownStyle = ComboBoxStyle.DropDown };
         using var tips = new ToolTip { AutoPopDelay = 20000 };
@@ -4341,6 +4363,21 @@ public sealed partial class MainForm : Form
         var vortex = new CheckBox { Text = Tr("Through Vortex (Vortex keeps it in the game's mod list)"), AutoSize = true, Checked = settings.UseVortex, Margin = new Padding(20, 4, 0, 0) };
         vortex.Enabled = install.Checked;
         install.Toggled += () => vortex.Enabled = install.Checked;
+        // the ESP mod itself: off = only the map is built and installed, the mod in the game stays as it is (user 2026-12-08)
+        var esp = new OptionCard(Tr("ESP mod"), 236, new Size(34, 34), "✨") { Checked = project.BuildMod && project.Selected.Count > 0 };
+        if (project.Selected.Count > 0)
+        {
+            esp.AddLine(Tf("Glow and beams on the {0:N0} item(s) you picked", project.Selected.Count));
+            long espBytes = game != null ? Builder.Estimate(project, cats, game).Bytes : 0;
+            esp.AddLine(Tf("{0} · ~{1:N0} MB", ArchiveName(project.ModName), Math.Max(1, espBytes / 1_000_000)), Ui.Accent);
+        }
+        else
+        {
+            esp.Usable = false;
+            esp.AddLine(Tr("Pick items in the list first."));
+        }
+        var espTip = Tr("Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.");
+        foreach (var c in new Control[] { esp }.Concat(esp.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, espTip);
         // the spots on the in-game map: what is ticked on the Map page (all picks were too many - user 2026-12-05)
         int onMap = MapCount();
         bool openMap = false;
@@ -4350,6 +4387,7 @@ public sealed partial class MainForm : Form
         {
             pipMap.AddLine(Tf("Marks the {0:N0} item(s) you ticked on the Map page", onMap));
             pipMap.AddLine(mapFile + " · ~6 MB", Ui.Accent);
+            if (game != null && UniMap.Installed(game.DataFolder)) pipMap.AddLine(Tr("UniMap found: a page in its \"ESP Maker\" map book"));
             // the dots themselves: a thumbnail of the map with everything that goes on it
             var onIt = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).DistinctBy(e => e.Id);
             var size = Ui.S(pipMap.PictureSize); // the card is scaled when the dialog loads
@@ -4376,16 +4414,22 @@ public sealed partial class MainForm : Form
             flow.Controls.Add(box);
             flow.Controls.Add(install);
             if (ItemFinder.Vortex.ManagesGame) flow.Controls.Add(vortex);
+            flow.Controls.Add(esp);
             flow.Controls.Add(pipMap);
             // the cards' colours after the dialog was themed (Ui.Dialog themes every control when it loads)
-            flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { install.Restyle(); pipMap.Restyle(); }; };
-            // a very big mod: the warning sits in this dialog (user, 2026-11-20: one window instead of two)
-            if (SizeWarning(false) is string big)
-                flow.Controls.Add(new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(354, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(6, 5, 6, 5), Margin = new Padding(3, 10, 3, 0) });
+            flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { install.Restyle(); esp.Restyle(); pipMap.Restyle(); }; };
+            // a very big mod: the warning sits in this dialog (user, 2026-11-20: one window instead of two); only while the mod is built
+            if (project.Selected.Count > 0 && SizeWarning(false) is string big)
+            {
+                var warn = new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(354, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(6, 5, 6, 5), Margin = new Padding(3, 10, 3, 0), Visible = esp.Checked };
+                esp.Toggled += () => warn.Visible = esp.Checked;
+                flow.Controls.Add(warn);
+            }
             return () =>
             {
                 var n = box.Text.Trim();
                 if (n.Length == 0) return Tr("Type a name.");
+                if (!(esp.Checked && esp.Usable) && !(pipMap.Checked && pipMap.Usable)) return Tr("Turn on the ESP mod or the Pip-Boy map.");
                 if (!install.Checked) return null;
                 var inData = Path.Combine(game!.DataFolder, ArchiveName(n));
                 if (!File.Exists(inData)) return null;
@@ -4398,8 +4442,9 @@ public sealed partial class MainForm : Form
         // remember the box (user request on Nexus, 2026-11-30: they install the .ba2 themselves)
         if (done && settings.InstallOnBuild != install.Checked) { settings.InstallOnBuild = install.Checked; settings.Save(); }
         if (done && pipMap.Usable) project.PipBoyMap = pipMap.Checked; // saved with the project (BuildSave saves right after)
+        if (done && esp.Usable) project.BuildMod = esp.Checked;
         if (openMap && !mapShown) ShowMap();
-        return done ? (box.Text.Trim(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame) : null;
+        return done ? (box.Text.Trim(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame, esp.Checked && esp.Usable) : null;
     }
 
     static bool IsOwnFile(string path)
@@ -4411,24 +4456,26 @@ public sealed partial class MainForm : Form
     async void BuildSave()
     {
         if (game == null) return;
-        if (project.Selected.Count == 0) { Box(Tr("Select at least one item first."), Text); return; }
-        if (AskSave() is not var (name, install, viaVortex)) return;
+        if (project.Selected.Count == 0 && MapCount() == 0) { Box(Tr("Select at least one item first."), Text); return; }
+        if (AskSave() is not var (name, install, viaVortex, mod)) return;
         project.ModName = name;
         Save();
-        if (!install) { BuildFile(true); return; }
+        if (!install) { BuildFile(true, mod); return; }
         if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its archives while it runs."), Text); return; }
         var outFile = Path.Combine(OutputDir, ArchiveName(name));
-        if (await Build(outFile, sizeShown: true) is not BuildResult built) return;
+        if (await Build(outFile, sizeShown: true, mod) is not BuildResult built) return;
+        if (!mod && built.MapArchive == null) { Box(Tr("Nothing ticked on the Map page is placed in the world - nothing was installed."), Text); return; }
         try
         {
-            // the mod, and its texture archive when it replaces game textures
-            var files = new List<string> { outFile };
+            // the mod, and its texture archive when it replaces game textures (map only: the mod in the game stays as it is)
+            var files = new List<string>();
+            if (mod) files.Add(outFile);
             if (built.TextureArchive != null) files.Add(built.TextureArchive);
             // the Pip-Boy map: a mod of its own (the mod manager / Vortex turns it off without the glow)
             if (built.MapArchive != null) files.Add(built.MapArchive);
             var names = files.Select(Path.GetFileName).OfType<string>().ToList();
             // only this mod's files are replaced (e.g. a texture archive it no longer needs); other mods stay
-            var stale = ModFiles(name).Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
+            var stale = mod ? ModFiles(name).Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList() : new List<string>();
             if (viaVortex)
             {
                 UseWaitCursor = true;
@@ -4438,20 +4485,23 @@ public sealed partial class MainForm : Form
                 // a copy put in by hand earlier would clash with Vortex's link: take it out (Data + ini)
                 var manual = names.Concat(stale).Where(n => File.Exists(Path.Combine(game.DataFolder, n)) && !ItemFinder.Vortex.IsLink(Path.Combine(game.DataFolder, n))).ToList();
                 if (manual.Count > 0) game.Uninstall(manual, Log);
-                ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(files.Where(f => f != built.MapArchive), name), Log);
+                if (mod) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(files.Where(f => f != built.MapArchive), name), Log);
                 if (built.MapArchive != null) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(new[] { built.MapArchive }, name + " - Map"), Log);
+                // a UniMap page: in the book now (Vortex deploys it in a moment); the next start checks it is really there
+                UniMap.Sync(game, Log, built.MapArchive != null && UniMap.Installed(game.DataFolder) ? new[] { Path.GetFileName(built.MapArchive) } : null);
                 game.OwnInstalled.RemoveAll(n => stale.Contains(n, StringComparer.OrdinalIgnoreCase) || names.Contains(n, StringComparer.OrdinalIgnoreCase));
                 game.OwnInstalled.AddRange(names);
                 ShowInstallState();
-                Box(Tf("{0} was handed to Vortex. Confirm the install in Vortex (if it asks: Replace the old version).\n\nVortex then puts it in the game and keeps it in the mod list.", ArchiveName(name)), Text);
+                Box(Tf("{0} was handed to Vortex. Confirm the install in Vortex (if it asks: Replace the old version).\n\nVortex then puts it in the game and keeps it in the mod list.", mod ? ArchiveName(name) : names[0]), Text);
                 return;
             }
             game.Install(files, stale, Log);
             game.OwnInstalled.RemoveAll(n => stale.Contains(n, StringComparer.OrdinalIgnoreCase) || names.Contains(n, StringComparer.OrdinalIgnoreCase));
             game.OwnInstalled.AddRange(names);
             ShowInstallState();
-            WarnOverlaps(outFile);
             Log(Tr("Installed. Start the game to see it (changes need a game restart)."));
+            if (!mod) return;
+            WarnOverlaps(outFile);
             var originals = project.ImportedFrom.Where(n => game.ReadArchiveList().Contains(n, StringComparer.OrdinalIgnoreCase) && File.Exists(Path.Combine(game.DataFolder, n))).ToList();
             if (originals.Count > 0)
                 Box(Tf("{0} is installed and wins over the mod you imported.\n\n{1} is still installed - turn it off in your mod manager if you only want yours.", ArchiveName(name), string.Join(", ", originals)), Text);
@@ -4466,16 +4516,20 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>"Install in the game" off: only the file, wherever the user wants it.</summary>
-    async void BuildFile(bool sizeShown = false)
+    async void BuildFile(bool sizeShown = false, bool mod = true)
     {
         using var dlg = new SaveFileDialog { Filter = "BA2 archive|*.ba2", FileName = ArchiveName(project.ModName), InitialDirectory = StartIn(settings.BuildFolder) };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         RememberFolder(dlg.FileName, f => settings.BuildFolder = f);
-        if (await Build(dlg.FileName, sizeShown) is BuildResult r)
+        if (await Build(dlg.FileName, sizeShown, mod) is BuildResult r)
         {
             if (r.MapArchive != null)
+            {
                 Log(Tf("The Pip-Boy map is a mod of its own: {0} - install it like the mod (its name after the mod's in sResourceArchive2List), take it out when you no longer want the map.", Path.GetFileName(r.MapArchive)));
-            Log(r.TextureArchive != null
+                if (game != null && UniMap.Installed(game.DataFolder))
+                    Log(Tr("It is a UniMap page: ESP Maker adds it to UniMap's \"ESP Maker\" map book when it starts and finds the map in the game."));
+            }
+            if (r.ModBuilt) Log(r.TextureArchive != null
                 ? Tf("Two files: {0} and {1}. To use them: put both in the game's Data folder and add both names to the END of sResourceArchive2List in {2} (or install them with your mod manager).", Path.GetFileName(dlg.FileName), Path.GetFileName(r.TextureArchive), game?.IniName ?? "Fallout76Custom.ini")
                 : Tf("To use it: put the file in the game's Data folder and add its name to the END of sResourceArchive2List in {0} (or install it with your mod manager).", game?.IniName ?? "Fallout76Custom.ini"));
         }
@@ -4640,6 +4694,32 @@ public sealed partial class MainForm : Form
         {
             project = Project.Fresh();
             Save();
+            {
+                // several rows picked: a part with its own look gets the change too, and a picked part row counts
+                // (the irradiated Sugar Bombs box kept its look through a several-items change - user 2026-12-07)
+                log.Add("several items, a part with its own look");
+                var food = cats.First(c => c.Name == "Aid & food");
+                foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == food) SelectNode(n);
+                var sbBox = food.Entries.First(e => e.Name == "Sugar Bombs");
+                var other = food.Entries.First(e => e != sbBox && e.Group == null && e.Models.Count == 1);
+                string dirty = sbBox.Models.First(m => m.EndsWith("sugarbombcereal.nif"));
+                var dirtyLook = project.StyleOf(sbBox, food).Clone(); dirtyLook.GlowColor = "#0000FF"; dirtyLook.BeamLength = 123;
+                project.PartLooks[sbBox.Id] = new() { [dirty] = dirtyLook };
+                Pick(sbBox, other);
+                Edited("#111111"); LookEdited();
+                var sbPart = project.PartLooks[sbBox.Id][dirty];
+                Check(sbPart.GlowColor == "#111111" && sbPart.BeamLength == 123, "the change reaches the part's own look, its other settings stay");
+                Check(project.PartLooks.Values.Count(l => l.GetValueOrDefault(dirty)?.GlowColor == "#111111") == 2, "and the same item in Pre-war food");
+                expanded.Add(sbBox.Id); FillList();
+                Pick(new PartRow(sbBox, dirty), other);
+                Check(inspItems.Contains(sbBox) && inspItems.Contains(other), "a part row picked with another row: its item joins");
+                Edited("#222222"); LookEdited();
+                Check(project.PartLooks[sbBox.Id][dirty].GlowColor == "#222222" && project.Overrides[other.Id].GlowColor == "#222222", "the change reaches the picked part");
+                Pick(sbBox); Edited("#333333"); LookEdited();
+                Check(project.PartLooks[sbBox.Id][dirty].GlowColor == "#222222", "one item edited alone: its part keeps its own look");
+                expanded.Clear();
+                project = Project.Fresh(); Save();
+            }
             var bosses = cats.First(c => c.Name == "Bosses");
             var guardian = E("boss:guardian (en06)");
             string baseModel = guardian.Models.First(m => m.EndsWith("guardianbotbase.nif"));
@@ -4932,7 +5012,7 @@ public sealed partial class MainForm : Form
 
             log.Add("build & save dialog");
             // presses the dialog's main button; if that leaves it open (refused), its Cancel next
-            (string Name, bool Install, bool Vortex)? Answer(string name)
+            (string Name, bool Install, bool Vortex, bool Mod)? Answer(string name)
             {
                 project.ModName = name;
                 var press = new System.Windows.Forms.Timer { Interval = 150 };

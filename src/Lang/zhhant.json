@@ -1408,5 +1408,19 @@
   "Random spawns": "隨機刷新",
   "Untick to show only the spots where the item always is - on the built Pip-Boy map too.": "取消勾選則只顯示物品必定出現的位置——產生的 Pip-Boy 地圖也一樣。",
   "random spawn: can be another item from \"{0}\"": "隨機刷新：可能是「{0}」中的其他物品",
-"Map · {0}": "地圖 · {0}"
+"Map · {0}": "地圖 · {0}",
+"UniMap found: a page in its \"ESP Maker\" map book": "已找到 UniMap：作為其「ESP Maker」地圖冊中的一頁",
+"Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is).": "Pip-Boy 地圖：已安裝 UniMap – 地圖將作為 UniMap「ESP Maker」地圖冊中的一頁（遊戲內建的地圖保持不變）。",
+"It is a UniMap page: ESP Maker adds it to UniMap's \"ESP Maker\" map book when it starts and finds the map in the game.": "這是 UniMap 頁面：ESP Maker 啟動時在遊戲中找到該地圖後，會將其加入 UniMap 的「ESP Maker」地圖冊。",
+"UniMap shows {0} pages per book: {1} of your maps left out ({2}).": "UniMap 每本地圖冊最多顯示 {0} 頁：已略去你的 {1} 張地圖（{2}）。",
+"UniMap: the ESP Maker map book was taken out (no ESP Maker map is on).": "UniMap：已移除 ESP Maker 地圖冊（沒有已啟用的 ESP Maker 地圖）。",
+"UniMap: the ESP Maker map book has {0} page(s): {1}": "UniMap：ESP Maker 地圖冊共 {0} 頁：{1}",
+"UniMap: could not update the map book ({0})": "UniMap：無法更新地圖冊（{0}）",
+"ESP mod": "ESP 模組",
+"Glow and beams on the {0:N0} item(s) you picked": "為你選中的 {0:N0} 件物品加上發光和光柱",
+"Pick items in the list first.": "請先在清單中選擇物品。",
+"Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.": "關閉：只製作並安裝 Pip-Boy 地圖 – 遊戲中的 ESP 模組保持不變。",
+"Turn on the ESP mod or the Pip-Boy map.": "請開啟 ESP 模組或 Pip-Boy 地圖。",
+"Done: the Pip-Boy map. File: {0}": "完成：Pip-Boy 地圖。檔案：{0}",
+"Nothing ticked on the Map page is placed in the world - nothing was installed.": "地圖頁面中勾選的內容都不在世界中 – 未安裝任何內容。"
 }

@@ -87,7 +87,9 @@ at its entrance), diamond = only during an event, ring = a random spawn (somethi
 spawns there; untick "Random spawns" to show only the sure spots). Place names are only on this
 screen, not on the game map. Tick what to show; pick a category on the left to add items you
 didn't pick. Build & save can mark the same on your in-game Pip-Boy map, with a
-legend. In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
+legend; turn its "ESP mod" switch off to install only the map. With UniMap (Multi Map Extender)
+installed, the map is a page in an "ESP Maker" map book instead of replacing the game's map (Home
+/ End switch books in the Pip-Boy). In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
 map, and "On your map" picks its dot colour and icon.
 File -> Settings (Ctrl+,): dark mode, language, output folder, online checks and more.
 Edit -> "Colour by priority..." colours your picks by how much they matter (white rare, gold worth
