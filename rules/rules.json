@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 31,
+  "version": 32,
   "minApp": "2.5",
   "latestApp": "2.11.3",
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "changes": [
+    { "version": 32, "text": [ "New: EVENTS > Safe and Sound - the circuit breakers (power boxes) to repair, the broken fences and the generator" ] },
     { "version": 31, "text": [ "New: EVENTS > Project Paradise - toxic sludge, moist radkelp, fragrant venison and the feeding troughs" ] },
     { "version": 30, "text": [ "ESP Maker 2.11.3 is out: with UniMap installed, your Pip-Boy map becomes a page in its own ESP Maker map book, and Build & save can install only the map (ESP mod switch off)" ] },
     { "version": 29, "text": [ "ESP Maker 2.11.2 is out: random spawn spots show as rings on the map (with a tick to hide them), Assaultrons, Protectrons, weapons and elevator-only places get their map spots, and new Raider power armour and The Lost entries" ] },
@@ -1127,6 +1128,41 @@
         ]
       },
       {
+        "name": "Safe and Sound",
+        "group": "Public events",
+        "prefixes": "^MOON_Herd",
+        "ownModels": "(?!)",
+        "color": "#FFD040",
+        "description": "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.",
+        "picks": [
+          {
+            "name": "Circuit breakers",
+            "models": [
+              "setdressing\\powerbox\\powerbox_ajar_activator.nif"
+            ],
+            "detail": "the 6 power boxes to repair · one more elsewhere lights up too"
+          },
+          {
+            "name": "Broken fences",
+            "models": [
+              "bluemoon\\setdressing\\paddockfencebroken01.nif",
+              "bluemoon\\setdressing\\paddockfencebroken02.nif",
+              "bluemoon\\setdressing\\paddockfencebroken04.nif",
+              "bluemoon\\setdressing\\paddockfencebroken05.nif",
+              "bluemoon\\setdressing\\paddockfencebroken06.nif"
+            ],
+            "detail": ""
+          },
+          {
+            "name": "Event generator",
+            "models": [
+              "setdressing\\generators\\generatorlarge01.nif"
+            ],
+            "detail": "every Large Generator lights up too (workshops, CAMPs)"
+          }
+        ]
+      },
+      {
         "name": "Atlantic City expeditions",
         "group": "Raids & expeditions",
         "prefixes": "^XPD_AC",
@@ -1557,6 +1593,9 @@
   "brightGlow": [
     "materials\\landscape\\plants\\razorgrain01.bgsm"
   ],
+  "revealModels": [
+    "dlc03\\setdressing\\quest\\fogcondensor\\fogcondensorcanister01.nif"
+  ],
   "pickup": {
     "categories": [
       "Bobbleheads",
@@ -1658,6 +1697,11 @@
   ],
   "translations": {
     "de": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): die sechs Sicherungskästen zum Reparieren, die kaputten Koppelzäune und der Generator, der laufen muss.",
+      "Circuit breakers": "Sicherungskästen",
+      "Broken fences": "Kaputte Zäune",
+      "Event generator": "Event-Generator",
       "Project Paradise": "Projekt Paradies",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projekt Paradies (Arktos Pharma): Giftschlamm, feuchter Radtang und duftendes Wildbret als Futter für die Habitate, und die Futtertröge.",
       "Toxic sludge": "Giftschlamm",
@@ -1672,6 +1716,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen außerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den Stürmen im Skyline Valley...). Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt."
     },
     "es": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): los seis cuadros eléctricos que hay que reparar, las vallas rotas del corral y el generador que debe seguir funcionando.",
+      "Circuit breakers": "Cuadros eléctricos",
+      "Broken fences": "Vallas rotas",
+      "Event generator": "Generador del evento",
       "Project Paradise": "Proyecto Paraíso",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Proyecto Paraíso (Arktos Pharma): lodo tóxico, radalga húmeda y venado aromático para alimentar los hábitats, y los comederos.",
       "Toxic sludge": "Lodo tóxico",
@@ -1686,6 +1735,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí."
     },
     "esmx": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): los seis cortacircuitos que hay que reparar, las cercas rotas del corral y el generador que debe seguir funcionando.",
+      "Circuit breakers": "Cortacircuitos",
+      "Broken fences": "Cercas rotas",
+      "Event generator": "Generador del evento",
       "Project Paradise": "Proyecto Paraíso",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Proyecto Paraíso (Arktos Pharma): lodo tóxico, radalga húmeda y venado aromático para alimentar los hábitats, y los comederos.",
       "Toxic sludge": "Lodo tóxico",
@@ -1700,6 +1754,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una estación de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá."
     },
     "fr": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop) : les six disjoncteurs à réparer, les clôtures d'enclos cassées et le générateur à garder en marche.",
+      "Circuit breakers": "Disjoncteurs",
+      "Broken fences": "Clôtures cassées",
+      "Event generator": "Générateur de l'événement",
       "Project Paradise": "Projet Paradis",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projet Paradis (Arktos Pharma) : boue toxique, radvarech humide et venaison parfumée pour nourrir les habitats, et les mangeoires.",
       "Toxic sludge": "Boue toxique",
@@ -1714,6 +1773,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nucléaire dont la récolte peut aussi donner du flux brut, transformé en flux stable à un établi de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempêtes de Skyline Valley...). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
     },
     "it": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): i sei interruttori da riparare, le recinzioni rotte del recinto e il generatore da tenere acceso.",
+      "Circuit breakers": "Interruttori",
+      "Broken fences": "Recinzioni rotte",
+      "Event generator": "Generatore dell'evento",
       "Project Paradise": "Progetto Paradiso",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Progetto Paradiso (Arktos Pharma): fango tossico, radalga umida e selvaggina fragrante per nutrire gli habitat, e le mangiatoie.",
       "Toxic sludge": "Fango tossico",
@@ -1728,6 +1792,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta può dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì."
     },
     "ja": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): 修理する6つのブレーカー、壊れた囲いのフェンス、動かし続ける発電機。",
+      "Circuit breakers": "ブレーカー",
+      "Broken fences": "壊れたフェンス",
+      "Event generator": "イベントの発電機",
       "Project Paradise": "プロジェクト・パラダイス",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "プロジェクト・パラダイス (Arktos Pharma): 生息区画のエサになる有毒スラッジ、湿ったラドケルプ、香りのよい鹿肉、そしてエサ箱。",
       "Toxic sludge": "有毒スラッジ",
@@ -1742,6 +1811,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンの外で、収穫すると未加工のフラックスも手に入る植物 (Flash Fern、Afterwind Vine、Skyline Valley の嵐の Lightning Flux など)。ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
     },
     "ko": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): 수리할 차단기 6개, 부서진 우리 울타리, 계속 돌려야 하는 발전기.",
+      "Circuit breakers": "차단기",
+      "Broken fences": "부서진 울타리",
+      "Event generator": "이벤트 발전기",
       "Project Paradise": "프로젝트 파라다이스",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "프로젝트 파라다이스 (Arktos Pharma): 서식지에 먹이로 줄 독성 슬러지, 촉촉한 래드켈프, 향긋한 사슴고기, 그리고 먹이통.",
       "Toxic sludge": "독성 슬러지",
@@ -1756,6 +1830,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역 밖에서 수확해도 원료 플럭스를 얻을 수 있는 식물 (Flash Fern, Afterwind Vine, Skyline Valley 폭풍의 Lightning Flux...). 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다."
     },
     "pl": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): sześć skrzynek bezpiecznikowych do naprawy, zepsute ogrodzenia zagrody i generator, który musi działać.",
+      "Circuit breakers": "Skrzynki bezpiecznikowe",
+      "Broken fences": "Zepsute ogrodzenia",
+      "Event generator": "Generator wydarzenia",
       "Project Paradise": "Projekt Raj",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projekt Raj (Arktos Pharma): toksyczny szlam, wilgotny radwodorost i aromatyczna dziczyzna do karmienia habitatów oraz koryta z paszą.",
       "Toxic sludge": "Toksyczny szlam",
@@ -1770,6 +1849,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny poza strefami wybuchu atomowego, których zbiór też może dać surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
     },
     "ptbr": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): os seis disjuntores para consertar, as cercas quebradas do curral e o gerador que precisa continuar funcionando.",
+      "Circuit breakers": "Disjuntores",
+      "Broken fences": "Cercas quebradas",
+      "Event generator": "Gerador do evento",
       "Project Paradise": "Projeto Paraíso",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Projeto Paraíso (Arktos Pharma): lodo tóxico, radalga úmida e carne de cervo aromática para alimentar os habitats, e os cochos.",
       "Toxic sludge": "Lodo tóxico",
@@ -1784,6 +1868,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosão nuclear cuja colheita também pode dar fluxo bruto, transformado em fluxo estável numa estação de química (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá."
     },
     "ru": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): шесть электрощитков для ремонта, сломанные ограды загона и генератор, который должен работать.",
+      "Circuit breakers": "Электрощитки",
+      "Broken fences": "Сломанные ограды",
+      "Event generator": "Генератор события",
       "Project Paradise": "Проект «Рай»",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "Проект «Рай» (Arktos Pharma): токсичный ил, влажная радводоросль и ароматная оленина для кормления обитателей вольеров, и кормушки.",
       "Toxic sludge": "Токсичный ил",
@@ -1798,6 +1887,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения вне зон ядерного удара, сбор которых тоже может дать сырой флюс, из которого на химической станции делают стабильный флюс (Flash Fern, Afterwind Vine, Lightning Flux из бурь Skyline Valley...). Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там."
     },
     "zhhans": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound（Middle Mountain Pitstop）：要修理的六个断路器、损坏的围栏，以及必须保持运转的发电机。",
+      "Circuit breakers": "断路器",
+      "Broken fences": "损坏的围栏",
+      "Event generator": "事件发电机",
       "Project Paradise": "天堂计划",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "天堂计划（Arktos Pharma）：用来喂养栖息地的有毒淤泥、潮湿辐射海藻和芳香鹿肉，以及喂食槽。",
       "Toxic sludge": "有毒淤泥",
@@ -1812,6 +1906,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆区外、采集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 风暴中的 Lightning Flux……），在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。"
     },
     "zhhant": {
+      "Safe and Sound": "Safe and Sound",
+      "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound（Middle Mountain Pitstop）：要修理的六個斷路器、損壞的圍欄，以及必須保持運轉的發電機。",
+      "Circuit breakers": "斷路器",
+      "Broken fences": "損壞的圍欄",
+      "Event generator": "事件發電機",
       "Project Paradise": "天堂計畫",
       "Project Paradise (Arktos Pharma): toxic sludge, moist radkelp and fragrant venison to feed the habitats, and the feeding troughs.": "天堂計畫（Arktos Pharma）：用來餵養棲息地的有毒淤泥、潮濕輻射海藻和芳香鹿肉，以及餵食槽。",
       "Toxic sludge": "有毒淤泥",
