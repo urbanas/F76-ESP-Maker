@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": 32,
+  "version": 33,
   "minApp": "2.5",
   "latestApp": "2.12",
-  "updated": "2026-12-09",
+  "updated": "2026-12-11",
   "changes": [
-    { "version": 0, "text": [ "ESP Maker 2.12 is out: Raid helpers for Gleaming Depths - the EN06 Guardian and stage 3 generators easier to hit, fuel canisters picked up from 30 m, Ultragenetic Stalkers and the drill attackers' weapons glow red" ] },
+    { "version": 33, "text": [ "ESP Maker 2.12 is out: Raid helpers for Gleaming Depths - the EN06 Guardian and stage 3 generators easier to hit, fuel canisters picked up from 30 m, Ultragenetic Stalkers and the drill attackers' weapons glow red" ] },
     { "version": 32, "text": [ "New: EVENTS > Safe and Sound - the circuit breakers (power boxes) to repair, the broken fences and the generator" ] },
     { "version": 31, "text": [ "New: EVENTS > Project Paradise - toxic sludge, moist radkelp, fragrant venison and the feeding troughs" ] },
     { "version": 30, "text": [ "ESP Maker 2.11.3 is out: with UniMap installed, your Pip-Boy map becomes a page in its own ESP Maker map book, and Build & save can install only the map (ESP mod switch off)" ] },
