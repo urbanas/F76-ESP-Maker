@@ -33,10 +33,21 @@ public sealed class Rules
     public PickupRules Pickup { get; set; } = new();
     /// <summary>Creature parts with a weak spot the "Hit area" layer can move (Hitbox); none = the app's own list.</summary>
     public List<HitboxRule> Hitboxes { get; set; } = new();
+    /// <summary>Raid helpers' recipes (RaidHelpers: Gleaming Depths stages 1-3); none = the app's own list.</summary>
+    public List<RaidHelperRule> RaidHelpers { get; set; } = new();
     /// <summary>Game materials (.bgsm paths "materials\...", any slashes / case) that Bright breaks in game (Razorgrain:
     /// shattered mirror shards, 2026-11-17): a model using one gets a fill glow in its own colour instead.</summary>
     public List<string> BrightGlow { get; set; } = new();
     public bool BreaksBright(string material) => BrightGlow.Any(m => Ba2Path.Normalize(m).Equals(material, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Models (paths under meshes\, any slashes / case) whose glow and pick-up zone start hidden and an autoplay
+    /// timer shows them: the game runs it on items and activators but not on statics, so decoration copies of the same
+    /// model stay dark (Gleaming Depths: the 4 dummy Fuel Canisters by the deposit, confirmed in game 2026-12-09).</summary>
+    public List<string> RevealModels { get; set; } = new();
+    public bool Reveals(string model)
+    {
+        string m = Ba2Path.Normalize(model);
+        return RevealModels.Any(r => Ba2Path.Normalize(r) is var n && (m.Equals(n, StringComparison.OrdinalIgnoreCase) || m.EndsWith(@"\" + n, StringComparison.OrdinalIgnoreCase)));
+    }
     /// <summary>Extra presets (More - Add presets), and the keys of built-in ones to take away (an event that is over).</summary>
     public List<PresetRule> Presets { get; set; } = new();
     public List<string> RetirePresets { get; set; } = new();

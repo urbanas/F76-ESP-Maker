@@ -26,6 +26,13 @@ public static class Hitbox
     /// thick. 1 ball: a ball of <see cref="Radius"/> round the weak spot. 2 ball above: a ball of <see cref="Radius"/> where
     /// the pole's top would be (the weak spot itself no longer counts there).</summary>
     public sealed record Pole(string Bone, float Height, float Lean, float Radius, int Shape = 0);
+
+    /// <summary>A static's collision body made into a big box (raid helper, Gleaming Depths shield generators): the body's
+    /// convex shape scaled out <see cref="Margin"/> m on the sides, <see cref="Back"/> m on its back (body-local +y),
+    /// <see cref="Front"/> m on its front (-y), up to <see cref="Top"/> m and down to <see cref="Bottom"/> m (body-local z), moved to collision
+    /// <see cref="Layer"/>. Layer 50 CRITTER: bullets hit it, players walk through (ESM COLL matrix; in game 2026-12-09).</summary>
+    public sealed record Box(int Body, float Margin, float Front, float Back, float Top, float Bottom, int Layer);
+    public const int LayerCritter = 50;
     public const int ShapePole = 0, ShapeBall = 1, ShapeBallAbove = 2;
 
     /// <summary>Weak spots the layer is offered for (rules.json "hitboxes"; this copy when the rules in use have none).</summary>
@@ -138,6 +145,57 @@ public static class Hitbox
         Array.Copy(blob, 0, data, 4, blob.Length);
         f.Blocks[rb] = (f.Blocks[rb].Type, data);
         return Placed(p.Bone, r, blob);
+    }
+
+    /// <summary>Scales body <paramref name="b"/>.Body's convex polytope (bhkPhysicsSystem) out to the box and sets its layer,
+    /// in place (same size: the corners and planes change, the face / edge topology stays valid under a scale). Returns the
+    /// new box in the body's frame (Havok units), or null when the model has no such body / the layout isn't the expected one.
+    /// tools\gen3-test\genbox.py is the tested original.</summary>
+    internal static (Vec Lo, Vec Hi)? Grow(NifFile f, Box b)
+    {
+        int pb = f.Blocks.FindIndex(x => x.Type == "bhkPhysicsSystem");
+        if (pb < 0) return null;
+        var data = f.Blocks[pb].Data;
+        int n = BitConverter.ToInt32(data, 0);
+        if (n <= 0 || n > data.Length - 4) return null;
+        var blob = data.AsSpan(4, n).ToArray();
+        var (D, items) = Pickup.Read(blob);
+        int bodies = items.FindIndex(i => i.Type == "hknpPhysicsSystemData::bodyCinfoWithAttachment");
+        if (bodies < 0 || b.Body >= items[bodies].Count) return null;
+        int bo = D + items[bodies].Off + 176 * b.Body;
+        int shape = BitConverter.ToInt32(blob, bo);
+        if (shape <= 0 || shape >= items.Count || items[shape].Type != "hknpConvexPolytopeShape") return null;
+        // its corners / planes: the first hkVector4f / hkVector4 items after the shape
+        int vi = items.FindIndex(shape + 1, i => i.Type == "hkVector4f");
+        int pi = items.FindIndex(shape + 1, i => i.Type == "hkVector4");
+        if (vi < 0 || pi < 0) return null;
+        var v = Enumerable.Range(0, items[vi].Count).Select(k => Local(blob, D + items[vi].Off + 16 * k)).ToArray();
+        var lo = new Vec(v.Min(x => x.X), v.Min(x => x.Y), v.Min(x => x.Z));
+        var hi = new Vec(v.Max(x => x.X), v.Max(x => x.Y), v.Max(x => x.Z));
+        var nlo = new Vec(lo.X - b.Margin, lo.Y - b.Front, b.Bottom);
+        var nhi = new Vec(hi.X + b.Margin, hi.Y + b.Back, b.Top);
+        if (hi.X - lo.X < 1e-4f || hi.Y - lo.Y < 1e-4f || hi.Z - lo.Z < 1e-4f || nhi.Z <= nlo.Z) return null;
+        var k3 = new Vec((nhi.X - nlo.X) / (hi.X - lo.X), (nhi.Y - nlo.Y) / (hi.Y - lo.Y), (nhi.Z - nlo.Z) / (hi.Z - lo.Z));
+        for (int k = 0; k < v.Length; k++)
+        {
+            v[k] = new Vec(nlo.X + (v[k].X - lo.X) * k3.X, nlo.Y + (v[k].Y - lo.Y) * k3.Y, nlo.Z + (v[k].Z - lo.Z) * k3.Z);
+            W3(blob, D + items[vi].Off + 16 * k, v[k]);
+        }
+        for (int k = 0; k < items[pi].Count; k++)
+        {
+            int o = D + items[pi].Off + 16 * k;
+            var m = Local(blob, o);
+            m = new Vec(m.X / k3.X, m.Y / k3.Y, m.Z / k3.Z);
+            m *= 1 / m.Length;
+            W3(blob, o, m);
+            BitConverter.TryWriteBytes(blob.AsSpan(o + 12), -v.Max(x => m.Dot(x)));
+        }
+        uint fi = BitConverter.ToUInt32(blob, bo + 16);
+        BitConverter.TryWriteBytes(blob.AsSpan(bo + 16), (fi & ~0x7Fu) | (uint)(b.Layer & 0x7F));
+        var nd = (byte[])data.Clone();
+        Array.Copy(blob, 0, nd, 4, blob.Length);
+        f.Blocks[pb] = (f.Blocks[pb].Type, nd);
+        return (nlo, nhi);
     }
 
     /// <summary>The turn taking unit vector <paramref name="from"/> to unit vector <paramref name="to"/> (Rodrigues).</summary>

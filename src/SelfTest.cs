@@ -129,6 +129,30 @@ public static class SelfTest
     }
 
     /// <summary>--lookshot: opens the Item look window for an entry and saves a picture of it once the preview is drawn.</summary>
+    /// <summary>Dev (raid stage 3 generator test): draws a see-through box (model units "x0,y0,z0,x1,y1,z1") into a nif
+    /// and writes its material (look "#rrggbb,strength,grey 0-255[,parent node]") to bgemOut; prints the model's own shape boxes.</summary>
+    public static int DrawBox(string inNif, string outNif, string bgemOut, string box, string look)
+    {
+        var b = box.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var l = look.Split(',');
+        var folder = GameData.FindGameFolder(Settings.Load().GameFolder) ?? throw new DirectoryNotFoundException("game not found");
+        var game = GameData.Load(folder, new List<string>(), _ => { });
+        var tpl = game.Find(Materials.Template) ?? throw new FileNotFoundException(Materials.Template);
+        var template = tpl.Archive.ReadFile(tpl);
+        File.WriteAllBytes(bgemOut, Materials.Icon3D(template, Materials.Parse(l[0]), false,
+            float.Parse(l[1], System.Globalization.CultureInfo.InvariantCulture)));
+        var src = File.ReadAllBytes(inNif);
+        var f = NifFile.Parse(src);
+        var log = new StringBuilder();
+        for (int i = 0; i < f.Blocks.Count; i++)
+            if (f.IsShape(i)) log.AppendLine($"shape {i} box {NifFile.Box(f.Blocks[i].Data)}");
+        File.WriteAllBytes(outNif, NifPatch.DrawBox(src, (b[0], b[1], b[2]), (b[3], b[4], b[5]),
+            @"materials\itemfinder\gen3box.bgem", byte.Parse(l[2]), l.Length > 3 ? l[3] : null));
+        log.AppendLine($"box {box} -> {outNif}");
+        File.WriteAllText(outNif + ".log", log.ToString());
+        return 0;
+    }
+
     /// <summary>Dev: game files ('|' separated paths) copied out of the archives as they are (the winning copy).</summary>
     public static int Extract(string paths, string outDir)
     {
@@ -1029,6 +1053,16 @@ public static class SelfTest
                 "Text on a creature: an upright sign, not a billboard (the game can't turn those on creatures)");
             var spin = Build(scorched, s => { s.Icon = "model:pumpkin"; s.IconFx.Spin = true; });
             Check(!spin.Types.Contains("NiTransformController") || !spin.Names.Any(n => n.StartsWith("ESPMakerMove")), "Spin on a creature: left out (greyed out in the editor)");
+
+            lines.Add("reveal (rules revealModels)");
+            if (Find("Gleaming Depths (raid)", "event:gleaming depths (raid):fuel canister") is { } fuel)
+            {
+                var rv = Build(fuel, s => { s.PickRange = 15; s.PickMat = true; s.PickShow = true; });
+                Check(rv.Names.Contains("ESPMakerReveal0") && rv.Names.Contains("ESPMakerPickZone") && rv.Types.Contains("BSBehaviorGraphExtraData"),
+                    "Fuel Canister: glow and zone hidden until the autoplay timer shows them (raid deposit dummies stay dark)");
+            }
+            else Check(false, "Fuel Canister entry found");
+            Check(!Ours(Build(bob, _ => { }).Names), "other models: no reveal");
             File.Delete(outFile);
         }
         catch (Exception ex) { lines.Add("  FAIL " + ex.Message); failed++; }

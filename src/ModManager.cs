@@ -23,6 +23,8 @@ sealed class ModManager : Form
         public long Size;
         public DateTime Changed;
         public HashSet<string>? Files;
+        /// <summary>Has a Pip-Boy map picture (IsMap; set in Fill): a map icon before the name.</summary>
+        public bool Map;
     }
 
     readonly GameData game;
@@ -112,6 +114,12 @@ sealed class ModManager : Form
                 flags &= ~TextFormatFlags.EndEllipsis; // a number: never "1..."
             }
             else using (var bg = new SolidBrush(back)) g.FillRectangle(bg, cell);
+            if (e.ColumnIndex == 1 && e.Item.Tag is Mod { Map: true })
+            {
+                int s = Math.Min(Ui.S(16), cell.Height - 4);
+                MapIcon(g, new Rectangle(left, cell.Top + (cell.Height - s) / 2, s, s));
+                left += s + Ui.S(6);
+            }
             if (list.Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right) flags |= TextFormatFlags.Right;
             TextRenderer.DrawText(g, e.SubItem.Text, list.Font, Rectangle.FromLTRB(left, cell.Top, cell.Right - Ui.S(6), cell.Bottom), fore, flags);
         };
@@ -576,6 +584,8 @@ sealed class ModManager : Form
             Check(Cell("Lost.ba2", 5).Contains(@"Data\Sub"), "a missing mod found in a subfolder says where");
             Check(Cell("A.ba2", 5).Contains("wins over B.ba2 (1)") && Cell("B.ba2", 5).Contains("loses to A.ba2 (1)"), "shared files: the lower mod wins");
             Check(Cell("Mine.ba2", 1).Contains("(ESP Maker)"), "a mod ESP Maker built is marked");
+            Check(IsMap(new[] { WorldSpots.MapTexture }) && IsMap(new[] { UniMap.TexturePath("X") }) && !IsMap(new[] { @"meshes\a.nif" }) && !M("A.ba2").Map,
+                "a map mod (Pip-Boy map texture) is marked, others not");
             Check(!mm.save.Enabled, "nothing changed: Save off");
 
             lines.Add("pick, tick, move");
@@ -964,6 +974,35 @@ sealed class ModManager : Form
     }
 
 
+    /// <summary>A map mod: it has a Pip-Boy map picture - the game's paper map (any map mod replaces that file, so only
+    /// the lowest ticked one shows), ESP Maker's own map, or a UniMap page ESP Maker built.</summary>
+    internal static bool IsMap(IEnumerable<string> files) => files.Any(f =>
+        f.StartsWith(@"textures\interface\pip-boy\papermap", StringComparison.OrdinalIgnoreCase)
+        || f.Equals(@"textures\itemfinder\pipboymap.dds", StringComparison.OrdinalIgnoreCase)
+        || f.StartsWith(UniMap.TextureDir, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The map mods' icon: a folded paper map (three panels) with a red pin.</summary>
+    static void MapIcon(Graphics g, Rectangle r)
+    {
+        var mode = g.SmoothingMode;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float w = r.Width / 3f, d = r.Height * 0.12f, top = r.Top + d, bottom = r.Bottom - d;
+        using var outline = new Pen(Color.FromArgb(120, 90, 45), Math.Max(1f, r.Height / 16f));
+        for (int i = 0; i < 3; i++)
+        {
+            float x0 = r.Left + i * w, x1 = x0 + w;
+            float y0 = i % 2 == 0 ? top : top - d, y1 = i % 2 == 0 ? top - d : top; // the folds zigzag
+            var panel = new[] { new PointF(x0, y0), new PointF(x1, y1), new PointF(x1, y1 + (bottom - top)), new PointF(x0, y0 + (bottom - top)) };
+            using var fill = new SolidBrush(i == 1 ? Color.FromArgb(205, 175, 115) : Color.FromArgb(232, 208, 155));
+            g.FillPolygon(fill, panel);
+            g.DrawPolygon(outline, panel);
+        }
+        float p = r.Height * 0.32f;
+        using (var pin = new SolidBrush(Color.FromArgb(215, 45, 40)))
+            g.FillEllipse(pin, r.Left + r.Width / 2f - p / 2, r.Top + r.Height / 2f - p / 2, p, p);
+        g.SmoothingMode = mode;
+    }
+
     void Fill(Mod? select) => Fill(select == null ? new List<Mod>() : new List<Mod> { select });
 
     /// <summary>Shows the list again, with these mods picked.</summary>
@@ -980,6 +1019,7 @@ sealed class ModManager : Form
         int n = 0, row = 0;
         foreach (var m in mods)
         {
+            m.Map = m.Files != null && IsMap(m.Files);
             string what = m.Name + (m.Own ? Tr("   (ESP Maker)") : "") + (m.Link && vortexHere || m.VortexOff ? Tr("   (Vortex)") : m.Link ? Tr("   (link)") : "");
             string info = m.VortexOff
                 ? m.On ? Tr("Turned on in Vortex on Save - Vortex adds it to the game when it deploys") : Tr("Off in Vortex - tick to turn it on")
@@ -1003,7 +1043,7 @@ sealed class ModManager : Form
             // the whole row on hover: long names and notes don't fit their columns
             it.ToolTipText = (m.FoundAt != null
                 ? what + "\n" + info + "\n" + Tr("The game only loads archives that sit directly in the Data folder.")
-                : what + (info is "" or "..." ? "" : "\n" + info)) + (m.Link && !m.Broken && m.Target != null ? "\n" + Tf("Link to {0}", m.Target) : "") + UpdateTip(up);
+                : what + (info is "" or "..." ? "" : "\n" + info)) + (m.Map ? "\n" + Tr("Pip-Boy map mod") : "") + (m.Link && !m.Broken && m.Target != null ? "\n" + Tf("Link to {0}", m.Target) : "") + UpdateTip(up);
             Color? fc = m.VortexOff ? Ui.ToTheme(m.On ? Color.SteelBlue : Color.Gray)
                 : m.Missing || m.Broken ? Ui.ToTheme(Color.Firebrick)
                 : !m.On ? Ui.ToTheme(Color.Gray)

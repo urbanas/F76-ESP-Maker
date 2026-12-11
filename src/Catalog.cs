@@ -410,6 +410,17 @@ public sealed class Project
     /// 2026-12-06). None = the category's icon.</summary>
     public Dictionary<string, string> MapIcons { get; set; } = new();
     public string MapIcon(Entry e, string category) => MapIcons.TryGetValue(e.Id, out var k) ? k : category;
+    /// <summary>Raid helpers ticked in the Raids window (RaidHelpers ids en06, generators, stalkers, drillweapons; user 2026-12-09). The fuel helper
+    /// isn't kept here: it is the Fuel Canister item's tick + pick-up mat (MainForm.FuelHelperOn).</summary>
+    public HashSet<string> RaidHelpers { get; set; } = new();
+    /// <summary>The raid helpers' hit areas are drawn in game (see-through, RaidHelpers.ShowColour).</summary>
+    public bool RaidShowAreas { get; set; }
+    /// <summary>What the Fuel canisters helper did to the Fuel Canister item, so unticking it takes back only that:
+    /// "tick:&lt;id&gt;" (it ticked the item), "look:&lt;id&gt;" (it made the item's own look).</summary>
+    public HashSet<string> RaidAdded { get; set; } = new();
+    /// <summary>The red-look raid helpers (Stalkers, drill attackers' weapons; user 2026-12-11) recolour items that may already
+    /// have their own look: entry id -> that look, put back when the helper is unticked.</summary>
+    public Dictionary<string, Style> RaidLooks { get; set; } = new();
     /// <summary>Per entry: models (parts) left out of the mod - e.g. a robot's weapons or the EN06 base.</summary>
     public Dictionary<string, HashSet<string>> OffParts { get; set; } = new();
     /// <summary>Parts with their own look (entry id -> model -> look), e.g. the Pint-Sized Slasher mask inside Spooky Scorched.</summary>

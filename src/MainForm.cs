@@ -62,6 +62,7 @@ public sealed partial class MainForm : Form
     /// <summary>The Map page (rail button above Mods): the Pip-Boy map with the picked items' spots; it covers the
     /// item list until a category is picked again.</summary>
     readonly RailButton mapButton = new() { Icon = "map", Dock = DockStyle.Fill, AccessibleName = "Map" };
+    readonly RailButton raidsButton = new() { Icon = "raids", Dock = DockStyle.Fill, AccessibleName = "Raid helpers" };
     readonly Panel mapPage = new() { Dock = DockStyle.Fill, Visible = false };
     readonly MapView mapView = new() { Dock = DockStyle.Fill };
     /// <summary>The Map page's list: categories with their items (a tick shows it on the map and marks it on the built
@@ -265,6 +266,13 @@ public sealed partial class MainForm : Form
         // a toggle: also the way back; from a "Show on map" preview: to the real map
         mapButton.Click += (_, _) => ToggleMap();
         new ToolTip().SetToolTip(mapButton, Tr("Where your picks are: the Pip-Boy map with their spots"));
+        // raid helpers (user 2026-12-09): above Map, always visible (bottom-docked: added before Map = above it)
+        raidsButton.Set(Tr("Raid helpers"), 0, false);
+        raidsButton.Click += (_, _) => OpenRaidHelpers();
+        new ToolTip().SetToolTip(raidsButton, Tr("Raid helpers: the Gleaming Depths objectives easier to hit and to pick up"));
+        var raidsHolder = new Panel { Dock = DockStyle.Bottom, Height = 68, Padding = new Padding(4, 0, 4, 0), BackColor = Ui.Panel };
+        raidsHolder.Controls.Add(raidsButton);
+        railBox.Controls.Add(raidsHolder);
         var mapHolder = new Panel { Dock = DockStyle.Bottom, Height = 68, Padding = new Padding(4, 0, 4, 0), BackColor = Ui.Panel };
         mapHolder.Controls.Add(mapButton);
         railBox.Controls.Add(mapHolder);
@@ -976,6 +984,7 @@ public sealed partial class MainForm : Form
         lastSaved = now;
         try { File.WriteAllText(Project.AutosavePath, now); } catch { }
         if (cats.Count > 0) mapButton.Set(Tr("Map"), MapCount(), mapShown); // the Map button's badge (map ticks, "+ Add to map", undo)
+        ShowRaidsBadge(); // helpers on (undo / an opened setup too)
     }
 
     /// <summary>Ctrl+Z (back) / Ctrl+Y (forward): the setup as it was before / after a change.</summary>
@@ -3378,6 +3387,7 @@ public sealed partial class MainForm : Form
 
     internal void DevShow(string category, string? open)
     {
+        if (category == "raids") { BeginInvoke(OpenRaidHelpers); return; } // the Raids window (its own picture: -popup)
         // "map" (open = item names split by |, ticked first; "+name" also on in the map's list, "cat:Name" / "+cat:Name"
         // every item of a category): the Map page
         if (category == "map")
@@ -4253,7 +4263,7 @@ public sealed partial class MainForm : Form
     async Task<BuildResult?> Build(string outFile, bool sizeShown = false, bool mod = true)
     {
         if (game == null) return null;
-        if (mod && project.Selected.Count == 0) { Box(Tr("Select at least one item first."), Text); return null; }
+        if (mod && !HasModWork) { Box(Tr("Select at least one item first."), Text); return null; }
         if (!mod && MapCount() == 0) { Box(Tr("Tick what to mark in the Map page's list first (Map, on the left)."), Text); return null; }
         if (mod && !sizeShown && SizeWarning(true) is string big && Box(big, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
         SetBusy(true);
@@ -4364,12 +4374,16 @@ public sealed partial class MainForm : Form
         vortex.Enabled = install.Checked;
         install.Toggled += () => vortex.Enabled = install.Checked;
         // the ESP mod itself: off = only the map is built and installed, the mod in the game stays as it is (user 2026-12-08)
-        var esp = new OptionCard(Tr("ESP mod"), 236, new Size(34, 34), "✨") { Checked = project.BuildMod && project.Selected.Count > 0 };
-        if (project.Selected.Count > 0)
+        var esp = new OptionCard(Tr("ESP mod"), 236, new Size(34, 34), "✨") { Checked = project.BuildMod && HasModWork };
+        // the file names on the cards follow the name box (they kept the old name while a new one was typed)
+        Label? espFile = null, mapFileLine = null;
+        long espBytes = 0;
+        if (HasModWork)
         {
-            esp.AddLine(Tf("Glow and beams on the {0:N0} item(s) you picked", project.Selected.Count));
-            long espBytes = game != null ? Builder.Estimate(project, cats, game).Bytes : 0;
-            esp.AddLine(Tf("{0} · ~{1:N0} MB", ArchiveName(project.ModName), Math.Max(1, espBytes / 1_000_000)), Ui.Accent);
+            if (project.Selected.Count > 0) esp.AddLine(Tf("Glow and beams on the {0:N0} item(s) you picked", project.Selected.Count));
+            if (RaidHelpers.Models(project).Any()) esp.AddLine(Tf("Raid helpers: {0} on", RaidHelpers.Shown.Count(h => project.RaidHelpers.Contains(h.Id))));
+            espBytes = game != null ? Builder.Estimate(project, cats, game).Bytes : 0;
+            espFile = esp.AddLine(Tf("{0} · ~{1:N0} MB", ArchiveName(project.ModName), Math.Max(1, espBytes / 1_000_000)), Ui.Accent);
         }
         else
         {
@@ -4386,7 +4400,7 @@ public sealed partial class MainForm : Form
         if (onMap > 0)
         {
             pipMap.AddLine(Tf("Marks the {0:N0} item(s) you ticked on the Map page", onMap));
-            pipMap.AddLine(mapFile + " · ~6 MB", Ui.Accent);
+            mapFileLine = pipMap.AddLine(mapFile + " · ~6 MB", Ui.Accent);
             if (game != null && UniMap.Installed(game.DataFolder)) pipMap.AddLine(Tr("UniMap found: a page in its \"ESP Maker\" map book"));
             // the dots themselves: a thumbnail of the map with everything that goes on it
             var onIt = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).DistinctBy(e => e.Id);
@@ -4402,8 +4416,18 @@ public sealed partial class MainForm : Form
             go.LinkClicked += (_, _) => { openMap = true; if (go.FindForm() is Form f) f.DialogResult = DialogResult.Cancel; };
             pipMap.Lines.Controls.Add(go);
         }
-        var mapTip = Tf("The {0:N0} item(s) ticked on the Map page, in their glow colours, with a colour legend. A small mod of its own ({1}, about 6 MB): turn it off in the Mod Manager when you no longer need it.", onMap, mapFile);
-        foreach (var c in new Control[] { pipMap }.Concat(pipMap.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, mapTip);
+        string MapTip(string file) => Tf("The {0:N0} item(s) ticked on the Map page, in their glow colours, with a colour legend. A small mod of its own ({1}, about 6 MB): turn it off in the Mod Manager when you no longer need it.", onMap, file);
+        void SetMapTip(string file) { foreach (var c in new Control[] { pipMap }.Concat(pipMap.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, MapTip(file)); }
+        SetMapTip(mapFile);
+        box.TextChanged += (_, _) =>
+        {
+            var n = box.Text.Trim();
+            var archive = ArchiveName(n.Length > 0 ? n : project.ModName);
+            var map = Path.GetFileName(Builder.MapArchive(archive));
+            if (espFile != null) espFile.Text = Tf("{0} · ~{1:N0} MB", archive, Math.Max(1, espBytes / 1_000_000));
+            if (mapFileLine != null) mapFileLine.Text = map + " · ~6 MB";
+            SetMapTip(map);
+        };
         bool done = AskDialog(Tr("Build & save"), Tr("Build"), flow =>
         {
             var nameLabel = new Label { Text = Tr("Mod name"), AutoSize = true, ForeColor = Ui.Muted };
@@ -4419,7 +4443,7 @@ public sealed partial class MainForm : Form
             // the cards' colours after the dialog was themed (Ui.Dialog themes every control when it loads)
             flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { install.Restyle(); esp.Restyle(); pipMap.Restyle(); }; };
             // a very big mod: the warning sits in this dialog (user, 2026-11-20: one window instead of two); only while the mod is built
-            if (project.Selected.Count > 0 && SizeWarning(false) is string big)
+            if (HasModWork && SizeWarning(false) is string big)
             {
                 var warn = new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(354, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(6, 5, 6, 5), Margin = new Padding(3, 10, 3, 0), Visible = esp.Checked };
                 esp.Toggled += () => warn.Visible = esp.Checked;
@@ -4453,10 +4477,13 @@ public sealed partial class MainForm : Form
         catch { return false; }
     }
 
+    /// <summary>The ESP mod has something in it: picked items, or raid helpers.</summary>
+    bool HasModWork => project.Selected.Count > 0 || RaidHelpers.Models(project).Any();
+
     async void BuildSave()
     {
         if (game == null) return;
-        if (project.Selected.Count == 0 && MapCount() == 0) { Box(Tr("Select at least one item first."), Text); return; }
+        if (!HasModWork && MapCount() == 0) { Box(Tr("Select at least one item first."), Text); return; }
         if (AskSave() is not var (name, install, viaVortex, mod)) return;
         project.ModName = name;
         Save();
@@ -4720,6 +4747,8 @@ public sealed partial class MainForm : Form
                 expanded.Clear();
                 project = Project.Fresh(); Save();
             }
+            log.Add("raid helpers: red looks");
+            RaidLookHelpersTest(Check);
             var bosses = cats.First(c => c.Name == "Bosses");
             var guardian = E("boss:guardian (en06)");
             string baseModel = guardian.Models.First(m => m.EndsWith("guardianbotbase.nif"));

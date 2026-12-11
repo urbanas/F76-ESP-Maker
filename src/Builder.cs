@@ -56,6 +56,27 @@ public static class Builder
                 if ((partLooks?.GetValueOrDefault(model) ?? st) is { Brighten: true, Glow: false } lk && !lk.GlowFx.Walls)
                     brightNoXray.Add(@"meshes\" + model);
         }
+        // raid helpers (Raids window): bigger hit areas / pick-up zone on their models, on top of any look the model gets
+        PatchOptions WithHelpers(PatchOptions o, string model)
+        {
+            foreach (var h in RaidHelpers.For(project, model))
+                switch (h.Kind)
+                {
+                    case "pole" when o.HitPole == null:
+                        o = o with { HitPole = new Hitbox.Pole(h.Bone, h.Height, h.Lean, h.Radius),
+                                     HitShowMaterial = project.RaidShowAreas ? Icon3DMaterial(RaidHelpers.ShowColour, true, 30, template, materials) : null };
+                        break;
+                    case "box":
+                        o = o with { HitBox = new Hitbox.Box(h.Body, h.Margin, h.Front, h.Back, h.Top, h.Bottom, h.Layer), HitBoxNode = h.DrawNode,
+                                     HitShowMaterial = project.RaidShowAreas ? Icon3DMaterial(RaidHelpers.ShowColour, false, 100, template, materials) : null };
+                        break;
+                    case "pickup" when o.PickRange <= 0 || o.PickDonor == null: // (rules only) a look's own pick-up zone wins
+                        o = o with { PickRange = h.Range, PickDonor = PickDonor(game), PickMat = true, PickRimOnly = true, PickHeight = h.Thickness,
+                                     PickCycle = Reveal(model), Reveal = Reveal(model) };
+                        break;
+                }
+            return o;
+        }
         foreach (var (cat, e) in work)
             {
                 var st = project.StyleOf(e, cat);
@@ -116,12 +137,13 @@ public static class Builder
                                             motion, p => materials.TryGetValue(p, out var mb) ? Materials.BaseScale(mb) : 1f,
                                             s.Stack, main ? arrowMat : null, s.ArrowWidth, copyMesh, copyMat, s.CopySize, s.IconScale / 100f, s.CopyScale / 100f,
                                             PickRange: pickOk ? s.PickRange : 0, PickDonor: s.PickRange > 0 && pickOk ? PickDonor(game) : null,
-                                            PickMat: s.PickMat, PickCycle: false /* hidden for 2.8 */, PickRimOnly: s.PickRimOnly, PickHeight: s.PickThickness / 100f,
+                                            PickMat: s.PickMat, PickCycle: Reveal(model) /* hidden for 2.8; on for the reveal test */, PickRimOnly: s.PickRimOnly, PickHeight: s.PickThickness / 100f,
                                             PickShowMaterial: s.PickRange > 0 && pickOk && s.PickShow ? Icon3DMaterial(s.PickColour, true, Math.Clamp(s.PickStrength, 5, 100), template, materials) : null,
                                             PingRange: main ? s.PingRange : 0,
                                             PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null,
                                             HitPole: HitPoleOf(s, model),
-                                            HitShowMaterial: HitPoleOf(s, model) != null && s.HitShow ? Icon3DMaterial(s.GlowColor, true, 30, template, materials) : null);
+                                            HitShowMaterial: HitPoleOf(s, model) != null && s.HitShow ? Icon3DMaterial(s.GlowColor, true, 30, template, materials) : null,
+                                            Reveal: Reveal(model));
                 }
                 // invisible enemies: their shimmer's gradient in the glow colour (a game texture: into the texture archive)
                 if (e.Gradients != null && st.Glow)
@@ -157,7 +179,7 @@ public static class Builder
                             log(Tf("  {0}: Bright doesn't work on it in game, so it gets a Fill glow in its own colour instead", e.Shown));
                         }
                     }
-                    if (!ChangesModel(look) && HitPoleOf(look, model) == null && ownMats.Count == 0)
+                    if (!ChangesModel(look) && HitPoleOf(look, model) == null && ownMats.Count == 0 && RaidHelpers.For(project, model).Count == 0)
                     {
                         // Bright without X-ray claims the model too: a linked twin's look (the Plants preset gives the twins
                         // their own copy of Bright, X-ray on) put its X-ray back on (Nexus report 2026-11-19)
@@ -165,7 +187,7 @@ public static class Builder
                         continue;
                     }
                     bool mainModel = own != null || beamModels == null || beamModels.Contains(model);
-                    var opts = Options(look, mainModel, model);
+                    var opts = WithHelpers(Options(look, mainModel, model), model);
                     if (ownMats.Count > 0) opts = opts with { MaterialFor = m => ownMats.GetValueOrDefault(GameIndex.MaterialPath(m)) };
                     if (look.PickRange > 0 && pickOk && opts.PickDonor == null)
                         log(Tf("  {0}: no pickup range - the game's {1} can't be used ({2})", e.Shown, Pickup.DonorModel, PickDonorError ?? "?"));
@@ -234,6 +256,25 @@ public static class Builder
                     }
                 }
             }
+        // raid helpers on models no ticked entry patched: the helper alone
+        foreach (var model in RaidHelpers.Models(project))
+        {
+            var path = @"meshes\" + model;
+            if (files.Any(x => x.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
+            var src = project.KeepOtherMods ? game.Find(path) : game.FindOriginal(path) ?? game.Find(path);
+            if (src == null) { log(Tf("  Raid helper: {0} not found in the game files - skipped", model)); failed++; continue; }
+            try
+            {
+                var r = NifPatch.Apply(src.Archive.ReadFile(src), WithHelpers(new PatchOptions(null, null, 0, 0, false), model));
+                files.Add((path, r.Data));
+                log($"  Raid helper: {model} - {r.Note}");
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                log(Tf("  Raid helper: {0} could not be changed ({1}) - skipped", model, ex.Message));
+            }
+        }
         if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException("Nothing to build - select at least one item that has glow or beam on.");
         var mapTexture = MapTexture(project, cats, game, outFile, log);
         files.AddRange(materials.Select(kv => (kv.Key, kv.Value)));
@@ -379,6 +420,11 @@ public static class Builder
     }
 
     /// <summary>The hit-area pole for this model (it has a weak spot and the look has the layer), or null.</summary>
+    /// <summary>rules.json "revealModels" (raid deposit dummy canisters, 2026-12-09): NifPatch reveal - glow + pick-up zone
+    /// hidden until the autoplay graph shows them; statics never run it. Dev: env ESPM_REVEAL = part of a model path.</summary>
+    static bool Reveal(string model) => Rules.Current.Reveals(model)
+        || Environment.GetEnvironmentVariable("ESPM_REVEAL") is { Length: > 0 } rv && model.Contains(rv, StringComparison.OrdinalIgnoreCase);
+
     internal static Hitbox.Pole? HitPoleOf(Style s, string model) =>
         s.HitHeight > 0 && Hitbox.RecipeFor(model) is { } r
             ? new Hitbox.Pole(r.Bone, s.HitHeight / 100f, Math.Clamp(s.HitLean, 0, 500) / 100f, Math.Clamp(s.HitRadius, 5, 150) / 100f,
@@ -517,6 +563,9 @@ public static class Builder
                     if (src != null && ChangesModel(st)) bytes += (long)((src.Packed != 0 ? src.Packed : src.Size) * (st.Glow ? 1.85 : 1.05));
                 }
             }
+        foreach (var m in RaidHelpers.Models(project)) // raid helpers: the model about as big as it was
+            if (seen.Add(@"meshes\" + m) && (project.KeepOtherMods ? game.Find(@"meshes\" + m) : game.FindOriginal(@"meshes\" + m) ?? game.Find(@"meshes\" + m)) is { } hs)
+                bytes += (long)((hs.Packed != 0 ? hs.Packed : hs.Size) * 1.05);
         return (seen.Count, bytes);
     }
 

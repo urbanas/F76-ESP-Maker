@@ -428,7 +428,7 @@ static class ModelPreview
     /// <summary>The hit-area layer's pole is part of the whole picture (the "whole" framing takes it in).</summary>
     static void WithPole(PreviewScene scene, Style st)
     {
-        if (st.HitHeight <= 0) return;
+        if (st.HitHeight <= 0 || Hitbox.Hidden) return;
         foreach (var c in scene.Hitboxes.Where(c => Hitbox.IsWeakSpot(c.Bone)))
             foreach (var p in new[] { c.A, c.B })
             {
@@ -1193,7 +1193,8 @@ static class PreviewRenderer
         }
         // hit area layer: every hit capsule as wire, the weak spot (its pole) in the glow colour, the rest faint grey
         // (dev: ESPM_HITBOX=1 shows them on any model)
-        if (st.HitHeight > 0 || Environment.GetEnvironmentVariable("ESPM_HITBOX") == "1")
+        // (a look saved while the layer was offered keeps HitHeight: no wire while it's hidden, as the build adds no pole)
+        if (st.HitHeight > 0 && !Hitbox.Hidden || Environment.GetEnvironmentVariable("ESPM_HITBOX") == "1")
         {
             var hc = Materials.Parse(st.GlowColor);
             foreach (var cap in scene.Hitboxes)

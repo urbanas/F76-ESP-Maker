@@ -1,6 +1,21 @@
 ESP Maker - changes
 ===================
 
+2.12
+New
+- Raid helpers for Gleaming Depths: the "Raid helpers" button (left, above Map) opens a window with
+  switches. Objectives: the Guardian (EN06)'s shield generator can be hit above its head from the
+  front (stage 1); fuel canisters are picked up from 30 m, with a ring on the ground showing how far
+  (stage 2); the 3 shield generators can be hit from the main room (stage 3). Dangers: Ultragenetic
+  Stalkers glow red through walls (stages 2 and 4); Missile Launchers and Mole Miner Gauntlets glow
+  red, so the miners that attack the drill stand out (stage 2 - your own copies glow too). "Show
+  the hit areas in game" draws the bigger hit areas faint blue. Changes go into your mod with the
+  next Build & save; turning a helper off takes back only what it changed.
+- Mod manager: map mods (a Pip-Boy map picture) have a map icon before their name.
+Fixed
+- Build & save: the file names on the cards follow the mod name while you type it.
+- Event enemies (like the Gleaming Depths Stalker) with an Outline look no longer glow as a fill.
+
 2.11.3
 New
 - Pip-Boy map with UniMap (Multi Map Extender): when UniMap is installed, the map you build no

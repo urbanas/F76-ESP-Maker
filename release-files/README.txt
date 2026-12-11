@@ -91,6 +91,12 @@ legend; turn its "ESP mod" switch off to install only the map. With UniMap (Mult
 installed, the map is a page in an "ESP Maker" map book instead of replacing the game's map (Home
 / End switch books in the Pip-Boy). In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
 map, and "On your map" picks its dot colour and icon.
+Raid helpers (left bar, above Map): help for the Gleaming Depths raid, each one a switch. Objectives:
+the Guardian (EN06)'s shield generator can be hit above its head from the front, fuel canisters are
+picked up from 30 m (a ring on the ground shows how far), the 3 shield generators can be hit from
+the main room. Dangers: Ultragenetic Stalkers and the drill attackers' weapons (Missile Launchers,
+Mole Miner Gauntlets - yours too) glow red. "Show the hit areas in game" draws the bigger hit areas
+faint blue. They go into your mod with the next Build & save.
 File -> Settings (Ctrl+,): dark mode, language, output folder, online checks and more.
 Edit -> "Colour by priority..." colours your picks by how much they matter (white rare, gold worth
 a detour, green useful, red junk).

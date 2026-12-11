@@ -404,6 +404,10 @@ sealed class RailButton : Control
                     g.FillEllipse(knob, 10.5f, 14.8f, 4.4f, 4.4f);
                 }
                 break;
+            case "raids": // a shield (the raid helpers)
+                g.DrawPolygon(pen, new PointF[] { new(12, 3), new(19.5f, 6), new(19.5f, 11.5f), new(17.5f, 16.5f), new(12, 21), new(6.5f, 16.5f), new(4.5f, 11.5f), new(4.5f, 6) });
+                g.DrawLine(pen, 12, 7.5f, 12, 16.5f);
+                break;
             case "mods": // stacked layers = the load order
                 g.DrawPolygon(pen, new PointF[] { new(12, 4), new(20, 8), new(12, 12), new(4, 8) });
                 g.DrawLines(pen, new PointF[] { new(4, 12), new(12, 16), new(20, 12) });

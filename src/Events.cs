@@ -75,8 +75,9 @@ public static class EventCatalog
                         Id = $"event:{name.ToLowerInvariant()}:{pick.ToLowerInvariant()}", Category = name, Name = pick, Models = ms,
                         ItemNames = ms.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).Select(r => r.Name.Trim()).Where(n => n.Length > 0).Distinct().Append(pick).ToList(),
                         Detail = detail.Length > 0 ? detail : ms.Count == 1 ? Tr("1 model") : Tf("{0} models", ms.Count),
-                        // worn outfits are animated (skinned): only the 3D icon survives on them, like on creatures
-                        NoIcon = ms.All(m => (m.Contains(@"clothes\") || m.Contains(@"powerarmor\")) && !m.EndsWith("_go.nif")),
+                        // creatures and worn outfits are animated (skinned): only the 3D icon survives on them. Without
+                        // actors\ here the Gleaming Depths Stalker counted as an animated item and its outline became a fill
+                        NoIcon = ms.All(m => (m.StartsWith(@"actors\") || m.Contains(@"clothes\") || m.Contains(@"powerarmor\")) && !m.EndsWith("_go.nif")),
                     });
                 }
                 if (p.Name == SpookyCostumes)

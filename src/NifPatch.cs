@@ -208,8 +208,13 @@ public sealed record PatchOptions(Func<GlowPart, GlowMat?>? GlowFor, string? Bea
                                   float IconScale = 0, float CopyScale = 0, float PickRange = 0, byte[]? PickDonor = null,
                                   bool PickMat = false, string? PickShowMaterial = null, bool PickCycle = false, bool PickRimOnly = false, float PickHeight = Pickup.MatTop,
                                   int PingRange = 0, string? PingMaterial = null,
-                                  Hitbox.Pole? HitPole = null, string? HitShowMaterial = null, Func<string, string?>? MaterialFor = null);
+                                  Hitbox.Pole? HitPole = null, string? HitShowMaterial = null, Func<string, string?>? MaterialFor = null,
+                                  bool Reveal = false, Hitbox.Box? HitBox = null, string? HitBoxNode = null);
+// Reveal (dev test 2026-12-09): glow + pick-up zone start hidden and the autoplay graph shows them after 1 s - the game
+// runs behaviour graphs on activators / items, not on statics (raid deposit dummy canisters share the real ones' nif)
 // HitPole: the model's weak spot (a bone's hit capsule) becomes this pole (Hitbox); HitShowMaterial: draw it in game
+// HitBox: a static's collision body becomes this big box (raid helper, Hitbox.Grow); drawn with HitShowMaterial under the
+// node HitBoxNode (its frame = the body's: the Gleaming Depths generator's Generator_low)
 // MaterialFor: the model's own (lit) parts' material path -> the one to use instead (Bright's private copies), null = keep
 // PingRange: > 0 = sonar ping, a ring at the item's foot growing to that many metres and fading (PingMaterial)
 // PickMat: the zone is a flat mat at the item's foot instead of a ball; PickShowMaterial: draw the zone (testing) with it
@@ -785,6 +790,26 @@ public static class NifPatch
                 else if (o.HitShowMaterial != null) notes.Add("hit area not drawn (no part bound to " + o.HitPole.Bone + ")");
             }
         }
+        // raid helper: a static's collision body becomes a big box (bullets hit it, players walk through); drawn optionally
+        if (o.HitBox != null)
+        {
+            if (Hitbox.Grow(f, o.HitBox) is not { } hb) notes.Add($"no hit box (body {o.HitBox.Body} not found)");
+            else
+            {
+                notes.Add("hit box");
+                int node = o.HitBoxNode is { Length: > 0 } hn ? NodeNamed(f, hn) : 0;
+                if (o.HitShowMaterial != null && node >= 0)
+                {
+                    const float U = Pickup.UnitsPerHavok;
+                    int shader = f.Add("BSEffectShaderProperty", EffectShader(f.AddString(o.HitShowMaterial)));
+                    int alpha = f.Add("NiAlphaProperty", AlphaAdditive());
+                    f.AddChildren(node, new[] { f.Add("BSTriShape", BoxShape(f.AddString("ESPMakerHitArea"), shader, alpha,
+                        (hb.Lo.X * U, hb.Lo.Y * U, hb.Lo.Z * U), (hb.Hi.X * U, hb.Hi.Y * U, hb.Hi.Z * U), BoxGrey)) });
+                    notes.Add("hit box drawn");
+                }
+                else if (o.HitShowMaterial != null) notes.Add($"hit box not drawn (no node {o.HitBoxNode})");
+            }
+        }
         // a part that hangs on a connection point (robot parts: "connect at C-BotCore") is not placed like a worn piece:
         // markers on its root showed at the hip, then 3 m away (in game). Its skinned parts are placed right (the glow), so
         // the markers become skinned too - bound to its highest bone, the game places them with the same bones
@@ -820,7 +845,7 @@ public static class NifPatch
         // loads (the game's autoplay behaviour, as the BobbleBanner mod does it) shrinks them to nothing
         bool timed = false;
         bool hideTimed = Enumerable.Range(0, Parts).Any(p => Mo(p) is { HideAfter: > 0 }) && glowAdded.Count > 0;
-        if (hideTimed || pickZone >= 0)
+        if (hideTimed || pickZone >= 0 || o.Reveal && glowAdded.Count > 0)
         {
             var rb = f.Blocks[0].Data;
             int rootCtl = BitConverter.ToInt32(rb, 8 + 4 * BitConverter.ToInt32(rb, 4));
@@ -830,10 +855,20 @@ public static class NifPatch
             {
                 // each timed section's blocks go into a node of their own that the timer shrinks (its own time)
                 var wrapped = new Dictionary<int, List<int>>();
+                var reveals = new HashSet<int>();
                 var targets = new List<(int Node, string Name, float T, float Off)>();
                 foreach (var (node, kids) in glowAdded)
                 {
                     var keep = new List<int>();
+                    if (o.Reveal)
+                    {
+                        string rn = "ESPMakerReveal" + targets.Count;
+                        int rw = f.Add("NiNode", PlainNode(f.AddString(rn), Hidden, kids.ToList()));
+                        targets.Add((rw, rn, RevealAt, 0));
+                        reveals.Add(rw);
+                        wrapped[node] = new List<int> { rw };
+                        continue;
+                    }
                     foreach (var g in kids.GroupBy(k => partOf.GetValueOrDefault(k, GlowPart)))
                     {
                         if (Mo(g.Key) is not { HideAfter: > 0 } m) { keep.AddRange(g); continue; }
@@ -844,22 +879,31 @@ public static class NifPatch
                     }
                     wrapped[node] = keep;
                 }
-                if (hideTimed) glowAdded = wrapped;
+                if (hideTimed || o.Reveal) glowAdded = wrapped;
                 foreach (var (n, nm, p) in inner) if (Mo(p) is { HideAfter: > 0 } im) targets.Add((n, nm, im.HideAfter, im.BlinkOff));
                 var moves = new HashSet<int>();
                 if (pickZone >= 0)
                 {
-                    targets.Add((pickZone, "ESPMakerPickZone", Pickup.CycleOn, Pickup.CycleOff));
+                    targets.Add((pickZone, "ESPMakerPickZone", o.Reveal ? RevealAt : Pickup.CycleOn, o.Reveal ? 0 : Pickup.CycleOff));
                     moves.Add(pickZone);
+                    if (o.Reveal)
+                    {
+                        // the node itself sits far below: where it stays on a model nothing animates
+                        reveals.Add(pickZone);
+                        var zb = (byte[])f.Blocks[pickZone].Data.Clone();
+                        BitConverter.TryWriteBytes(zb.AsSpan(16 + 8), -Pickup.CycleDrop); // translation z (PlainNode: no extra data)
+                        f.Blocks[pickZone] = (f.Blocks[pickZone].Type, zb);
+                    }
                 }
-                if (targets.Count > 0) { AddHideTimer(f, targets, moves); timed = true; }
+                if (targets.Count > 0) { AddHideTimer(f, targets, moves, reveals); timed = true; }
             }
         }
         foreach (var (node, kids) in glowAdded) f.AddChildren(node, kids);
         if (label) notes.Add("label");
-        if (timed)
+        if (timed && Enumerable.Range(0, Parts).Any(p => Mo(p) is { HideAfter: > 0 }))
             notes.Add(string.Join(", ", Enumerable.Range(0, Parts).Where(p => Mo(p) is { HideAfter: > 0 }).Select(p => (p switch { 0 => "glow", 1 => "beam", 2 => "icon", 3 => "name", 4 => "arrow", _ => "item copy" }) +
                 (Mo(p)!.BlinkOff > 0 ? $" blinks ({Mo(p)!.HideAfter:0} s on, {Mo(p)!.BlinkOff:0} s off)" : $" hides after {Mo(p)!.HideAfter:0} s"))));
+        if (timed && o.Reveal) notes.Add("decoration copies left out");
         // shader animations per section: pulse (brightness), rainbow (colour), flowing beam (texture runs up)
         {
             int shaderCtls = 0;
@@ -1025,7 +1069,7 @@ public static class NifPatch
                                : ZoneBall(f.AddString("ESPMakerPickZone"), shader, alpha, r, c, rimOnly);
             f.AddChildren(zoneNode >= 0 ? zoneNode : 0, new[] { f.Add("BSTriShape", shape) });
         }
-        return $"pick-up {(mat ? "mat" : "ball")} {metres:0.#} m{(capped ? $" (ball capped at {Pickup.BallMax} m - use Mat for more)" : "")}{(showMaterial != null ? ", zone shown" : "")}{(cycle ? ", comes and goes" : "")}";
+        return $"pick-up {(mat ? "mat" : "ball")} {metres:0.#} m{(capped ? $" (ball capped at {Pickup.BallMax} m - use Mat for more)" : "")}{(showMaterial != null ? ", zone shown" : "")}{(cycle ? ", own node" : "")}";
     }
 
     /// <summary>A vertex of a pick-up zone drawing: grey level <paramref name="k"/> (additive: brighter = more visible).</summary>
@@ -1542,7 +1586,7 @@ public static class NifPatch
     /// <param name="blinkOff">Blink: after hiding, back after this many seconds, looping (sequence cycle LOOP).</param>
     /// <param name="moves">Target nodes that are moved away (Pickup.CycleDrop down) instead of shrunk - collision follows a
     /// move (game doors), not a scale.</param>
-    static void AddHideTimer(NifFile f, List<(int Node, string Name, float T, float Off)> targets, HashSet<int>? moves = null)
+    static void AddHideTimer(NifFile f, List<(int Node, string Name, float T, float Off)> targets, HashSet<int>? moves = null, HashSet<int>? reveals = null)
     {
         // As in BobbleBanner (works in game), the root stays bare: the original parts and their collision go into a child
         // node. Done here before the markers are attached, so the root's children are the originals.
@@ -1585,6 +1629,26 @@ public static class NifPatch
         var dataList = new List<byte[]>();
         foreach (var (node, _, t, blinkOff) in targets)
         {
+            if (reveals?.Contains(node) == true)
+            {
+                // reveal: hidden (as the node itself is) until t, then there for good (clamp)
+                var rw = W(out var rms);
+                rw.Write(0u);
+                if (moves?.Contains(node) == true)
+                {
+                    rw.Write(3u); rw.Write(1u);
+                    foreach (var (time, z) in new[] { (0f, -Pickup.CycleDrop), (t, -Pickup.CycleDrop), (t + 0.01f, 0f) }) { rw.Write(time); rw.Write(0f); rw.Write(0f); rw.Write(z); }
+                    rw.Write(0u);
+                }
+                else
+                {
+                    rw.Write(0u);
+                    rw.Write(3u); rw.Write(1u);
+                    foreach (var (time, v) in new[] { (0f, gone), (t, gone), (t + 0.01f, 1f) }) { rw.Write(time); rw.Write(v); }
+                }
+                dataList.Add(rms.ToArray());
+                continue;
+            }
             if (moves?.Contains(node) == true)
             {
                 // there for t, then (a hundredth of a second later) far below for the off time, back; linear position keys
@@ -1692,6 +1756,11 @@ public static class NifPatch
         Put(rb, 8 + 4 * BitConverter.ToInt32(rb, 4), manager);
         f.Blocks[0] = (f.Blocks[0].Type, rb);
     }
+
+    /// <summary>Reveal test: shown this many seconds after the model loads.</summary>
+    const float RevealAt = 1;
+    /// <summary>A node transform for something hidden until a timer shows it (scale 0.001).</summary>
+    static readonly float[] Hidden = { 0.001f, 0, 0, 0, 0, 0.001f, 0, 0, 0, 0, 0.001f, 0 };
 
     static float[] Moved(float x, float y) => new float[] { 1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, 0 };
 
@@ -2090,6 +2159,53 @@ public static class NifPatch
         int n = tris.Count;
         for (int k = 0; k < n; k++) tris.Add((tris[k].Item1, tris[k].Item3, tris[k].Item2));
         return Pack(name, shader, alpha, verts, tris, tip, top, r, at);
+    }
+
+    /// <summary>Dev (--drawbox, raid stage 3 generator test): a see-through box lo..hi (units, in the parent node's frame)
+    /// under <paramref name="parentNode"/> (null = the root),
+    /// both sides of each face, grey level <paramref name="k"/> (additive: brighter = more visible).</summary>
+    /// <summary>Grey level of a drawn hit box (additive: brighter = more visible; 90 was "too bright" in game, 30 right).</summary>
+    const byte BoxGrey = 30;
+
+    /// <summary>The first node named <paramref name="name"/>, or -1.</summary>
+    static int NodeNamed(NifFile f, string name) => Enumerable.Range(0, f.Blocks.Count).FirstOrDefault(i => f.IsNode(i) &&
+        BitConverter.ToInt32(f.Blocks[i].Data, 0) is int s && s >= 0 && s < f.Strings.Count && f.Strings[s] == name, -1);
+
+    /// <summary>A see-through box lo..hi (units, in its parent node's frame), both sides of each face, grey level k.</summary>
+    static byte[] BoxShape(int name, int shader, int alpha, (float X, float Y, float Z) lo, (float X, float Y, float Z) hi, byte k)
+    {
+        var v = new List<Vert>();
+        var t = new List<(int, int, int)>();
+        float[] L = { lo.X, lo.Y, lo.Z }, H = { hi.X, hi.Y, hi.Z };
+        for (int a = 0; a < 3; a++)
+            for (int side = 0; side < 2; side++)
+            {
+                int b = (a + 1) % 3, c = (a + 2) % 3, i0 = v.Count;
+                var n = new double[3]; n[a] = side == 0 ? -1 : 1;
+                foreach (var (sb, sc) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
+                {
+                    var p = new float[3];
+                    p[a] = side == 0 ? L[a] : H[a]; p[b] = sb == 0 ? L[b] : H[b]; p[c] = sc == 0 ? L[c] : H[c];
+                    v.Add(ZoneVert(p[0], p[1], p[2], (n[0], n[1], n[2]), k));
+                }
+                t.Add((i0, i0 + 1, i0 + 2)); t.Add((i0, i0 + 2, i0 + 3));
+            }
+        float wide = new[] { lo.X, lo.Y, hi.X, hi.Y }.Max(MathF.Abs);
+        return Pack(name, shader, alpha, v, TwoSided(t), lo.Z, hi.Z, wide);
+    }
+
+    /// <summary>Dev (--drawbox, raid stage 3 generator test): a see-through box lo..hi (units, in the parent node's frame)
+    /// under <paramref name="parentNode"/> (null = the root), grey level <paramref name="k"/>.</summary>
+    public static byte[] DrawBox(byte[] src, (float X, float Y, float Z) lo, (float X, float Y, float Z) hi, string material, byte k,
+                                 string? parentNode = null)
+    {
+        var f = NifFile.Parse(src);
+        int parent = parentNode == null ? 0 : NodeNamed(f, parentNode);
+        if (parent < 0) throw new ArgumentException("no node " + parentNode);
+        int shader = f.Add("BSEffectShaderProperty", EffectShader(f.AddString(material)));
+        int alpha = f.Add("NiAlphaProperty", AlphaAdditive());
+        f.AddChildren(parent, new[] { f.Add("BSTriShape", BoxShape(f.AddString("ESPMakerHitArea"), shader, alpha, lo, hi, k)) });
+        return f.Write();
     }
 
     static byte[] Pack(int name, int shader, int alpha, List<Vert> verts, List<(int, int, int)> tris, float z0, float height, float halfWidth,
