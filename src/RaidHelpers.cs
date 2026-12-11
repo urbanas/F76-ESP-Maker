@@ -85,7 +85,7 @@ public static class RaidHelpers
     {
         (En06, Objectives, Tr("Stage 1"), Tr("Guardian (EN06)"), Tr("Its shield generator can be hit above its head - aim over it from the front."), "🤖"),
         (Fuel, Objectives, Tr("Stage 2"), Tr("Fuel canisters"), Tr("Picked up from 30 m. A ring on the ground around each canister shows how far."), "⛽"),
-        (Generators, Objectives, Tr("Stage 3"), Tr("Enclave squad"), Tr("The 3 shield generators can be hit from the main room."), "🛡"),
+        (Generators, Objectives, Tr("Stage 3"), Tr("Enclave Squad Epsilon"), Tr("The 3 shield generators can be hit from the main room."), "🛡"),
         (Stalkers, Dangers, Tr("Stages 2 and 4"), Tr("Ultragenetic Stalkers"), Tr("Glow red, also through walls: you see them in the tunnels before they reach you."), "☠"),
         (DrillWeapons, Dangers, Tr("Stage 2"), Tr("Launcher and Gauntlet miners"), Tr("The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too."), "🚀"),
     };
