@@ -248,6 +248,15 @@ public sealed class GameIndex
         return spots;
     }
 
+    /// <summary>The items a leveled list (or item) can give, following nested lists: what harvesting a plant gives.</summary>
+    public IEnumerable<EsmRecord> Leaves(uint source, int depth = 0)
+    {
+        if (depth > 4 || !ById.TryGetValue(source, out var r)) yield break;
+        if (r.Type != "LVLI") { yield return r; yield break; }
+        foreach (var p in (r.Parts ?? new()).Distinct())
+            foreach (var x in Leaves(p, depth + 1)) yield return x;
+    }
+
     public bool Gives(uint source, uint item, int depth = 0)
     {
         if (source == item) return true;

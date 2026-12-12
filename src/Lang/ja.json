@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "ゲーム内のすべての服と帽子 (ワールドにあるかどうかに関係なく: Atomic Shop、報酬、イベント) の地面用モデル - 落ちている、捨てられた、飾られているもの。着ている人は光りません (服の地面用モデルが着用モデルと同じ場合を除く)。",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "ゲーム内のすべての服・帽子・防具 (パワーアーマー以外) の着用時の姿: 着ている人が光ります - 他のプレイヤー、NPC、あなた自身も。発光とマーカーのみ (着用中の服にはアイコンや名前は付きません)。透明: 服は素肌を、手袋は素手を表示します。髪や頭を覆う帽子とヘルメットは表示されたままです (その下の髪や頭は描画されません)。",
 "Everything else": "その他すべて",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "{0} のすべて。カテゴリーを選ぶと、その見た目を確認・設定できます。",
 "Everything selected, from all sections": "すべてのセクションの選択済みすべて",
-"Everything you selected is listed on the right - deselect there to remove it.": "選択したものはすべて右側に表示されます - そこで選択を外すと削除されます。",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "すべてのカテゴリーで選択したもの。\n\nアイテムをクリックして見た目を確認・変更します。",
 "Eviction Notice: the meat bags to destroy.": "立ち退き通知: 破壊するミートバッグ。",
 "Exit": "終了",
@@ -1450,5 +1448,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "ドリルを壊す採掘者は Missile Launcher か Mole Miner Gauntlet を持っています。その武器が赤く光るので早く見つけられます。自分や他のプレイヤーの同じ武器も光ります。",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "「作成 & 保存」で入ります",
-"{0} of {1} on": "{1} 個中 {0} 個オン"
+"{0} of {1} on": "{1} 個中 {0} 個オン",
+"All your picks": "選択したものすべて",
+"All your picks in {0}": "{0} で選択したものすべて",
+"All of {0}": "{0} のすべて",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "ここにある {0} 個のカテゴリーすべてと、独自の見た目を持つ {1} 個のアイテムに一度に反映されます。変更した設定だけがそれぞれに反映され、ほかの設定はそのままです。",
+"Hidden looks (foliage) stay hidden.": "非表示の見た目（植生）は非表示のままです。",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "選択したものはすべて右側に表示されます - そこで選択を外すと削除されます。見た目パネルで全部の見た目を一度に変えられます。",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "{0} のすべて。見た目パネルですべてのカテゴリーを一度に変えられます。1つだけ設定するにはカテゴリーを選んでください。",
+"harvest gives: ": "収穫で得られるもの: ",
+"Plants (Common)": "植物（一般）",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "フラックスを落とさない収穫できる植物：ベリー、花、キノコ、作物など。フラックス植物は「被爆した植物」と「爆心地外のフラックス植物」にあります。鉱床、鉱脈などの資源は Plants (all) に残ります。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
 }

@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "Jedes Outfit und jeder Hut im Spiel, ob in der Welt oder nicht (Atomic Shop, Belohnungen, Events): sein Bodenmodell – herumliegend, fallen gelassen oder ausgestellt. Wer es trägt, leuchtet nicht (außer das Bodenmodell des Outfits ist auch das getragene).",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "Jedes Outfit, jeder Hut und jedes Rüstungsteil im Spiel (keine Powerrüstung), getragen: Wer es trägt, leuchtet – andere Spieler, NPCs und auch du. Nur Leuchten und Markierung (kein Symbol oder Name auf getragener Kleidung). Unsichtbar: Outfits zeigen den nackten Körper, Handschuhe nackte Hände; Hüte und Helme, die Haare oder Kopf verdecken, bleiben sichtbar (das Spiel zeichnet darunter keine Haare und keinen Kopf).",
 "Everything else": "Alles andere",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "Alles in {0}. Wähle eine der Kategorien, um ihren Look zu sehen und festzulegen.",
 "Everything selected, from all sections": "Alles Ausgewählte, aus allen Bereichen",
-"Everything you selected is listed on the right - deselect there to remove it.": "Alles Ausgewählte steht rechts – dort abwählen, um es zu entfernen.",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "Alles Ausgewählte, aus allen Kategorien.\n\nKlicke einen Gegenstand an, um seinen Look zu sehen und zu ändern.",
 "Eviction Notice: the meat bags to destroy.": "Räumungsbescheid: die Fleischsäcke, die zerstört werden müssen.",
 "Exit": "Beenden",
@@ -1451,5 +1449,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "Die Minenarbeiter, die den Bohrer beschädigen, tragen Missile Launcher oder Mole Miner Gauntlets: Diese Waffen leuchten rot, damit du sie früh siehst. Deine eigenen und die anderer Spieler leuchten auch.",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "kommt mit „Erstellen & speichern“ hinein",
-"{0} of {1} on": "{0} von {1} an"
+"{0} of {1} on": "{0} von {1} an",
+"All your picks": "Alle deine Auswahlen",
+"All your picks in {0}": "Alle deine Auswahlen in {0}",
+"All of {0}": "Alles in {0}",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "Änderungen gehen an alle {0} Kategorien hier auf einmal und an {1} Gegenstände mit eigenem Look. Nur die Einstellung, die du änderst, geht an jede; der Rest jedes Looks bleibt.",
+"Hidden looks (foliage) stay hidden.": "Versteckte Looks (Vegetation) bleiben versteckt.",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "Alles Ausgewählte steht rechts – dort abwählen, um es zu entfernen. Das Look-Feld ändert den Look von allem auf einmal.",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Alles in {0}. Das Look-Feld ändert alle Kategorien auf einmal; wähle eine davon, um nur diese festzulegen.",
+"harvest gives: ": "Ernte gibt: ",
+"Plants (Common)": "Pflanzen (gewöhnlich)",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Erntbare Pflanzen, die keinen Flux geben: Beeren, Blumen, Pilze, Feldfrüchte... Flux-Pflanzen stehen in Verstrahlte Flora und Flux-Pflanzen außerhalb von Explosionszonen; Erzvorkommen, Adern und andere Rohstoffe bleiben in Plants (all). Dieselben Einträge wie in Plants (all) - wer einen hier auswählt, wählt ihn dort mit aus."
 }

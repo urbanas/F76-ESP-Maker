@@ -337,7 +337,7 @@ public sealed class Rules
                     c.Entries.Add(new Entry
                     {
                         Id = id + ":" + (colon >= 0 ? e.Id[(colon + 1)..] : e.Id), Category = c.Name, Name = e.Name, Models = e.Models.ToList(),
-                        ItemNames = e.ItemNames.ToList(), Harvestable = e.Harvestable, NoIcon = e.NoIcon,
+                        ItemNames = e.ItemNames.ToList(), Gives = e.Gives, Harvestable = e.Harvestable, NoIcon = e.NoIcon,
                         BeamModels = e.BeamModels?.ToHashSet(), Scenery = e.Scenery, Spots = e.Spots, PreviewModel = e.PreviewModel,
                         // what it gives first ("Raw Cobalt Flux · 3 models"; translated piece by piece where shown)
                         Detail = given == null || x.GivesColors == null ? e.Detail : string.Join(" · ", given.Append(e.Detail).Where(s => s.Length > 0)),

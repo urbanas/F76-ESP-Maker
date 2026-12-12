@@ -36,7 +36,9 @@ HOW TO USE
    to one section or category (or click the search's Category column).
 2. Choose the look in the look editor on the right (the "Look" tab or Ctrl+L opens and closes
    it). Click the category for its look, an item for its own look (or click its Look cell); the
-   editor follows the row you pick, and arrow keys move through the list. "Detach" floats it
+   editor follows the row you pick, and arrow keys move through the list. Click a section (or Your
+   picks) to change all its categories at once: only the setting you change goes to each, e.g.
+   X-ray off everywhere while every category keeps its colour. "Detach" floats it
    in its own window; drag that window to the main window's right edge to dock it again.
    Start from a preset (Glow only / Glow + beam / Glow + beam + name). The bottom row is the item
    itself (Outline / Fill / Bright glow, colour, strength, or Off / Invisible). "+ Add on top"

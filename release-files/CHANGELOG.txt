@@ -1,6 +1,20 @@
 ESP Maker - changes
 ===================
 
+2.13
+New
+- Change the look of a whole section or of all your picks at once: click a section in the tree
+  (Items, Junk, Enemies...) or Your picks, and the look editor changes every category in it, plus
+  the items there with their own look. Only the setting you change goes to each: turn X-ray off,
+  switch Outline / Fill or pick one colour, and everything else in each look stays. Hidden looks
+  (foliage) stay hidden. Reset puts those categories back to their starting looks; Ctrl+Z undoes.
+- New category Plants (Common): every harvestable plant that doesn't give flux (berries, flowers,
+  fungi, crops...), without the flux plants and without mineral deposits, veins and other
+  resources. The same rows as in Plants (all) - selecting one here selects it there too. A look
+  you set for Plants (all) carries over.
+- Plants are found by what harvesting them gives: searching "Kaleidopore Flower" finds the
+  Kaleidopore plant, "Iron Ore" the iron deposits and veins. The details say "harvest gives: ...".
+
 2.12
 New
 - Raid helpers for Gleaming Depths: the "Raid helpers" button (left, above Map) opens a window with

@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "Каждый наряд и шляпа в игре, в мире или нет (Атомная лавка, награды, события): его модель на земле — брошенный, выпавший или на витрине. Тот, кто его носит, не светится (если только модель на земле не совпадает с надетой).",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "Каждый наряд, шляпа и элемент брони в игре (кроме силовой брони), надетые: светится любой, кто их носит, — другие игроки, NPC и вы тоже. Только свечение и метка (без значка и названия на надетой одежде). Невидимость: наряды показывают голое тело, перчатки — голые руки; шляпы и шлемы, закрывающие волосы или голову, остаются видимыми (игра не рисует под ними волосы и голову).",
 "Everything else": "Всё остальное",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "Всё в разделе «{0}». Выберите одну из его категорий, чтобы увидеть и задать её оформление.",
 "Everything selected, from all sections": "Всё выбранное, из всех разделов",
-"Everything you selected is listed on the right - deselect there to remove it.": "Всё выбранное перечислено справа — снимите отметку там, чтобы убрать.",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "Всё, что вы выбрали, из всех категорий.\n\nНажмите на предмет, чтобы увидеть и изменить его оформление.",
 "Eviction Notice: the meat bags to destroy.": "Уведомление о выселении: мешки с мясом, которые нужно уничтожить.",
 "Exit": "Выход",
@@ -1453,5 +1451,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "Шахтёры, которые повреждают бур, носят Missile Launcher или Mole Miner Gauntlet: это оружие светится красным, и вы замечаете их заранее. Ваше и чужое такое оружие тоже светится.",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "попадёт в мод при «Собрать и сохранить»",
-"{0} of {1} on": "включено {0} из {1}"
+"{0} of {1} on": "включено {0} из {1}",
+"All your picks": "Всё выбранное",
+"All your picks in {0}": "Всё выбранное в разделе «{0}»",
+"All of {0}": "Весь раздел «{0}»",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "Изменения сразу применяются ко всем {0} категориям здесь и к {1} предметам со своим оформлением. Каждому достаётся только изменённая настройка; остальное оформление остаётся.",
+"Hidden looks (foliage) stay hidden.": "Скрытое оформление (растительность) остаётся скрытым.",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "Всё выбранное перечислено справа — снимите отметку там, чтобы убрать. Панель оформления меняет оформление всего сразу.",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Всё в разделе «{0}». Панель оформления меняет все его категории сразу; выберите одну, чтобы задать только её.",
+"harvest gives: ": "урожай даёт: ",
+"Plants (Common)": "Растения (обычные)",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения для сбора, которые не дают флюс: ягоды, цветы, грибы, культуры... Флюсовые растения — в «Облучённая флора» и «Флюсовые растения вне зон взрыва»; месторождения, жилы и другие ресурсы остаются в Plants (all). Те же записи, что и в Plants (all) — выбор здесь выбирает их и там."
 }

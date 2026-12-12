@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "Cada traje e chapéu do jogo, no mundo ou não (Atomic Shop, recompensas, eventos): seu modelo de chão – largado, solto ou em exposição. Quem o veste não brilha (a não ser que o modelo de chão seja também o vestido).",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "Cada traje, chapéu e peça de armadura do jogo (sem armadura potente), vestidos: quem estiver usando brilha – outros jogadores, NPCs e você também. Só brilho e marcador (sem ícone ou nome em roupas vestidas). Invisível: trajes mostram o corpo nu, luvas as mãos nuas; chapéus e capacetes que cobrem cabelo ou cabeça continuam visíveis (o jogo não desenha cabelo nem cabeça por baixo).",
 "Everything else": "Todo o resto",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "Tudo em {0}. Escolha uma das categorias para ver e definir o visual dela.",
 "Everything selected, from all sections": "Tudo selecionado, de todas as seções",
-"Everything you selected is listed on the right - deselect there to remove it.": "Tudo o que você selecionou está à direita – desmarque lá para remover.",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "Tudo o que você selecionou, de todas as categorias.\n\nClique em um item para ver e mudar o visual dele.",
 "Eviction Notice: the meat bags to destroy.": "Aviso de despejo: os sacos de carne a destruir.",
 "Exit": "Sair",
@@ -1450,5 +1448,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "Os mineiros que danificam a broca carregam Missile Launchers ou Mole Miner Gauntlets: essas armas brilham em vermelho, para você vê-los cedo. As suas e as de outros jogadores também brilham.",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "entra com \"Criar e salvar\"",
-"{0} of {1} on": "{0} de {1} ligadas"
+"{0} of {1} on": "{0} de {1} ligadas",
+"All your picks": "Tudo o que você escolheu",
+"All your picks in {0}": "Tudo o que você escolheu em {0}",
+"All of {0}": "Tudo de {0}",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "As mudanças vão para todas as {0} categorias daqui de uma vez e para {1} itens com visual próprio. Só a configuração que você muda vai para cada um; o resto de cada visual fica.",
+"Hidden looks (foliage) stay hidden.": "Visuais ocultos (vegetação) continuam ocultos.",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "Tudo o que você selecionou está à direita – desmarque lá para remover. O painel de visual muda o visual de tudo de uma vez.",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Tudo em {0}. O painel de visual muda todas as categorias de uma vez; escolha uma para definir só ela.",
+"harvest gives: ": "a colheita dá: ",
+"Plants (Common)": "Plantas (comuns)",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas colhíveis que não dão flux: frutas silvestres, flores, fungos, cultivos... As plantas de flux estão em Flora nuclear e Plantas de flux fora das zonas de explosão; depósitos de minério, veios e outros recursos ficam em Plants (all). As mesmas entradas de Plants (all) - selecionar uma aqui seleciona lá também."
 }

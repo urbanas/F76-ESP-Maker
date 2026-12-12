@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "游戏中所有的服装和帽子，无论是否出现在世界中（原子商店、奖励、活动）：它们的地面模型——散落、掉落或展示的。穿着者不会发光（除非服装的地面模型也是穿着模型）。",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "游戏中所有服装、帽子和护甲部件（动力装甲除外）的穿着状态：穿着者会发光——其他玩家、NPC 和你自己都会。只有发光和标记（穿着的服装上没有图标或名称）。隐形：服装显示裸露的身体，手套显示裸手；遮住头发或头部的帽子和头盔保持可见（游戏不会在其下方绘制头发或头部）。",
 "Everything else": "其他所有",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "{0} 中的所有内容。选择其中一个分类来查看和设置其外观。",
 "Everything selected, from all sections": "所有已选内容，来自所有区块",
-"Everything you selected is listed on the right - deselect there to remove it.": "你选择的所有内容都列在右侧——在那里取消选择即可移除。",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "你选择的所有内容，来自所有分类。\n\n点击物品查看和更改其外观。",
 "Eviction Notice: the meat bags to destroy.": "驱逐通知：需要摧毁的肉袋。",
 "Exit": "退出",
@@ -1451,5 +1449,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "破坏钻机的矿工携带 Missile Launcher 或 Mole Miner Gauntlet：这些武器发红光，让你及早发现他们。你自己和其他玩家的同款武器也会发光。",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "在“生成 & 保存”时加入",
-"{0} of {1} on": "已开启 {0}/{1}"
+"{0} of {1} on": "已开启 {0}/{1}",
+"All your picks": "你的所有选择",
+"All your picks in {0}": "你在 {0} 中的所有选择",
+"All of {0}": "{0} 全部",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "更改会一次性应用到这里的全部 {0} 个分类，以及 {1} 个有自己外观的物品。每个只获得你更改的那项设置，其余外观保持不变。",
+"Hidden looks (foliage) stay hidden.": "隐藏的外观（植被）保持隐藏。",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "你选择的所有内容都列在右侧——在那里取消选择即可移除。外观面板可以一次性更改全部外观。",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "{0} 中的所有内容。外观面板会一次性更改其所有分类；选择其中一个只设置该分类。",
+"harvest gives: ": "收获得到： ",
+"Plants (Common)": "植物（普通）",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "不产出通量的可收获植物：浆果、花、真菌、作物……通量植物在“核爆植物”和“爆炸区外的通量植物”中；矿藏、矿脉等资源留在 Plants (all)。与 Plants (all) 中的条目相同——在这里选择也会在那里选中。"
 }

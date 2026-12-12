@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "Chaque tenue et chapeau du jeu, trouvé dans le monde ou non (Atomic Shop, récompenses, événements) : son modèle au sol - qui traîne, lâché ou exposé. Celui qui le porte ne brille pas (sauf si le modèle au sol de la tenue est aussi celui porté).",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "Chaque tenue, chapeau et pièce d'armure du jeu (hors armure assistée), portés : quiconque le porte brille - les autres joueurs, les PNJ et vous aussi. Lueur et repère seulement (pas d'icône ni de nom sur les vêtements portés). Invisible : les tenues montrent le corps nu, les gants les mains nues ; les chapeaux et casques qui couvrent les cheveux ou la tête restent visibles (le jeu ne dessine ni cheveux ni tête dessous).",
 "Everything else": "Tout le reste",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "Tout ce qui est dans {0}. Choisissez une de ses catégories pour voir et définir son style.",
 "Everything selected, from all sections": "Toute la sélection, de toutes les sections",
-"Everything you selected is listed on the right - deselect there to remove it.": "Tout ce que vous avez choisi est listé à droite - désélectionnez-le là pour le retirer.",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "Toute votre sélection, de toutes les catégories.\n\nCliquez sur un objet pour voir et changer son style.",
 "Eviction Notice: the meat bags to destroy.": "Avis d'expulsion : les sacs de viande à détruire.",
 "Exit": "Quitter",
@@ -1452,5 +1450,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "Les mineurs qui endommagent la foreuse portent des Missile Launchers ou des Mole Miner Gauntlets : ces armes brillent en rouge pour que tu les repères tôt. Les tiennes et celles des autres joueurs brillent aussi.",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "entre avec « Créer & enregistrer »",
-"{0} of {1} on": "{0} sur {1} activées"
+"{0} of {1} on": "{0} sur {1} activées",
+"All your picks": "Tous vos choix",
+"All your picks in {0}": "Tous vos choix dans {0}",
+"All of {0}": "Tout {0}",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "Les changements vont à la fois aux {0} catégories ici et à {1} objets ayant leur propre style. Seul le réglage que vous changez va à chacun ; le reste de chaque style reste.",
+"Hidden looks (foliage) stay hidden.": "Les styles cachés (végétation) restent cachés.",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "Tout ce que vous avez choisi est listé à droite - désélectionnez-le là pour le retirer. Le panneau de style change le style de tout à la fois.",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Tout ce qui est dans {0}. Le panneau de style change toutes ses catégories à la fois ; choisissez-en une pour ne régler que celle-là.",
+"harvest gives: ": "la récolte donne : ",
+"Plants (Common)": "Plantes (courantes)",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes récoltables qui ne donnent pas de flux : baies, fleurs, champignons, cultures... Les plantes à flux sont dans Flore irradiée et Plantes à flux hors des zones d'explosion ; les gisements de minerai, filons et autres ressources restent dans Plants (all). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
 }

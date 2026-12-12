@@ -2301,14 +2301,14 @@ public sealed partial class MainForm : Form
             catTitle.Text = part == null ? Tf("Your picks ({0})", ticked.Count) : Tf("Your picks: {0} ({1})", Title(part), ticked.Count);
             catDesc.Text = ticked.Count == 0
                 ? Tr("Nothing selected yet. Pick a category above and select what you want to highlight.")
-                : Tr("Everything you selected is listed on the right - deselect there to remove it.");
+                : Tr("Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.");
             FitInfo();
             return;
         }
         if (CurrentSection is string s)
         {
             catTitle.Text = Title(s);
-            catDesc.Text = Tf("Everything in {0}. Pick one of its categories to see and set that category's look.", Title(s));
+            catDesc.Text = Tf("Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.", Title(s));
             FitInfo();
             return;
         }
@@ -2845,6 +2845,7 @@ public sealed partial class MainForm : Form
                 : e.ItemNames.FirstOrDefault(HasWords) is string hit ? Loc.Name(hit)
                 : e.ItemNames.Select(Loc.Name).FirstOrDefault(HasWords);
             var matchNote = via != null && e.Group == null ? Tf("matches: {0} (same model)", via) : "";
+            // found through what harvesting it gives (Kaleidopore Flower -> the Kaleidopore plant): the details already name it
             var detail = string.Join(" · ", new[] { matchNote, where, Loc.Name(e.Detail), partsNote, tw.Count > 0 ? Tr("also in: ") + also : "" }.Where(x => x.Length > 0));
             li.SubItems.Add(detail);
             li.ToolTipText = e.Group != null ? e.Shown + Tr(" - ingredients:\n") + string.Join("\n", e.Group.Select(g => $"{g.Shown} ({Loc.Name(g.Category)})"))
@@ -3247,6 +3248,10 @@ public sealed partial class MainForm : Form
         // the Lost moved out of Human enemies into The Lost (10): a Human enemies look the user set goes with them
         if (project.Version < 10 && project.CategoryStyles.GetValueOrDefault(Enemies.Humans) is Style humanLook)
             project.CategoryStyles.TryAdd(Enemies.Lost, humanLook.Clone());
+        // Plants (Common) is a twin of Plants (all) and wins over it on a shared model (like Nuked flora): a Plants (all)
+        // look the user set goes there too, so ticked plants keep looking the same (11)
+        if (project.Version < 11 && project.CategoryStyles.GetValueOrDefault(Catalog.PlantsAll) is Style plantsLook)
+            project.CategoryStyles.TryAdd(Catalog.PlantsCommon, plantsLook.Clone());
         project.Version =Math.Max(project.Version, Project.CurrentVersion);
         project.RecipeLooks.RemoveWhere(id => !project.Overrides.ContainsKey(id) || !known.Contains(id));
         // parts lists: only entries and models that still exist
@@ -3707,6 +3712,39 @@ public sealed partial class MainForm : Form
     /// picked items' parts that have their own look.</summary>
     bool inspSeveral;
     PartRow? inspPart;
+    /// <summary>A section or Your picks is picked (no row): the panel's look goes to all these categories at once, and to
+    /// these items with their own look - only the setting just changed (Nexus request 2026-12-12: X-ray off everywhere,
+    /// one overlay and colour for all of Junk, without opening each category).</summary>
+    List<Category> inspCats = new();
+    List<Entry> inspCatItems = new();
+
+    /// <summary>What a section or Your picks (or a part of it) edits: its categories (not hidden ones - foliage set to
+    /// Invisible would light up), the items in it with their own look, and the items the preview offers.</summary>
+    (string Heading, List<Category> Cats, List<Entry> Own, List<Entry> Preview, bool Hidden)? ScopeLook()
+    {
+        string heading;
+        List<Entry> entries;
+        List<Category> scope;
+        if (IsPicks)
+        {
+            var part = PicksSection;
+            entries = (part == null ? Ticked() : TickedInSection(part)).SelectMany(Leaves).Distinct().ToList();
+            scope = entries.Select(CatOf).Distinct().ToList();
+            heading = part == null ? Tr("All your picks") : Tf("All your picks in {0}", Title(part));
+        }
+        else if (CurrentSection is string s)
+        {
+            scope = cats.Where(c => c.Section == s).ToList();
+            entries = scope.SelectMany(c => c.Entries).SelectMany(Leaves).Distinct().ToList();
+            heading = Tf("All of {0}", Title(s));
+        }
+        else return null;
+        int all = scope.Count;
+        scope = scope.Where(c => !LookOf(c).Invisible).ToList();
+        var own = entries.Where(e => project.Overrides.TryGetValue(e.Id, out var o) && !o.Invisible || project.PartLooks.ContainsKey(e.Id)).ToList();
+        var preview = entries.OrderByDescending(e => project.Selected.Contains(e.Id)).Take(500).ToList();
+        return (heading, scope, own, preview, scope.Count < all);
+    }
 
     /// <summary>Can be opened in the list: a recipe (its ingredients) or a thing made of several models (its parts).</summary>
     static bool Expandable(Entry e) => HasRows(e) || e.Group == null && e.Models.Count > 1;
@@ -3722,7 +3760,7 @@ public sealed partial class MainForm : Form
     void ShowInspector()
     {
         if (game == null) return;
-        inspCat = null; inspItems = new(); inspPart = null; inspSeveral = false;
+        inspCat = null; inspItems = new(); inspPart = null; inspSeveral = false; inspCats = new(); inspCatItems = new();
         var tags = list.SelectedItems.Cast<ListViewItem>().Select(li => li.Tag).ToList();
         if (tags.Count == 1 && tags[0] is PartRow pr)
         {
@@ -3782,6 +3820,19 @@ public sealed partial class MainForm : Form
                                entries.Any(e => e.CanPick), entries.Any(e => e.CanHit));
             return;
         }
+        if (ScopeLook() is { Cats.Count: > 0 } sc)
+        {
+            inspCats = sc.Cats;
+            inspCatItems = sc.Own;
+            // the editor starts from the first category with something ticked (else the first one)
+            var start = sc.Cats.FirstOrDefault(k => k.Entries.SelectMany(Leaves).Any(e => project.Selected.Contains(e.Id))) ?? sc.Cats[0];
+            inspBase = LookOf(start).Clone();
+            string text = Tf("Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.",
+                             sc.Cats.Count, sc.Own.Count) + (sc.Hidden ? " " + Tr("Hidden looks (foliage) stay hidden.") : "");
+            inspector.ShowLook(sc.Heading, text, null, null, true, LookOf(start), sc.Cats.All(k => k.Entries.All(e => e.NoIcon)), sc.Preview,
+                               sc.Preview.Any(e => e.CanPick), sc.Preview.Any(e => e.CanHit));
+            return;
+        }
         inspector.ShowEmpty(IsPicks ? Tr("Everything you selected, from all categories.\n\nClick an item to see and change its look.")
                                     : Tr("Pick a category on the left, or click an item, to see and change its look."));
     }
@@ -3818,6 +3869,20 @@ public sealed partial class MainForm : Form
             MirrorLooks(inspItems);
             if (inspItems.Any(e => !IsTicked(e))) { Save(); TickSwitched(true); return; } // changing the look selects it (the pop-up has no tick)
         }
+        else if (inspCats.Count > 0)
+        {
+            // a section / Your picks: only what was just changed goes to each category and own look
+            var before = inspBase ?? look;
+            foreach (var k in inspCats) project.CategoryStyles[k.Name] = LookOf(k).WithChanges(before, look);
+            foreach (var e in inspCatItems)
+            {
+                if (project.Overrides.TryGetValue(e.Id, out var o)) project.Overrides[e.Id] = o.WithChanges(before, look);
+                if (project.PartLooks.TryGetValue(e.Id, out var parts))
+                    foreach (var m in parts.Keys.ToList()) { parts[m] = parts[m].WithChanges(before, look); SharePartLook(e, m); }
+            }
+            inspBase = look.Clone();
+            MirrorLooks(inspCatItems);
+        }
         else if (inspCat is Category c)
         {
             project.CategoryStyles[c.Name] = look;
@@ -3839,6 +3904,15 @@ public sealed partial class MainForm : Form
     void ResetLook()
     {
         if (inspPart != null || inspItems.Count > 0) { OwnSwitched(false); return; }
+        // a section / Your picks: its categories back to their starting looks (own item looks stay; Ctrl+Z undoes it)
+        if (inspCats.Count > 0)
+        {
+            if (inspCats.Count(k => project.CategoryStyles.Remove(k.Name)) == 0) return;
+            Save();
+            RefreshColours();
+            ShowInspector();
+            return;
+        }
         if (inspCat is Category c && project.CategoryStyles.Remove(c.Name))
         {
             Save();
@@ -5108,6 +5182,37 @@ public sealed partial class MainForm : Form
             Check(list.Columns[1].Width == 0, "in a category: category column hidden");
             list.SelectedItems.Clear(); ShowInspector();
             Check(inspCat == bosses, "nothing picked again: back to the category");
+
+            log.Add("a section's look: all its categories at once");
+            var keepStyles = Json.Clone(project.CategoryStyles);
+            var keepOverrides = Json.Clone(project.Overrides);
+            var junkNode = roots.First(n => n.Tag as string == "JUNK");
+            SelectNode(junkNode);
+            list.SelectedItems.Clear(); ShowInspector();
+            var junkCats = cats.Where(k => k.Section == "JUNK").ToList();
+            Check(inspCats.Count == junkCats.Count && inspCat == null, $"JUNK picked: the panel edits its {inspCats.Count} categories");
+            var colours = junkCats.ToDictionary(k => k.Name, k => LookOf(k).GlowColor);
+            var xray = inspector.Editor.Value.Clone();
+            xray.GlowFx.Walls = !xray.GlowFx.Walls;
+            bool wallsNow = xray.GlowFx.Walls;
+            inspector.Editor.Value = xray;
+            LookEdited();
+            Check(junkCats.All(k => LookOf(k).GlowFx.Walls == wallsNow), "JUNK: the X-ray change reached every category");
+            Check(junkCats.All(k => LookOf(k).GlowColor == colours[k.Name]), "JUNK: each category kept its own colour");
+            Check(cats.Where(k => k.Section == "ENEMIES").All(k => !project.CategoryStyles.ContainsKey(k.Name) || keepStyles.ContainsKey(k.Name)), "JUNK: other sections untouched");
+            project.CategoryStyles = keepStyles; project.Overrides = keepOverrides; Save(); RefreshColours();
+
+            log.Add("plants: Plants (Common), what a harvest gives");
+            var common = cats.FirstOrDefault(k => k.Name == Catalog.PlantsCommon);
+            var fluxModels = cats.Where(k => k.Name is "Nuked flora (Stable Flux)" or "Flux plants outside blast zones").SelectMany(k => k.Entries).SelectMany(x => x.Models).ToHashSet();
+            Check(common != null && common.Entries.Count > 20 && common.Entries.All(x => !x.Models.Any(fluxModels.Contains) && !x.Name.Contains("Deposit")),
+                  $"Plants (Common): {common?.Entries.Count} plants, no flux plants or deposits");
+            Check(common != null && common.Entries.All(x => twins.GetValueOrDefault(x.Id)?.Any(t => t.Category == Catalog.PlantsAll) == true), "Plants (Common): each is linked to its Plants (all) row");
+            search.Text = "kaleidopore flower"; FillList();
+            var kaleido = list.Items.Cast<ListViewItem>().Select(li => li.Tag).OfType<Entry>().ToList();
+            Check(kaleido.Any(x => x.Category == Catalog.PlantsAll && x.Name == "Kaleidopore") && kaleido.Any(x => x.Category == Catalog.PlantsCommon),
+                  $"search 'kaleidopore flower' finds the plant ({string.Join(", ", kaleido.Select(x => x.Category))})");
+            search.Text = ""; FillList();
             var (models, _) = Builder.Estimate(project, cats, game!);
             Check(models > 0, $"build estimate: {models} models");
         }

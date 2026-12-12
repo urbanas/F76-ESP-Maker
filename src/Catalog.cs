@@ -328,6 +328,9 @@ public sealed class Entry
     public string? PreviewModel;
     /// <summary>Editor ids of the records using the models (Everything else only: searchable there).</summary>
     public List<string>? EditorIds;
+    /// <summary>Plants: what harvesting gives, when it is named otherwise than the plant ("Kaleidopore" gives "Kaleidopore
+    /// Flower"): searchable and in the details (Nexus request 2026-12-12: searching the flower found nothing).</summary>
+    public List<string>? Gives;
 
     /// <summary>The name in the app's language (Name stays the English key). Cached: the language is fixed for a session
     /// (a change restarts the app); the cache is dropped if the language or the name changes (dev tests switch it).</summary>
@@ -357,9 +360,10 @@ public sealed class Entry
     {
         get
         {
-            if (Loc.English) return ItemNames.Prepend(Name);
+            if (Loc.English) return Gives == null ? ItemNames.Prepend(Name) : ItemNames.Prepend(Name).Concat(Gives);
             var s = Shown; // refreshes the cache (and drops a stale list) when the language changed
-            return search ??= ItemNames.Prepend(Name).Concat(ItemNames.Select(Loc.Name)).Append(s).Distinct().ToList();
+            var gives = Gives ?? new();
+            return search ??= ItemNames.Prepend(Name).Concat(ItemNames.Select(Loc.Name)).Concat(gives).Concat(gives.Select(Loc.Name)).Append(s).Distinct().ToList();
         }
     }
 
@@ -433,7 +437,7 @@ public sealed class Project
     /// Missing in older files (0).</summary>
     public int Version { get; set; }
     /// <summary>The newest setup format (MainForm.MigrateSetup brings older ones up to it).</summary>
-    public const int CurrentVersion = 10; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime; 10: The Lost
+    public const int CurrentVersion = 11; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime; 10: The Lost; 11: Plants (Common)
     /// <summary>A new, empty setup - already in the newest format (a plain new Project() reads as a very old one).</summary>
     public static Project Fresh() => new() { Version = CurrentVersion };
     /// <summary>Entries whose own look came from ticking an XP recipe (and follows the XP recipes look); unticking them
@@ -856,6 +860,19 @@ public static class Catalog
                 var scraps = main != null ? Scraps(models) : new();
                 if (scraps.Count > 0) e.Detail = Tr("scraps into: ") + string.Join(", ", scraps) + (e.Detail.Length > 0 ? " · " + e.Detail : "");
                 e.Harvestable = types.Contains("FLOR");
+                // what harvesting gives, when it isn't just the plant's own name (Kaleidopore -> Kaleidopore Flower)
+                if (e.Harvestable)
+                {
+                    var gives = models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).Where(r => r.Type == "FLOR" && r.Harvest != 0)
+                        .SelectMany(r => idx.Leaves(r.Harvest)).Select(r => r.Name.Trim()).Where(n => n.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                    if (gives.Any(g => !e.ItemNames.Contains(g, StringComparer.OrdinalIgnoreCase) && !g.Equals(e.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        e.Gives = gives;
+                        var shown = string.Join(", ", gives.Take(4)) + (gives.Count > 4 ? ", ..." : "");
+                        e.Detail = string.Join(" · ", new[] { Tr("harvest gives: ") + shown, e.Detail }.Where(s => s.Length > 0));
+                    }
+                }
                 // harvestable logs, log piles and stumps share their models with every plain fallen log and stump
                 if (e.Harvestable && models.All(m => m.Contains(@"landscape\trees\", StringComparison.OrdinalIgnoreCase)))
                 {
@@ -1221,6 +1238,37 @@ public static class Catalog
     }
 
     /// <summary>Section of the advanced "Everything else" categories (always shown; was an option until 2.0).</summary>
+    public const string PlantsAll = "Plants (all)", PlantsCommon = "Plants (Common)";
+
+    /// <summary>Plants (Common): Plants (all) without the flux plants (the rules' categories copied from it by what the
+    /// harvest gives: Nuked flora, Flux plants outside blast zones) and without what isn't a plant - mineral deposits and
+    /// veins, acid, oil, gravel, junk and wood piles, logs (Nexus request 2026-12-12). The same entries as in Plants (all):
+    /// linked twins (same models), ticked together. Runs after the rules' categories and model fixes.</summary>
+    public static void AddCommonPlants(List<Category> cats)
+    {
+        if (cats.FirstOrDefault(c => c.Name == PlantsAll) is not Category all || cats.Any(c => c.Name == PlantsCommon)) return;
+        var fluxNames = Rules.Current.Categories.Where(r => r.HarvestGives != null && r.From == PlantsAll).Select(r => r.Name.Trim()).ToHashSet();
+        var flux = cats.Where(c => fluxNames.Contains(c.Name)).SelectMany(c => c.Entries).SelectMany(e => e.Models).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var notPlant = new Regex(@"\\harvestables\\|\\floramineral|\\mineralwall|\\florairradiatedore|^landscape\\trees\\", RegexOptions.IgnoreCase);
+        var c = new Category
+        {
+            Name = PlantsCommon, Section = all.Section, Group = all.Group, DefaultStyle = all.DefaultStyle.Clone(),
+            Description = Tr("Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too."),
+        };
+        foreach (var e in all.Entries.Where(e => e.Group == null && e.Models.Count > 0))
+        {
+            if (e.Scenery || e.Models.Any(flux.Contains) || e.Models.Any(notPlant.IsMatch)) continue;
+            int colon = e.Id.LastIndexOf(':');
+            c.Entries.Add(new Entry
+            {
+                Id = "commonplant:" + (colon >= 0 ? e.Id[(colon + 1)..] : e.Id), Category = c.Name, Name = e.Name, Models = e.Models.ToList(),
+                ItemNames = e.ItemNames.ToList(), Gives = e.Gives, Harvestable = e.Harvestable, NoIcon = e.NoIcon, BeamModels = e.BeamModels?.ToHashSet(),
+                Scenery = e.Scenery, Spots = e.Spots, PreviewModel = e.PreviewModel, Detail = e.Detail, Colour = e.Colour,
+            });
+        }
+        if (c.Entries.Count > 0) cats.Insert(cats.IndexOf(all) + 1, c);
+    }
+
     public const string AllSection = "ALL";
 
     /// <summary>A sub-heading's place inside its section. Events' come from the item rules (Rules.Events.Groups), junk's

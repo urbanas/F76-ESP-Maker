@@ -41,6 +41,7 @@ public static class EventCatalog
         AddEnemyCopies(cats);
         Rules.Current.AddCategories(cats, idx, exists);
         Rules.Current.FixModels(cats, exists);
+        Catalog.AddCommonPlants(cats);
         PartNames.NameAll(idx, cats);
         Rules.Current.RenameParts(cats);
         cats.AddRange(Catalog.Rest(idx, exists, cats));

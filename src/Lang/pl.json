@@ -239,9 +239,7 @@
 "Every outfit and hat in the game, found in the world or not (Atomic Shop, rewards, events): its ground model - lying around, dropped, or on a display. Nobody wearing it glows (unless that outfit's ground model is also its worn one).": "Każdy strój i kapelusz w grze, w świecie lub nie (Atomic Shop, nagrody, wydarzenia): jego model na ziemi – porzucony, upuszczony lub na wystawie. Noszący nie świeci (chyba że model na ziemi jest też noszonym).",
 "Every outfit, hat and armour piece in the game (not power armour), as worn: anyone wearing it glows - other players, NPCs and you too. Glow and marker only (no icon or name on worn clothes). Invisible: outfits show the bare body, gloves bare hands; hats and helmets that cover the hair or head stay visible (the game draws no hair or head under them).": "Każdy strój, kapelusz i element pancerza w grze (bez pancerza wspomaganego), noszone: każdy, kto go nosi, świeci – inni gracze, NPC i ty też. Tylko poświata i znacznik (bez ikony i nazwy na noszonych ubraniach). Niewidzialny: stroje pokazują nagie ciało, rękawice nagie dłonie; kapelusze i hełmy zakrywające włosy lub głowę pozostają widoczne (gra nie rysuje pod nimi włosów ani głowy).",
 "Everything else": "Wszystko inne",
-"Everything in {0}. Pick one of its categories to see and set that category's look.": "Wszystko w {0}. Wybierz jedną z kategorii, aby zobaczyć i ustawić jej wygląd.",
 "Everything selected, from all sections": "Wszystko wybrane, ze wszystkich sekcji",
-"Everything you selected is listed on the right - deselect there to remove it.": "Wszystko, co wybrałeś, jest po prawej – odznacz tam, aby usunąć.",
 "Everything you selected, from all categories.\n\nClick an item to see and change its look.": "Wszystko, co wybrałeś, ze wszystkich kategorii.\n\nKliknij przedmiot, aby zobaczyć i zmienić jego wygląd.",
 "Eviction Notice: the meat bags to destroy.": "Nakaz eksmisji: worki z mięsem do zniszczenia.",
 "Exit": "Zakończ",
@@ -1450,5 +1448,15 @@
 "The miners that damage the drill carry Missile Launchers or Mole Miner Gauntlets: those weapons glow red, so you spot them early. Your own and other players' copies glow too.": "Górnicy, którzy niszczą wiertło, noszą Missile Launcher lub Mole Miner Gauntlet: ta broń świeci na czerwono, więc wcześnie ich widzisz. Twoja i innych graczy też świeci.",
 "Ultragenetic Stalkers": "Ultragenetic Stalkers",
 "goes in with Build & save": "trafi do moda przy „Utwórz i zapisz”",
-"{0} of {1} on": "włączone {0} z {1}"
+"{0} of {1} on": "włączone {0} z {1}",
+"All your picks": "Wszystkie twoje wybory",
+"All your picks in {0}": "Wszystkie twoje wybory w {0}",
+"All of {0}": "Całe {0}",
+"Changes go to all {0} categories here at once, and to {1} items with their own look. Only the setting you change goes to each; the rest of each look stays.": "Zmiany trafiają naraz do wszystkich {0} kategorii tutaj i do {1} przedmiotów z własnym wyglądem. Do każdego trafia tylko zmieniane ustawienie; reszta każdego wyglądu zostaje.",
+"Hidden looks (foliage) stay hidden.": "Ukryte wyglądy (roślinność) zostają ukryte.",
+"Everything you selected is listed on the right - deselect there to remove it. The look panel changes the look of all of it at once.": "Wszystko, co wybrałeś, jest po prawej – odznacz tam, aby usunąć. Panel wyglądu zmienia wygląd wszystkiego naraz.",
+"Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Wszystko w {0}. Panel wyglądu zmienia wszystkie kategorie naraz; wybierz jedną, aby ustawić tylko ją.",
+"harvest gives: ": "zbiór daje: ",
+"Plants (Common)": "Rośliny (zwykłe)",
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny do zbierania, które nie dają fluxu: jagody, kwiaty, grzyby, uprawy... Rośliny fluxowe są w Napromieniowana flora i Rośliny fluxowe poza strefami wybuchu; złoża, żyły i inne surowce zostają w Plants (all). Te same pozycje co w Plants (all) - wybranie jednej tutaj wybiera ją też tam."
 }
