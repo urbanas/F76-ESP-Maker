@@ -1,6 +1,11 @@
 ESP Maker - changes
 ===================
 
+2.13.2
+Fixed
+- The colour row hid the "+" (pick any colour) when the current colour was not one of the dots,
+  e.g. the enemies' default colours. Such a colour now gets its own dot and the "+" always shows.
+
 2.13.1
 Fixed
 - Plants built in a CAMP (Pot o' Crystalcup, Pot o' Radlily, Pot o' Carnal Weeper) were missing

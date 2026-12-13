@@ -697,8 +697,16 @@ sealed class SwatchRow : Control, Ui.ISelfSized
     /// <summary>Smaller dots (a narrow column).</summary>
     public bool Small
     {
-        set { D = Ui.S(value ? 17 : 22); Gap = Ui.S(value ? 4 : 6); Size = new Size(Colours.Length * (D + Gap) + D + Ui.S(9), D + Ui.S(8)); Invalidate(); }
+        set { D = Ui.S(value ? 17 : 22); Gap = Ui.S(value ? 4 : 6); Size = FullSize(); Invalidate(); }
     }
+
+    // every dot + an own-colour dot + "+", and room for the last dot's picked ring (it was cut)
+    Size FullSize() => new((Colours.Length + 1) * (D + Gap) + D + Ui.S(9), D + Ui.S(8));
+
+    /// <summary>The current colour isn't one of the dots: it gets a dot of its own before the "+"
+    /// (until 2026-12-13 it filled the "+" dot, which hid that any colour can be picked).</summary>
+    bool Own => !Colours.Any(h => ColorTranslator.FromHtml(h).ToArgb() == Current.ToArgb());
+    int PlusIndex => Colours.Length + (Own ? 1 : 0);
 
     /// <summary>A colour dot was clicked (its colour), or the "+" one (null).</summary>
     public event Action<Color?>? Picked;
@@ -707,18 +715,18 @@ sealed class SwatchRow : Control, Ui.ISelfSized
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         Cursor = Cursors.Hand;
-        Size = new Size(Colours.Length * (D + Gap) + D + Ui.S(9), D + Ui.S(8)); // room for the last dot's picked ring (it was cut)
+        Size = FullSize();
         Margin = new Padding(3, 3, 3, 3);
     }
 
     Rectangle Dot(int i) => new(Ui.S(4) + i * (D + Gap), Ui.S(4), D, D);
-    int At(Point p) { for (int i = 0; i <= Colours.Length; i++) if (Dot(i).Contains(p)) return i; return -1; }
+    int At(Point p) { int plus = PlusIndex; for (int i = 0; i <= plus; i++) if (Dot(i).Contains(p)) return i; return -1; }
     protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseClick(MouseEventArgs e)
     {
         int i = At(e.Location);
-        if (i >= 0) Picked?.Invoke(i < Colours.Length ? ColorTranslator.FromHtml(Colours[i]) : null);
+        if (i >= 0) Picked?.Invoke(i < Colours.Length ? ColorTranslator.FromHtml(Colours[i]) : i < PlusIndex ? Current : null);
         base.OnMouseClick(e);
     }
 
@@ -727,26 +735,25 @@ sealed class SwatchRow : Control, Ui.ISelfSized
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent?.BackColor ?? Ui.Panel);
-        bool matched = false;
-        for (int i = 0; i <= Colours.Length; i++)
+        int plus = PlusIndex;
+        for (int i = 0; i <= plus; i++)
         {
             var r = Dot(i);
-            if (i < Colours.Length)
+            if (i < plus)
             {
-                var c = ColorTranslator.FromHtml(Colours[i]);
+                // a palette dot, or the current colour's own dot
+                var c = i < Colours.Length ? ColorTranslator.FromHtml(Colours[i]) : Current;
                 bool on = c.ToArgb() == Current.ToArgb();
-                matched |= on;
                 using (var b = new SolidBrush(c)) g.FillEllipse(b, r);
                 using var pen = new Pen(on ? Ui.Fg : i == hover ? Ui.Muted : Ui.Line, Ui.S(on ? 2.5f : 1f));
                 g.DrawEllipse(pen, on ? Rectangle.Inflate(r, Ui.S(2), Ui.S(2)) : r);
             }
             else
             {
-                // "+": any colour; shows the current one when it isn't one of the dots
-                if (!matched) using (var b = new SolidBrush(Current)) g.FillEllipse(b, r);
-                using var pen = new Pen(!matched ? Ui.Fg : i == hover ? Ui.Muted : Ui.Line, Ui.S(!matched ? 2.5f : 1f));
-                g.DrawEllipse(pen, !matched ? Rectangle.Inflate(r, Ui.S(2), Ui.S(2)) : r);
-                if (matched) TextRenderer.DrawText(g, "+", Font, r, Ui.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                // "+": any colour - always shown as a "+"
+                using var pen = new Pen(i == hover ? Ui.Muted : Ui.Line, Ui.S(1f));
+                g.DrawEllipse(pen, r);
+                TextRenderer.DrawText(g, "+", Font, r, Ui.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
         }
     }
