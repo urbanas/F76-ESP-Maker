@@ -1135,8 +1135,14 @@ public sealed partial class MainForm : Form
             // things the game never places in the world (only crafted or looted, like Fish Bits) never show their
             // model there - a dropped item becomes a loot bag - so they can't be highlighted: leave them out.
             // Not event things: the event scripts spawn those (Slasher radio, gravestones) so they show 0 placed spots
+            // Not plants built in a CAMP either (Pot o' Crystalcup...): no world spots, but players place them - a
+            // harvestable (FLOR) that a workshop recipe makes
+            var floraIds = index.Records.Where(r => r.Type == "FLOR" && r.Model.Length > 0).ToDictionary(r => r.FormId, r => r.Model);
+            var builtPlants = index.Records.Where(r => r.Type == "COBJ" && floraIds.ContainsKey(r.Product))
+                                   .Select(r => Catalog.NormalizeModel(floraIds[r.Product])).ToHashSet(StringComparer.OrdinalIgnoreCase);
             int dropped = 0;
-            foreach (var c in cats.Where(c => c.Section is "ITEMS" or "JUNK")) dropped += c.Entries.RemoveAll(e => e.Spots == 0);
+            foreach (var c in cats.Where(c => c.Section is "ITEMS" or "JUNK"))
+                dropped += c.Entries.RemoveAll(e => e.Spots == 0 && !e.Models.Any(builtPlants.Contains));
             cats.RemoveAll(c => c.Entries.Count == 0);
             if (dropped > 0) Log(Tf("{0:N0} things the game never places in the world (only crafted or looted) are left out - they can't be highlighted.", dropped));
             var kept = cats.SelectMany(c => c.Entries).ToHashSet();
@@ -5168,6 +5174,10 @@ public sealed partial class MainForm : Form
             var pie = list.Items.Cast<ListViewItem>().Select(li => li.Tag).OfType<Entry>().ToList();
             Check(pie.Any(x => x.Category == Catalog.CampItemsName) &&pie.All(x => x.ItemNames.Append(x.Name).Any(n => n.Contains("Pumpkin Pie Stand", StringComparison.OrdinalIgnoreCase))),
                   $"search: words in one name, Pumpkin Pie Stand in CAMP items ({cats.First(x => x.Name == Catalog.CampItemsName).Entries.Count} entries; {string.Join(", ", pie.Select(x => x.Category).Distinct())})");
+            search.Text = "pot o' crystalcup"; FillList();
+            var pot = list.Items.Cast<ListViewItem>().Select(li => li.Tag).OfType<Entry>().ToList();
+            Check(pot.Any(x => x.Category == "Plants (Common)" && x.Name == "Pot o' Crystalcup"),
+                  $"search: CAMP-built plant (no world spots) kept, Pot o' Crystalcup in {string.Join(", ", pot.Select(x => x.Category + ":" + x.Name))}");
             search.Text = "berry"; FillList();
             int berryAll = list.Items.Cast<ListViewItem>().Count(li => li.Tag is Entry);
             Check(catHits.Any(h => h.Cat.Name == "Plants (all)") && catHits.Count > 1,

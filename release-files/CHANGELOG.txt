@@ -1,6 +1,12 @@
 ESP Maker - changes
 ===================
 
+2.13.1
+Fixed
+- Plants built in a CAMP (Pot o' Crystalcup, Pot o' Radlily, Pot o' Carnal Weeper) were missing
+  from the lists, because the game places none of them in the world. They are now in Plants
+  (Common) and Plants (all).
+
 2.13
 New
 - Change the look of a whole section or of all your picks at once: click a section in the tree
