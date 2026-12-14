@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": 36,
+  "version": 37,
   "minApp": "2.5",
   "latestApp": "2.13.3",
   "updated": "2026-12-14",
   "changes": [
-    { "version": 0, "text": [ "ESP Maker 2.13.3 is out: File > Copy the selected item list - everything you selected as text, with every item that lights up with each entry" ] },
+    { "version": 37, "text": [ "ESP Maker 2.13.3 is out: File > Copy the selected item list - everything you selected as text, with every item that lights up with each entry" ] },
     { "version": 36, "text": [ "ESP Maker 2.13.2 is out: the + in the colour row (pick any colour) always shows now" ] },
     { "version": 35, "text": [ "ESP Maker 2.13.1 is out: plants built in CAMPs (Pot o' Crystalcup, Pot o' Radlily, Pot o' Carnal Weeper) are now in Plants (Common) and Plants (all)" ] },
     { "version": 34, "text": [ "ESP Maker 2.13 is out: change the look of a whole section or all your picks at once (e.g. X-ray off everywhere), new Plants (Common) category, plants found by what they give (Kaleidopore Flower)" ] },
