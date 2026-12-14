@@ -1461,5 +1461,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Всё в разделе «{0}». Панель оформления меняет все его категории сразу; выберите одну, чтобы задать только её.",
 "harvest gives: ": "урожай даёт: ",
 "Plants (Common)": "Растения (обычные)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения для сбора, которые не дают флюс: ягоды, цветы, грибы, культуры... Флюсовые растения — в «Облучённая флора» и «Флюсовые растения вне зон взрыва»; месторождения, жилы и другие ресурсы остаются в Plants (all). Те же записи, что и в Plants (all) — выбор здесь выбирает их и там."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения для сбора, которые не дают флюс: ягоды, цветы, грибы, культуры... Флюсовые растения — в «Облучённая флора» и «Флюсовые растения вне зон взрыва»; месторождения, жилы и другие ресурсы остаются в Plants (all). Те же записи, что и в Plants (all) — выбор здесь выбирает их и там.",
+"Copy the selected item list": "Копировать список выбранных предметов",
+"Save the selected item list...": "Сохранить список выбранных предметов...",
+"(some parts off)": "(некоторые части выключены)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: выбрано {1}, названий предметов: {2}",
+"Nothing is selected yet.": "Пока ничего не выбрано.",
+"The selected item list is copied - paste it anywhere.": "Список выбранных предметов скопирован — вставьте его куда угодно.",
+"Item list saved: {0}": "Список предметов сохранён: {0}"
 }

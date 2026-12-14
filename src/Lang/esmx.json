@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Todo lo de {0}. El panel de estilo cambia todas sus categorías a la vez; elige una para fijar solo esa.",
 "harvest gives: ": "la cosecha da: ",
 "Plants (Common)": "Plantas (comunes)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas cosechables que no dan flux: bayas, flores, hongos, cultivos... Las plantas de flux están en Flora nuclear y en Plantas de flux fuera de zonas de explosión; los depósitos de minerales, vetas y otros recursos siguen en Plants (all). Las mismas entradas que en Plants (all) - seleccionar una aquí la selecciona también allí."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas cosechables que no dan flux: bayas, flores, hongos, cultivos... Las plantas de flux están en Flora nuclear y en Plantas de flux fuera de zonas de explosión; los depósitos de minerales, vetas y otros recursos siguen en Plants (all). Las mismas entradas que en Plants (all) - seleccionar una aquí la selecciona también allí.",
+"Copy the selected item list": "Copiar la lista de objetos seleccionados",
+"Save the selected item list...": "Guardar la lista de objetos seleccionados...",
+"(some parts off)": "(algunas partes desactivadas)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1} seleccionados, {2} nombres de objetos",
+"Nothing is selected yet.": "Todavía no hay nada seleccionado.",
+"The selected item list is copied - paste it anywhere.": "Lista de objetos seleccionados copiada: pégala donde quieras.",
+"Item list saved: {0}": "Lista de objetos guardada: {0}"
 }

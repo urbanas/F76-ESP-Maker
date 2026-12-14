@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Tutto in {0}. Il pannello dello stile cambia tutte le sue categorie in una volta; scegline una per impostare solo quella.",
 "harvest gives: ": "il raccolto dà: ",
 "Plants (Common)": "Piante (comuni)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante raccoglibili che non danno flux: bacche, fiori, funghi, colture... Le piante di flux sono in Flora irradiata e Piante di flux fuori dalle zone di esplosione; giacimenti, vene e altre risorse restano in Plants (all). Le stesse voci di Plants (all) - selezionarne una qui la seleziona anche lì."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante raccoglibili che non danno flux: bacche, fiori, funghi, colture... Le piante di flux sono in Flora irradiata e Piante di flux fuori dalle zone di esplosione; giacimenti, vene e altre risorse restano in Plants (all). Le stesse voci di Plants (all) - selezionarne una qui la seleziona anche lì.",
+"Copy the selected item list": "Copia l'elenco degli oggetti selezionati",
+"Save the selected item list...": "Salva l'elenco degli oggetti selezionati...",
+"(some parts off)": "(alcune parti disattivate)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1} selezionati, {2} nomi di oggetti",
+"Nothing is selected yet.": "Non è ancora selezionato nulla.",
+"The selected item list is copied - paste it anywhere.": "Elenco degli oggetti selezionati copiato: incollalo dove vuoi.",
+"Item list saved: {0}": "Elenco oggetti salvato: {0}"
 }

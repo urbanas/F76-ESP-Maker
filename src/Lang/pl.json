@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Wszystko w {0}. Panel wyglądu zmienia wszystkie kategorie naraz; wybierz jedną, aby ustawić tylko ją.",
 "harvest gives: ": "zbiór daje: ",
 "Plants (Common)": "Rośliny (zwykłe)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny do zbierania, które nie dają fluxu: jagody, kwiaty, grzyby, uprawy... Rośliny fluxowe są w Napromieniowana flora i Rośliny fluxowe poza strefami wybuchu; złoża, żyły i inne surowce zostają w Plants (all). Te same pozycje co w Plants (all) - wybranie jednej tutaj wybiera ją też tam."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny do zbierania, które nie dają fluxu: jagody, kwiaty, grzyby, uprawy... Rośliny fluxowe są w Napromieniowana flora i Rośliny fluxowe poza strefami wybuchu; złoża, żyły i inne surowce zostają w Plants (all). Te same pozycje co w Plants (all) - wybranie jednej tutaj wybiera ją też tam.",
+"Copy the selected item list": "Kopiuj listę wybranych przedmiotów",
+"Save the selected item list...": "Zapisz listę wybranych przedmiotów...",
+"(some parts off)": "(niektóre części wyłączone)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: wybrano {1}, nazw przedmiotów: {2}",
+"Nothing is selected yet.": "Nic jeszcze nie wybrano.",
+"The selected item list is copied - paste it anywhere.": "Lista wybranych przedmiotów skopiowana – wklej ją, gdzie chcesz.",
+"Item list saved: {0}": "Zapisano listę przedmiotów: {0}"
 }

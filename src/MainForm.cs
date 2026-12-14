@@ -706,6 +706,9 @@ public sealed partial class MainForm : Form
                 Item(Tr("Open project..."), LoadSetup, Tr("Ctrl+O")),
                 Item(Tr("Save project..."), SaveSetup, Tr("Ctrl+S")),
                 new ToolStripSeparator(),
+                Item(Tr("Copy the selected item list"), CopyItemList),
+                Item(Tr("Save the selected item list..."), SaveItemList),
+                new ToolStripSeparator(),
                 Item(Tr("Import .ba2..."), ImportBa2),
                 Item(Tr("Build && save"), BuildSave, Tr("Ctrl+B")),
                 new ToolStripSeparator(),
@@ -3280,6 +3283,55 @@ public sealed partial class MainForm : Form
         Log(Tf("Project saved: {0}", dlg.FileName));
     }
 
+    /// <summary>What is selected as plain text, by category: each entry, and under it every game item that lights up with it
+    /// (the names of all records using its models - several items often share one model). For people's own lists and
+    /// notes (Nexus request 2026-12-14: names for an item-sorting strings setup).</summary>
+    string ItemListText()
+    {
+        var sb = new System.Text.StringBuilder();
+        int entries = 0;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // the same thing listed in two categories (Plants (all) and Plants (Common), junk under each component): once is enough
+        var listed = new HashSet<string>();
+        string Key(Entry e) => e.Name + "|" + string.Join("|", e.Models.OrderBy(m => m, StringComparer.OrdinalIgnoreCase));
+        foreach (var c in cats.Where(c => !c.Groups))
+        {
+            var ticked = c.Entries.Where(e => e.Group == null && !e.JunkCopy && project.Selected.Contains(e.Id) && listed.Add(Key(e)))
+                .OrderBy(e => e.Shown, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (ticked.Count == 0) continue;
+            sb.AppendLine().AppendLine("== " + c.Shown + " ==");
+            foreach (var e in ticked)
+            {
+                entries++;
+                bool part = project.OffParts.TryGetValue(e.Id, out var off) && off.Count > 0;
+                sb.AppendLine(e.Shown + (part ? "  " + Tr("(some parts off)") : ""));
+                var items = e.ItemNames.Select(Loc.Name).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                names.UnionWith(items.Count > 0 ? items : new() { e.Shown });
+                // the entry's own name is on its line already ("Aster (plant)" is the item Aster)
+                foreach (var n in items.Where(n => !n.Equals(e.Shown, StringComparison.OrdinalIgnoreCase) && !n.Equals(Loc.Name(e.Name), StringComparison.OrdinalIgnoreCase)).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase))
+                    sb.AppendLine("    " + n);
+            }
+        }
+        return Tf("ESP Maker - {0}: {1} selected, {2} item names", project.ModName, entries, names.Count) + Environment.NewLine + sb;
+    }
+
+    void CopyItemList()
+    {
+        if (project.Selected.Count == 0) { Box(Tr("Nothing is selected yet."), Text); return; }
+        Clipboard.SetText(ItemListText());
+        Log(Tr("The selected item list is copied - paste it anywhere."));
+    }
+
+    void SaveItemList()
+    {
+        if (project.Selected.Count == 0) { Box(Tr("Nothing is selected yet."), Text); return; }
+        using var dlg = new SaveFileDialog { Filter = "Text|*.txt", FileName = ArchiveName(project.ModName)[..^4] + " items.txt", InitialDirectory = StartIn(settings.ProjectFolder) };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        RememberFolder(dlg.FileName, f => settings.ProjectFolder = f);
+        File.WriteAllText(dlg.FileName, ItemListText(), new System.Text.UTF8Encoding(true)); // with a BOM: Notepad shows CJK names right
+        Log(Tf("Item list saved: {0}", dlg.FileName));
+    }
+
     void LoadSetup()
     {
         using var dlg = new OpenFileDialog { Filter = "ESP Maker project|*.itemfinder.json;*.json", InitialDirectory = StartIn(settings.ProjectFolder) };
@@ -5164,6 +5216,14 @@ public sealed partial class MainForm : Form
             Check(list.Items.Cast<ListViewItem>().All(li => li.Tag != firstPick), "after another category: gone from Your picks");
             TickWithTwins(firstPick, true);
             if (viewBefore != null) SelectNode(viewBefore);
+
+            // the selected item list (File menu): each ticked entry under its category, junk copies once
+            var listText = ItemListText();
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(logPath) ?? ".", "uitest-itemlist.txt"), listText);
+            var copyJunk = cats.SelectMany(x => x.Entries).FirstOrDefault(x => x.JunkCopy && project.Selected.Contains(x.Id));
+            Check(listText.Contains("== " + cats.First(x => x.Name == firstPick.Category).Shown + " ==") && listText.Contains(Environment.NewLine + firstPick.Shown)
+                  && (copyJunk == null || !listText.Contains("== " + cats.First(x => x.Name == copyJunk.Category).Shown + " ==" + Environment.NewLine + copyJunk.Shown + Environment.NewLine)),
+                  $"item list: {listText.Split('\n').Length} lines, {firstPick.Shown} under its category");
 
             log.Add("search and views");
             search.Text = "deathclaw"; FillList();

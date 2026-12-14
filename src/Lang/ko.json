@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "{0}의 모든 것. 모양 패널에서 모든 카테고리를 한 번에 바꿉니다. 하나만 정하려면 그 카테고리를 고르세요.",
 "harvest gives: ": "수확물: ",
 "Plants (Common)": "식물 (일반)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "플럭스를 주지 않는 수확 가능한 식물: 베리, 꽃, 버섯, 작물... 플럭스 식물은 핵 오염 식물과 폭발 지역 밖 플럭스 식물에 있고, 광상, 광맥 등 자원은 Plants (all)에 남습니다. Plants (all)와 같은 항목입니다 - 여기서 선택하면 거기서도 선택됩니다."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "플럭스를 주지 않는 수확 가능한 식물: 베리, 꽃, 버섯, 작물... 플럭스 식물은 핵 오염 식물과 폭발 지역 밖 플럭스 식물에 있고, 광상, 광맥 등 자원은 Plants (all)에 남습니다. Plants (all)와 같은 항목입니다 - 여기서 선택하면 거기서도 선택됩니다.",
+"Copy the selected item list": "선택한 아이템 목록 복사",
+"Save the selected item list...": "선택한 아이템 목록 저장...",
+"(some parts off)": "(일부 부품 꺼짐)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1}개 선택, 아이템 이름 {2}개",
+"Nothing is selected yet.": "아직 선택된 것이 없습니다.",
+"The selected item list is copied - paste it anywhere.": "선택한 아이템 목록을 복사했습니다. 원하는 곳에 붙여 넣으세요.",
+"Item list saved: {0}": "아이템 목록 저장됨: {0}"
 }

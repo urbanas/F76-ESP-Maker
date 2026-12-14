@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Tudo em {0}. O painel de visual muda todas as categorias de uma vez; escolha uma para definir só ela.",
 "harvest gives: ": "a colheita dá: ",
 "Plants (Common)": "Plantas (comuns)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas colhíveis que não dão flux: frutas silvestres, flores, fungos, cultivos... As plantas de flux estão em Flora nuclear e Plantas de flux fora das zonas de explosão; depósitos de minério, veios e outros recursos ficam em Plants (all). As mesmas entradas de Plants (all) - selecionar uma aqui seleciona lá também."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas colhíveis que não dão flux: frutas silvestres, flores, fungos, cultivos... As plantas de flux estão em Flora nuclear e Plantas de flux fora das zonas de explosão; depósitos de minério, veios e outros recursos ficam em Plants (all). As mesmas entradas de Plants (all) - selecionar uma aqui seleciona lá também.",
+"Copy the selected item list": "Copiar a lista de itens selecionados",
+"Save the selected item list...": "Salvar a lista de itens selecionados...",
+"(some parts off)": "(algumas partes desligadas)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1} selecionados, {2} nomes de itens",
+"Nothing is selected yet.": "Nada selecionado ainda.",
+"The selected item list is copied - paste it anywhere.": "Lista de itens selecionados copiada: cole onde quiser.",
+"Item list saved: {0}": "Lista de itens salva: {0}"
 }

@@ -1458,5 +1458,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "{0} のすべて。見た目パネルですべてのカテゴリーを一度に変えられます。1つだけ設定するにはカテゴリーを選んでください。",
 "harvest gives: ": "収穫で得られるもの: ",
 "Plants (Common)": "植物（一般）",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "フラックスを落とさない収穫できる植物：ベリー、花、キノコ、作物など。フラックス植物は「被爆した植物」と「爆心地外のフラックス植物」にあります。鉱床、鉱脈などの資源は Plants (all) に残ります。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "フラックスを落とさない収穫できる植物：ベリー、花、キノコ、作物など。フラックス植物は「被爆した植物」と「爆心地外のフラックス植物」にあります。鉱床、鉱脈などの資源は Plants (all) に残ります。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。",
+"Copy the selected item list": "選択したアイテムの一覧をコピー",
+"Save the selected item list...": "選択したアイテムの一覧を保存...",
+"(some parts off)": "(一部のパーツはオフ)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1} 件選択、アイテム名 {2} 件",
+"Nothing is selected yet.": "まだ何も選択されていません。",
+"The selected item list is copied - paste it anywhere.": "選択したアイテムの一覧をコピーしました。好きな場所に貼り付けてください。",
+"Item list saved: {0}": "アイテム一覧を保存しました: {0}"
 }

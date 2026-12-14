@@ -1,6 +1,11 @@
 ESP Maker - changes
 ===================
 
+2.13.3
+New
+- File > Copy the selected item list (to the clipboard) and Save the selected item list... (a .txt file):
+  everything you selected as plain text, by category, with every game item that lights up with each entry.
+
 2.13.2
 Fixed
 - The colour row hid the "+" (pick any colour) when the current colour was not one of the dots,

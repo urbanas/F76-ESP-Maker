@@ -1460,5 +1460,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Tout ce qui est dans {0}. Le panneau de style change toutes ses catégories à la fois ; choisissez-en une pour ne régler que celle-là.",
 "harvest gives: ": "la récolte donne : ",
 "Plants (Common)": "Plantes (courantes)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes récoltables qui ne donnent pas de flux : baies, fleurs, champignons, cultures... Les plantes à flux sont dans Flore irradiée et Plantes à flux hors des zones d'explosion ; les gisements de minerai, filons et autres ressources restent dans Plants (all). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes récoltables qui ne donnent pas de flux : baies, fleurs, champignons, cultures... Les plantes à flux sont dans Flore irradiée et Plantes à flux hors des zones d'explosion ; les gisements de minerai, filons et autres ressources restent dans Plants (all). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas.",
+"Copy the selected item list": "Copier la liste des objets sélectionnés",
+"Save the selected item list...": "Enregistrer la liste des objets sélectionnés...",
+"(some parts off)": "(certaines parties désactivées)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0} : {1} sélectionnés, {2} noms d'objets",
+"Nothing is selected yet.": "Rien n'est encore sélectionné.",
+"The selected item list is copied - paste it anywhere.": "La liste des objets sélectionnés est copiée : collez-la où vous voulez.",
+"Item list saved: {0}": "Liste d'objets enregistrée : {0}"
 }

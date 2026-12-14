@@ -1459,5 +1459,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "{0} 中的所有內容。外觀面板會一次變更其所有分類；選擇其中一個只設定該分類。",
 "harvest gives: ": "收穫得到： ",
 "Plants (Common)": "植物（普通）",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "不產出通量的可收穫植物：漿果、花、真菌、作物……通量植物在「核爆植物」和「爆炸區外的通量植物」中；礦藏、礦脈等資源留在 Plants (all)。與 Plants (all) 中的條目相同——在這裡選擇也會在那裡選中。"
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "不產出通量的可收穫植物：漿果、花、真菌、作物……通量植物在「核爆植物」和「爆炸區外的通量植物」中；礦藏、礦脈等資源留在 Plants (all)。與 Plants (all) 中的條目相同——在這裡選擇也會在那裡選中。",
+"Copy the selected item list": "複製所選物品清單",
+"Save the selected item list...": "儲存所選物品清單...",
+"(some parts off)": "（部分部件已關閉）",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}：已選 {1} 項，物品名稱 {2} 個",
+"Nothing is selected yet.": "尚未選擇任何內容。",
+"The selected item list is copied - paste it anywhere.": "已複製所選物品清單，可貼到任意位置。",
+"Item list saved: {0}": "物品清單已儲存：{0}"
 }

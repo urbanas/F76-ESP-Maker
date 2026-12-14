@@ -1459,5 +1459,12 @@
 "Everything in {0}. The look panel changes all its categories at once; pick one of them to set just that one.": "Alles in {0}. Das Look-Feld ändert alle Kategorien auf einmal; wähle eine davon, um nur diese festzulegen.",
 "harvest gives: ": "Ernte gibt: ",
 "Plants (Common)": "Pflanzen (gewöhnlich)",
-"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Erntbare Pflanzen, die keinen Flux geben: Beeren, Blumen, Pilze, Feldfrüchte... Flux-Pflanzen stehen in Verstrahlte Flora und Flux-Pflanzen außerhalb von Explosionszonen; Erzvorkommen, Adern und andere Rohstoffe bleiben in Plants (all). Dieselben Einträge wie in Plants (all) - wer einen hier auswählt, wählt ihn dort mit aus."
+"Harvestable plants that don't give flux: berries, flowers, fungi, crops... Flux plants are in Nuked flora and Flux plants outside blast zones; mineral deposits, veins and other resources stay in Plants (all). The same entries as in Plants (all) - selecting one here selects it there too.": "Erntbare Pflanzen, die keinen Flux geben: Beeren, Blumen, Pilze, Feldfrüchte... Flux-Pflanzen stehen in Verstrahlte Flora und Flux-Pflanzen außerhalb von Explosionszonen; Erzvorkommen, Adern und andere Rohstoffe bleiben in Plants (all). Dieselben Einträge wie in Plants (all) - wer einen hier auswählt, wählt ihn dort mit aus.",
+"Copy the selected item list": "Liste der ausgewählten Gegenstände kopieren",
+"Save the selected item list...": "Liste der ausgewählten Gegenstände speichern ...",
+"(some parts off)": "(einige Teile aus)",
+"ESP Maker - {0}: {1} selected, {2} item names": "ESP Maker - {0}: {1} ausgewählt, {2} Gegenstandsnamen",
+"Nothing is selected yet.": "Noch nichts ausgewählt.",
+"The selected item list is copied - paste it anywhere.": "Die Liste der ausgewählten Gegenstände ist kopiert – füge sie beliebig ein.",
+"Item list saved: {0}": "Gegenstandsliste gespeichert: {0}"
 }
