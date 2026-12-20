@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 37,
+  "version": 38,
   "minApp": "2.5",
   "latestApp": "2.13.3",
-  "updated": "2026-12-14",
+  "updated": "2026-12-20",
   "changes": [
+    { "version": 38, "text": [ "Pick-up zone can now be turned on for Caps stashes and Ammo boxes (Loot spots & event objects)" ] },
     { "version": 37, "text": [ "ESP Maker 2.13.3 is out: File > Copy the selected item list - everything you selected as text, with every item that lights up with each entry" ] },
     { "version": 36, "text": [ "ESP Maker 2.13.2 is out: the + in the colour row (pick any colour) always shows now" ] },
     { "version": 35, "text": [ "ESP Maker 2.13.1 is out: plants built in CAMPs (Pot o' Crystalcup, Pot o' Radlily, Pot o' Carnal Weeper) are now in Plants (Common) and Plants (all)" ] },
@@ -1634,7 +1635,9 @@
       "event:campfire tales:camper's diary (journal)",
       "event:campfire tales:occult tomes",
       "event:campfire tales:astronomy books",
-      "event:campfire tales:camper's lunchbox"
+      "event:campfire tales:camper's lunchbox",
+      "spot:caps stashes",
+      "spot:ammo boxes"
     ],
     "block": []
   },
