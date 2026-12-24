@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 38,
+  "version": 39,
   "minApp": "2.5",
-  "latestApp": "2.13.3",
-  "updated": "2026-12-20",
+  "latestApp": "2.14",
+  "updated": "2026-12-24",
   "changes": [
+    { "version": 39, "text": [ "ESP Maker 2.14 is out: the Pip-Boy map gets its own name and Build map..., map and 3D view side by side in the look editor, a Show list on the Map page, xScal and its plugins in the mod manager" ] },
     { "version": 38, "text": [ "Pick-up zone can now be turned on for Caps stashes and Ammo boxes (Loot spots & event objects)" ] },
     { "version": 37, "text": [ "ESP Maker 2.13.3 is out: File > Copy the selected item list - everything you selected as text, with every item that lights up with each entry" ] },
     { "version": 36, "text": [ "ESP Maker 2.13.2 is out: the + in the colour row (pick any colour) always shows now" ] },
