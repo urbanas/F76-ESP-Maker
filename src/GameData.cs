@@ -16,6 +16,8 @@ public sealed class GameData
     public string DataFolder => Path.Combine(GameFolder, "Data");
 
     const string SteamExe = "Fallout76.exe", MicrosoftExe = "Project76_GamePass.exe";
+    /// <summary>The game's .exe (xScal's files go next to it).</summary>
+    public string ExeName => Microsoft ? MicrosoftExe : SteamExe;
     /// <summary>The Microsoft Store / Game Pass version (else Steam).</summary>
     public bool Microsoft => !File.Exists(Path.Combine(GameFolder, SteamExe)) && File.Exists(Path.Combine(GameFolder, MicrosoftExe));
     public string Edition => Microsoft ? Tr("Microsoft Store / Game Pass") : Tr("Steam");

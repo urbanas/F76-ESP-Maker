@@ -139,6 +139,11 @@ public sealed partial class MainForm : Form
 
     /// <summary>Every top node (Your picks, ITEMS, JUNK...); the tree shows one of them at a time, picked on the rail.</summary>
     readonly List<TreeNode> roots = new();
+    /// <summary>The category tree's column: hidden on the Map page (its "Show" list picks what is listed), the map
+    /// takes its room; <see cref="mainSplit"/> narrows to the rail meanwhile.</summary>
+    Panel? catBox;
+    SplitContainer? mainSplit;
+    int splitBeforeMap;
     TreeNode? shownRoot;
     /// <summary>The node last picked under each top node: the rail goes back there.</summary>
     readonly Dictionary<TreeNode, TreeNode> lastIn = new();
@@ -247,7 +252,7 @@ public sealed partial class MainForm : Form
         };
         catDesc.ForeColor = Ui.Muted;
         infoBox.Controls.Add(catDesc);
-        var catBox = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6, 8, 8, 8), BackColor = SystemColors.Window };
+        var catBox = this.catBox = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6, 8, 8, 8), BackColor = SystemColors.Window };
         catBox.Controls.Add(catTree);
         catBox.Controls.Add(infoBox);
         left.Controls.Add(catBox);
@@ -653,13 +658,14 @@ public sealed partial class MainForm : Form
         inspector.ResetClicked += ResetLook;
         inspector.MapClicked += () => ShowOnMap(inspPart is PartRow mp ? new List<Entry> { mp.Entry } : inspItems);
         inspector.MapAddClicked += LookMapAdd;
-        inspector.MapMenuClicked += b =>
+        inspector.MapMenuClicked += (b, at) =>
         {
             var items = inspPart is PartRow dp ? new List<Entry> { dp.Entry } : inspItems;
-            if (items.Count > 0) DotColourMenu(items, mapActions: true).Show(b, new Point(0, b.Height));
+            if (items.Count > 0) DotColourMenu(items, mapActions: true).Show(b, at);
         };
         inspector.MapMode = settings.LookMap;
         inspector.MapModeChanged += on => { settings.LookMap = on; settings.Save(); };
+        inspector.RandomSpawnsChanged += on => SetMapRandom(on);
         inspector.PreviewPicked += e => { if (game != null) inspector.View.Show(game, e, inspector.Editor.Value, project.KeepOtherMods); };
         // the 3D view: other selected items to compare, plain junk to scatter, the last build's look (A/B)
         ModelView.TickedItems = () => cats.SelectMany(c => c.Entries.Where(e => e.Group == null && !e.JunkCopy && e.Models.Count > 0 && IsTicked(e)).Select(e => (c, e)))
@@ -675,7 +681,7 @@ public sealed partial class MainForm : Form
         centre.Controls.Add(mapPage);
         BuildLookDock(centre);
         // the pop-up stays open while rows are clicked in the window: it shows the picked row's look (✕ / Esc close it)
-        var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
+        var split = mainSplit = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
         split.Panel1.Controls.Add(left);
         split.Panel2.Controls.Add(centre);
 
@@ -710,7 +716,7 @@ public sealed partial class MainForm : Form
                 Item(Tr("Save the selected item list..."), SaveItemList),
                 new ToolStripSeparator(),
                 Item(Tr("Import .ba2..."), ImportBa2),
-                Item(Tr("Build && save"), BuildSave, Tr("Ctrl+B")),
+                Item(Tr("Build && save"), () => BuildSave(), Tr("Ctrl+B")),
                 new ToolStripSeparator(),
                 Item(Tr("Open the output folder"), () => { Directory.CreateDirectory(OutputDir); Process.Start("explorer.exe", OutputDir); }),
                 Item(Tr("Uninstall from the game..."), Uninstall),
@@ -833,17 +839,9 @@ public sealed partial class MainForm : Form
             if (switchingRoot) return;
             if (e.Node != null && shownRoot != null) lastIn[shownRoot] = e.Node;
             categoryPicked();
-            // the Map page open: the category / section picked is what its list shows (user 2026-12-05)
-            if (mapShown && e.Node != null && mapScopeNode != e.Node) { mapScopeNode = e.Node; FillMap(); }
         };
         catTree.NodeMouseClick += (_, e) =>
         {
-            if (mapShown && e.Button == MouseButtons.Left)
-            {
-                if (e.Node.Tag is CatGroup) e.Node.Toggle();
-                if (mapScopeNode != e.Node) { mapScopeNode = e.Node; FillMap(); }
-                return;
-            }
             if (e.Node.Tag is CatGroup) { e.Node.Toggle(); return; }
             if (e.Button == MouseButtons.Left && e.Node.Tag is Category)
             {
@@ -1014,14 +1012,19 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>The ESP Maker mods in the game's load order (main .ba2 names), found by what's in them.</summary>
-    List<string> OwnMods() => (game?.OwnInstalled ?? new()).Where(n => !n.EndsWith(" - Textures.ba2", StringComparison.OrdinalIgnoreCase) && !n.EndsWith(" - Map.ba2", StringComparison.OrdinalIgnoreCase)).OrderBy(n => n).ToList();
+    List<string> OwnMods() => (game?.OwnInstalled ?? new()).Where(n => !n.EndsWith(" - Textures.ba2", StringComparison.OrdinalIgnoreCase) && !IsMapFile(n)).OrderBy(n => n).ToList();
 
-    /// <summary>A mod's files in Data: the .ba2 and its texture archive.</summary>
-    static List<string> ModFiles(string modName) => new() { ArchiveName(modName), Path.GetFileName(Builder.TextureArchive(ArchiveName(modName))), Path.GetFileName(Builder.MapArchive(ArchiveName(modName))) };
+    /// <summary>ESP Maker's Pip-Boy maps in the game ("&lt;map name&gt; - Map.ba2"): mods of their own, apart from the ESP mods.</summary>
+    List<string> OwnMaps() => (game?.OwnInstalled ?? new()).Where(IsMapFile).OrderBy(n => n).ToList();
+
+    static bool IsMapFile(string name) => name.EndsWith(Builder.MapSuffix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An ESP mod's files in Data: the .ba2 and its texture archive (its map is a mod of its own, with its own name).</summary>
+    static List<string> ModFiles(string modName) => new() { ArchiveName(modName), Path.GetFileName(Builder.TextureArchive(ArchiveName(modName))) };
 
     void ShowInstallState()
     {
-        var mods = OwnMods();
+        var mods = OwnMods().Concat(OwnMaps()).ToList();
         installState.Text = mods.Count == 0 ? Tr("Select what you want to find, then click \"Build & save\".") : Tr("In the game: ") + string.Join(", ", mods);
         installState.ForeColor = mods.Count == 0 ? Color.DimGray : Color.SeaGreen;
         ShowModUpdateBadge();
@@ -1032,7 +1035,7 @@ public sealed partial class MainForm : Form
     {
         int n = 0;
         if (game != null)
-            try { n = ModUpdates.Updates(game.ModArchivesInData()).Count; } catch { }
+            try { n = ModUpdates.Updates(game.ModArchivesInData().Concat(Xscal.UpdateKeys(game))).Count; } catch { }
         modsButton.Set(Tr("Mod Manager"), n, false);
         modsButton.AccessibleDescription = n > 0 ? Tf("{0} mod update(s) on Nexus - open the mod manager", n) : null;
     }
@@ -1237,6 +1240,7 @@ public sealed partial class MainForm : Form
         if (game == null) return;
         List<string> loaded;
         try { loaded = game.ReadArchiveList(); } catch { return; }
+        loaded.AddRange(Xscal.UpdateKeys(game)); // xScal and its plugins aren't .ba2: not in the ini's list
         var ids = ModUpdates.Linked(loaded);
         if (ids.Count == 0) return;
         var error = await ModUpdates.Check(ids, false);
@@ -1425,10 +1429,10 @@ public sealed partial class MainForm : Form
             b.Click += (_, _) =>
             {
                 var r = (TreeNode)b.Tag!;
-                // back to what was picked there last; a section first time: its first category
-                // (the Map page stays open: its list then shows that category)
-                SelectNode(lastIn.GetValueOrDefault(r) ?? (r.Tag is Picks || r.Nodes.Count == 0 ? r : FirstCat(r)), keepMap: mapShown);
-                if (mapShown && catTree.SelectedNode is TreeNode sel && mapScopeNode != sel) { mapScopeNode = sel; FillMap(); }
+                // back to what was picked there last; a section first time: its first category. On the Map page too: a
+                // section click always goes back to making the mod (user 2026-12-24: the map stayed, and Map had to be
+                // clicked again; the Map page's own "Show" list picks what its list shows)
+                SelectNode(lastIn.GetValueOrDefault(r) ?? (r.Tag is Picks || r.Nodes.Count == 0 ? r : FirstCat(r)));
             };
             rail.Controls.Add(b);
         }
@@ -1446,8 +1450,8 @@ public sealed partial class MainForm : Form
             string name = root.Tag is Picks ? Tr("Picks") : root.Tag as string == Catalog.AllSection ? Tr("Other") : Title((string)root.Tag!);
             // the same counts as Your picks' parts (shared models count in each section they're in): they add up to Picks
             int n = root.Tag is Picks ? ticked.Count : TickedInSection((string)root.Tag!).Count;
-            // on the Map page too: there it says which section the map list shows
-            b.Set(name, n, root == shownRoot);
+            // on the Map page only Map is lit (a section click leaves the map; its "Show" list says what is listed)
+            b.Set(name, n, root == shownRoot && !mapShown);
         }
         mapButton.Set(Tr("Map"), MapCount(), mapShown); // a badge: how many items are on your map
         UpdateTray(ticked);
@@ -1500,8 +1504,10 @@ public sealed partial class MainForm : Form
         mapTree.AfterCollapse += (_, e) => { if (!filling && e.Node?.Tag is string k) mapOpen.Remove(k); };
         mapSearch.PlaceholderText = Tr("Search (also items you didn't pick)");
         mapSearch.TextChanged += (_, _) => FillMapTree();
-        mapScope.Font = new Font(Font, FontStyle.Bold);
-        mapScope.LinkClicked += (_, _) => { mapScopeNode = null; FillMap(); };
+        // what the list shows: a list of its own (user 2026-12-24, option A of tools/mockups/map-page-leave - the rail's
+        // sections chose it before, so a click there kept you on the map)
+        mapScope.Click += (_, _) => MapScopeMenu().Show(mapScope, new Point(0, mapScope.Height));
+        mapTip.SetToolTip(mapScope, Tr("What the list shows: your picks, or any section or category - to put items you didn't pick on the map"));
         // the names are only here: the game's own map has its own (user 2026-12-07: say they won't be in the game)
         var names = new CheckBox { Text = Tr("Place names (not on the game map)"), Checked = true, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
         mapTip.SetToolTip(names, Tr("Only here, to find your way: the Pip-Boy map in your mod has no place names written on it."));
@@ -1512,22 +1518,20 @@ public sealed partial class MainForm : Form
         // random spawn spots (rings) on / off - for the built Pip-Boy map too, saved with the setup (user 2026-12-07)
         var random = new CheckBox { Text = Tr("Random spawns"), Checked = !project.MapNoRandom, AutoSize = true, Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) };
         mapTip.SetToolTip(random, Tr("Ring = random spawn: often something else there") + ". " + Tr("Untick to show only the spots where the item always is - on the built Pip-Boy map too."));
-        random.CheckedChanged += (_, _) =>
-        {
-            if (project.MapNoRandom == !random.Checked) return;
-            project.MapNoRandom = !random.Checked;
-            Save();
-            if (worldSpots == null) return;
-            if (mapShown) FillMap();
-            if (inspItems.Count > 0) UpdateLookMap(inspItems);
-        };
+        random.CheckedChanged += (_, _) => SetMapRandom(random.Checked);
         mapRandomBox = random;
         var toggles = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
         toggles.Controls.Add(names);
         toggles.Controls.Add(random);
         toggles.Controls.Add(legend);
+        // the map built on its own, under its own name (user 2026-12-24: the map is a mod of its own, not a part of the ESP mod)
+        var buildMap = new Button { Text = Tr("Build map..."), AutoSize = true, Margin = new Padding(0, Ui.S(8), 0, Ui.S(2)) };
+        mapTip.SetToolTip(buildMap, Tr("Builds only the Pip-Boy map, under its own name - the ESP mod stays as it is."));
+        buildMap.Click += (_, _) => BuildSave(mapOnly: true);
+        toggles.SetFlowBreak(legend, true);
+        toggles.Controls.Add(buildMap);
         var hint = new Label { Dock = DockStyle.Bottom, Height = Ui.S(84), ForeColor = Ui.Muted,
-                               Text = Tr("Tick what to show - the Pip-Boy map in your mod marks the same. Pick a category on the left to add items you didn't pick (they go on the map without glowing). Wheel: zoom · drag: move · point at a mark to see what it is. Square = inside a building (marked at its entrance).") + " " + Tr("Ring = random spawn: often something else there") + "." };
+                               Text = Tr("Tick what to show - the Pip-Boy map in your mod marks the same. To add items you didn't pick (they go on the map without glowing), search for them or pick their category under Show. Wheel: zoom · drag: move · point at a mark to see what it is. Square = inside a building (marked at its entrance).") + " " + Tr("Ring = random spawn: often something else there") + "." };
         var side = new Panel { Dock = DockStyle.Left, Width = Ui.S(settings.MapListWidth > 0 ? settings.MapListWidth : 300), Padding = new Padding(Ui.S(8)), BackColor = SystemColors.Window };
         side.Controls.Add(mapTree);
         // a search left in the box: the list is cut down but the map still shows everything ticked (user 2026-12-06:
@@ -1539,6 +1543,7 @@ public sealed partial class MainForm : Form
         side.Controls.Add(mapSearch);
         side.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.S(4) });
         side.Controls.Add(mapScope);
+        side.Controls.Add(new Label { Text = Tr("Show"), Dock = DockStyle.Top, AutoSize = true, ForeColor = Ui.Muted, Padding = new Padding(0, 0, 0, Ui.S(2)) });
         side.Controls.Add(toggles);
         side.Controls.Add(hint);
         // the hint's height from its text (longer in German, Russian...)
@@ -1546,7 +1551,6 @@ public sealed partial class MainForm : Form
         {
             int w = side.ClientSize.Width - side.Padding.Horizontal;
             hint.Height = TextRenderer.MeasureText(hint.Text, hint.Font, new Size(w, 1000), TextFormatFlags.WordBreak).Height + Ui.S(6);
-            mapScope.MaximumSize = new Size(w, 0);
             mapFilterText.MaximumSize = new Size(Math.Max(100, w - 12), 0);
         };
         // the list is as wide as dragged (it was fixed and too narrow - user 2026-12-05)
@@ -1606,7 +1610,36 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>Over the map list: what it holds ("Your picks", or the category picked on the left - a link back).</summary>
-    readonly LinkLabel mapScope = new() { Dock = DockStyle.Top, AutoSize = true, LinkBehavior = LinkBehavior.HoverUnderline, Padding = new Padding(0, 0, 0, 2) };
+    /// <summary>"Show: Your picks and what else is on the map ▾": what the Map page's list holds.</summary>
+    readonly Button mapScope = new() { Dock = DockStyle.Top, AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft, Height = 30 };
+
+    /// <summary>The "Show" list's menu: your picks (all, or one section's), or all of a section or one category.</summary>
+    ContextMenuStrip MapScopeMenu()
+    {
+        var menu = new ContextMenuStrip();
+        ToolStripMenuItem Pick(string text, TreeNode? node) =>
+            new(text, null, (_, _) => { mapScopeNode = node; FillMap(); }) { Checked = mapScopeNode == node || node == null && mapScopeNode?.Tag as string == Picks };
+        menu.Items.Add(Pick(Tr("Your picks and what else is on the map"), null));
+        var picks = roots.FirstOrDefault(r => r.Tag as string == Picks);
+        if (picks != null && picks.Nodes.Count > 0)
+        {
+            var mine = new ToolStripMenuItem(Tr("Your picks"));
+            foreach (TreeNode n in picks.Nodes) mine.DropDownItems.Add(Pick(MapScopeName(n), n));
+            menu.Items.Add(mine);
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        foreach (var root in roots.Where(r => r.Tag as string != Picks))
+        {
+            var sec = new ToolStripMenuItem(MapScopeName(root));
+            sec.DropDownItems.Add(Pick(Tf("All of {0}", MapScopeName(root)), root));
+            sec.DropDownItems.Add(new ToolStripSeparator());
+            foreach (var n in CatNodes(root)) sec.DropDownItems.Add(Pick(MapScopeName(n), n));
+            if (sec.DropDownItems.OfType<ToolStripMenuItem>().Any(i => i.Checked)) sec.Checked = true;
+            menu.Items.Add(sec);
+        }
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        return menu;
+    }
     /// <summary>The category / section picked on the left while the map is open: the list shows all its items
     /// (picked or not). null = your picks (and what else is on the map).</summary>
     TreeNode? mapScopeNode;
@@ -1622,6 +1655,9 @@ public sealed partial class MainForm : Form
         bool turnOn = n.StateImageIndex != 1;
         foreach (var it in items) foreach (var e in it.Entries) if (turnOn) on.Add(e.Id); else on.Remove(e.Id);
         Save();
+        // the look panel's map says "On your map" / "+ Add to map" from the same ticks (user 2026-12-24: taken off
+        // here, it still said "On your map")
+        UpdateLookMap(inspPart is PartRow lp ? new List<Entry> { lp.Entry } : inspItems);
         foreach (var (it, layer) in mapLayers) layer.Visible = it.Shown(on);
         MapTreeStates();
         mapView.Invalidate();
@@ -1693,6 +1729,13 @@ public sealed partial class MainForm : Form
         if (game == null || index == null) return;
         if (!mapFocus && mapExtra.Count == 0 && !mapShown) mapView.FitTo(null); // the rail button: the whole map
         if (!mapShown) mapScopeNode = null; // opened: your picks first
+        if (!mapShown && mainSplit != null && catBox != null)
+        {
+            splitBeforeMap = mainSplit.SplitterDistance;
+            catBox.Visible = false;
+            mainSplit.IsSplitterFixed = true;
+            SetSplit(mainSplit, Math.Max(mainSplit.Panel1MinSize, catBox.Parent!.Width - catBox.Width));
+        }
         mapShown = true;
         listArea.Visible = false;
         // no look editor beside the map (nothing on the Map page has a look to edit - user 2026-12-05)
@@ -1709,6 +1752,15 @@ public sealed partial class MainForm : Form
         if (!mapShown) return;
         mapShown = false;
         mapExtra.Clear();
+        if (mainSplit != null && catBox != null)
+        {
+            catBox.Visible = true;
+            mainSplit.IsSplitterFixed = false;
+            SetSplit(mainSplit, splitBeforeMap);
+            // the tree was filled while hidden: from its top again, the picked row in view (it came back scrolled, its
+            // section's heading out of sight)
+            BeginInvoke(() => { if (catTree.Nodes.Count > 0) catTree.TopNode = catTree.Nodes[0]; catTree.SelectedNode?.EnsureVisible(); });
+        }
         mapPage.Visible = false;
         listArea.Visible = true;
         dockTab.Visible = true;
@@ -1774,32 +1826,53 @@ public sealed partial class MainForm : Form
                 mapView.Places.Add((new PointF(u * 4096, v * 4096), m.Name, m.Region));
             }
             if (said) Status("");
+            if (cats.Count > 0) mapButton.Set(Tr("Map"), MapCount(), mapShown); // the badge counts the map's rows now
             var run = worldWaiting.ToList();
             worldWaiting.Clear();
             foreach (var a in run) a();
         }));
     }
 
-    /// <summary>The look panel's map (its "3D | Map" switch): the shown items' spots, zoomed to them (at least a third
+    /// <summary>Random spawns on / off, from the Map page or the look panel's map (both show it): saved with the setup,
+    /// for the built Pip-Boy map too.</summary>
+    void SetMapRandom(bool on)
+    {
+        if (project.MapNoRandom == !on) return;
+        project.MapNoRandom = !on;
+        Save();
+        if (mapRandomBox != null && mapRandomBox.Checked != on) mapRandomBox.Checked = on;
+        if (worldSpots == null) return;
+        if (mapShown) FillMap();
+        if (inspItems.Count > 0) UpdateLookMap(inspItems);
+    }
+
+    /// <summary>The look panel's map (its card, or big in place of the 3D view): the shown items' spots, zoomed to them (at least a third
     /// of the map across), in their glow colours, drawn at the preview's size. Loads the world in the background the
     /// first time.</summary>
     void UpdateLookMap(List<Entry> items)
     {
-        inspector.SetMap(0, false, null);
-        if (index == null || items.Count == 0) return;
+        // (no map, or not yet: cleared here only - clearing first and then filling again refit the map, so Random spawns
+        // on / off lost the user's zoom, user 2026-12-24)
+        if (index == null || items.Count == 0) { inspector.SetMap(0, false, null); return; }
         if (worldSpots == null || paperSmall == null)
         {
+            inspector.SetMap(0, false, null);
             if (worldSpots == null) EnsureWorld(() => { if (inspItems.SequenceEqual(items) || inspPart?.Entry == items[0]) UpdateLookMap(items); });
             return;
         }
         // the same pins as the Map page (shapes, icons when zoomed in, hover names), on a zoomable copy of its map
         var layers = MapItem.Make(items.Take(20).SelectMany(Leaves), MapColour, MapPinsOf, MapIcon, IconPicked, MapRowPins, project.MapNoRandom).Where(i => i.Pins.Count > 0).Select(MapLayerOf).ToList();
         int count = layers.Sum(l => l.Pins.Count);
-        if (count == 0) { inspector.NoMap(); return; } // placed nowhere: 3D, and the switch with it
         bool on = items.All(e => project.MapShown.Contains(e.Id));
+        // only random spawns while "Random spawns" is off (bobbleheads...): the map stays, with a note and the switch on it
+        bool randomOnly = count == 0 && project.MapNoRandom && MapItem.Make(items.Take(20).SelectMany(Leaves), MapColour, MapPinsOf).Any(i => i.Pins.Count > 0);
+        if (count == 0 && !randomOnly) { inspector.NoMap(); return; } // placed nowhere: 3D only
         inspector.MapBox.Source = mapView;
-        inspector.MapBox.Hint = on ? Tr("Wheel: zoom · drag: move · double-click: the Map page") : Tr("Wheel: zoom · drag: move");
-        inspector.SetMap(count, on, layers, MapColour(items[0]), MapIcon(items[0]));
+        inspector.RandomSpawns = !project.MapNoRandom;
+        inspector.SetMap(count, on, layers, MapColour(items[0]), MapIcon(items[0]),
+                         randomOnly ? Tr("Only random spawns - tick Random spawns to see them.") : "",
+                         on ? Tr("Wheel: zoom · drag: move · double-click: the Map page") : Tr("Wheel: zoom · drag: move"),
+                         string.Join("|", items.Take(20).Select(e => e.Id)));
     }
 
     /// <summary>The items' pins on a piece of the paper map that holds them all, drawn at any size (the look panel's
@@ -1933,8 +2006,19 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>How many items are on your map (the Map page's ticks): the Map button's badge, the Build &amp; save note.</summary>
-    int MapCount() => cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).Select(e => e.Id).Distinct().Count()
-                      + (project.MapShown.Contains(WorldSpots.GenericId) ? 1 : 0);
+    /// <summary>How many rows are ticked on the Map page: the same item in several categories (Brain Fungus in Plants (all)
+    /// and Plants (Common)) and items with the same spots are one row there, so one here (user 2026-12-24: one row ticked,
+    /// the badge said 4). Before the world is loaded: by name.</summary>
+    int MapCount(HashSet<string>? shown = null)
+    {
+        shown ??= project.MapShown;
+        var on = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => e.Group == null && shown.Contains(e.Id)).DistinctBy(e => e.Id).ToList();
+        int generic = shown.Contains(WorldSpots.GenericId) ? 1 : 0;
+        if (worldSpots == null || index == null) return on.Select(e => e.Shown).Distinct(StringComparer.OrdinalIgnoreCase).Count() + generic;
+        // as MapItem.Make groups the rows: the same spots = one row; placed nowhere: one per name
+        return on.Select(e => MapPinsOf(e) is { Count: > 0 } p ? string.Join(";", p.Select(s => $"{s.X:0},{s.Y:0}").Order()) : "none:" + e.Shown.ToLowerInvariant())
+                 .Distinct().Count() + generic;
+    }
 
     /// <summary>The map's rows and pins from what is ticked now (each item in its glow colour; items with the same spots
     /// as one row). The first time the game's map picture and the world positions load in the background.</summary>
@@ -2002,10 +2086,10 @@ public sealed partial class MainForm : Form
             return byPin[(c.ToArgb(), icon)] = images.Count - 1;
         }
         bool allPicks = mapScopeNode == null || mapScopeNode.Tag as string == Picks;
-        mapScope.Text = allPicks ? Tr("Your picks and what else is on the map")
-                      : mapScopeNode!.Tag is string ps && ps.StartsWith(Picks + ":") ? Tf("Your picks: {0} (click for all picks)", MapScopeName(mapScopeNode))
-                      : Tf("All of {0} (click for your picks)", MapScopeName(mapScopeNode));
-        mapScope.LinkArea = allPicks ? new LinkArea(0, 0) : new LinkArea(0, mapScope.Text.Length);
+        mapScope.Text = (allPicks ? Tr("Your picks and what else is on the map")
+                      : mapScopeNode!.Tag is string ps && ps.StartsWith(Picks + ":") ? Tf("Your picks: {0}", MapScopeName(mapScopeNode))
+                      : mapScopeNode.Tag is Category ? MapScopeName(mapScopeNode)
+                      : Tf("All of {0}", MapScopeName(mapScopeNode))) + "  ▾";
         string q = mapSearch.Text.Trim();
         // the last search's extra rows go again (those switched on stay: they are on the map now)
         foreach (var old in mapSearchExtra.Where(i => !i.Shown(MapOn)).ToList())
@@ -2391,7 +2475,21 @@ public sealed partial class MainForm : Form
             if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(r))) { StartPosition = FormStartPosition.Manual; Bounds = r; }
         }
         if (settings.Maximized) WindowState = FormWindowState.Maximized;
-        split.SplitterDistance = Math.Clamp(Ui.S(settings.LeftWidth), Ui.S(300), Math.Max(Ui.S(300), split.Width - Ui.S(300)));
+        // started minimized: the split has next to no width yet, so its distance waits for the first real size
+        void Apply() => SetSplit(split, Math.Clamp(Ui.S(settings.LeftWidth), Ui.S(300), Math.Max(Ui.S(300), split.Width - Ui.S(300))));
+        if (split.Width >= Ui.S(600)) { Apply(); return; }
+        EventHandler? later = null;
+        later = (_, _) => { if (split.Width < Ui.S(600)) return; split.SizeChanged -= later; Apply(); };
+        split.SizeChanged += later;
+    }
+
+    /// <summary>Sets a splitter's distance clamped to what it allows now; skipped while it is too narrow (minimized),
+    /// where SplitterDistance would throw.</summary>
+    static void SetSplit(SplitContainer split, int value)
+    {
+        int max = split.Width - split.Panel2MinSize - split.SplitterWidth;
+        if (max < split.Panel1MinSize) return;
+        split.SplitterDistance = Math.Clamp(value, split.Panel1MinSize, max);
     }
 
     void RememberWindow(SplitContainer split)
@@ -2399,7 +2497,7 @@ public sealed partial class MainForm : Form
         var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         settings.Window = new[] { b.X, b.Y, b.Width, b.Height };
         settings.Maximized = WindowState == FormWindowState.Maximized;
-        settings.LeftWidth = Ui.U(split.SplitterDistance); // kept in 100 % pixels
+        settings.LeftWidth = Ui.U(mapShown ? splitBeforeMap : split.SplitterDistance); // kept in 100 % pixels (not the Map page's narrow one)
         settings.Save();
     }
 
@@ -3359,17 +3457,22 @@ public sealed partial class MainForm : Form
         if (game == null) return;
         using var dlg = new OpenFileDialog { Title = Tr("Import a mod"), Filter = "BA2 archive|*.ba2", InitialDirectory = game.DataFolder };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        await ImportBa2From(dlg.FileName);
+    }
+
+    internal async Task ImportBa2From(string file)
+    {
         ImportResult r;
         SetBusy(true);
-        Status(Tf("Reading {0}...", Path.GetFileName(dlg.FileName)));
+        Status(Tf("Reading {0}...", Path.GetFileName(file)));
         try
         {
             var c = cats;
-            r = await Task.Run(() => Importer.Read(dlg.FileName, c));
+            r = await Task.Run(() => Importer.Read(file, c));
         }
-        catch (Exception ex) { Status(""); Box(Tf("Can't import {0}: {1}", Path.GetFileName(dlg.FileName), ex.Message), Text); return; }
+        catch (Exception ex) { Status(""); Box(Tf("Can't import {0}: {1}", Path.GetFileName(file), ex.Message), Text); return; }
         finally { SetBusy(false); }
-        if (r.Project.Selected.Count == 0)
+        if (r.Project.Selected.Count == 0 && !(r.Kind == Importer.Exact && r.Project.MapShown.Count > 0)) // (a map built on its own: only map items)
         {
             Status("");
             foreach (var m in r.Unknown) Log(Tr("  not in the lists: ") + m);
@@ -3377,7 +3480,25 @@ public sealed partial class MainForm : Form
             return;
         }
         bool add = false;
-        if (project.Selected.Count > 0)
+        if (r.Source.EndsWith(Builder.MapSuffix, StringComparison.OrdinalIgnoreCase) && r.Kind == Importer.Exact)
+        {
+            // a Pip-Boy map: only what is on it joins your map - your glow selection stays (user 2026-12-24: importing
+            // a map asked about the 334 items the mod selects)
+            r.Project.Selected.Clear();
+            bool mine = project.Selected.Count > 0 || project.MapShown.Count > 0; // else (a fresh setup): the map's setup, names and all
+            if (mine && project.MapShown.Count > 0)
+            {
+                int pick = Choose(Tf("{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.", Path.GetFileName(r.Source), MapCount(r.Project.MapShown), MapCount()),
+                                  Tr("Replace my map"), Tr("Add to my map"));
+                if (pick < 0) return;
+                if (pick == 0) { project.MapShown.Clear(); project.MapName = r.Project.MapName; }
+            }
+            await UseImport(r, add: mine);
+            if (mapShown) FillMap();
+            Box(Tf("{0}: {1} item(s) on the map.", Path.GetFileName(r.Source), MapCount(r.Project.MapShown)), Text);
+            return;
+        }
+        if (project.Selected.Count > 0 || project.MapShown.Count > 0)
         {
             int answer = Choose(Tf("{0} selects {1} item(s). You have {2} selected now.", Path.GetFileName(r.Source), r.Project.Selected.Count, project.Selected.Count),
                                 Tr("Replace my selection"), Tr("Add to my selection"));
@@ -3392,7 +3513,9 @@ public sealed partial class MainForm : Form
     string ImportReport(ImportResult r)
     {
         var name = Path.GetFileName(r.Source);
-        if (r.Kind == Importer.Exact) return Tf("{0} is back as it was built: {1} item(s) selected.", name, r.Project.Selected.Count);
+        if (r.Kind == Importer.Exact)
+            return Tf("{0} is back as it was built: {1} item(s) selected.", name, r.Project.Selected.Count)
+                   + (r.Project.MapShown.Count > 0 ? "\n" + Tf("{0} item(s) on the map.", r.Project.MapShown.Count) : "");
         var text = Tf("{0} changes {1} model(s): {2} found, {3} item(s) selected.", name, r.Models, r.Models - r.Unknown.Count, r.Project.Selected.Count);
         text += r.Kind == Importer.OlderBuild
             ? Tr("\n\nThis build is from an older ESP Maker. Beam length and width start at the category's.")
@@ -3411,7 +3534,8 @@ public sealed partial class MainForm : Form
     {
         var before = project.ImportedFrom.ToList();
         if (add) AddProject(r.Project); else UseProject(r.Project);
-        Log(Tf("Imported {0} ({1}): {2} model(s), {3} item(s) selected.", Path.GetFileName(r.Source), Tr(r.Kind), r.Models, r.Project.Selected.Count));
+        if (r.Project.Selected.Count == 0 && r.Project.MapShown.Count > 0) Log(Tf("{0}: {1} item(s) on the map.", Path.GetFileName(r.Source), MapCount(r.Project.MapShown))); // a Pip-Boy map
+        else Log(Tf("Imported {0} ({1}): {2} model(s), {3} item(s) selected.", Path.GetFileName(r.Source), Tr(r.Kind), r.Models, r.Project.Selected.Count));
         foreach (var m in r.Unknown) Log(Tr("  not in the lists: ") + m);
         if (project.ImportedFrom.SequenceEqual(before) || game == null) return;
         var folder = game.GameFolder;
@@ -3439,6 +3563,15 @@ public sealed partial class MainForm : Form
                 }
                 if (p.PartLooks.GetValueOrDefault(e.Id) is { } parts) project.PartLooks[e.Id] = parts;
             }
+        // what it has on the map (a map built on its own has only that), with its dot colours and icons
+        foreach (var id in p.MapShown)
+        {
+            project.MapShown.Add(id);
+            if (p.MapColours.TryGetValue(id, out var colour)) project.MapColours[id] = colour;
+            if (p.MapIcons.TryGetValue(id, out var icon)) project.MapIcons[id] = icon;
+            if (!p.Selected.Contains(id) && p.Overrides.TryGetValue(id, out var look)) project.Overrides.TryAdd(id, look); // its dot's glow colour
+        }
+        if (p.MapShown.Count > 0) project.PipBoyMap |= p.PipBoyMap;
         project.ImportedFrom = project.ImportedFrom.Union(p.ImportedFrom, StringComparer.OrdinalIgnoreCase).ToList();
         UseProject(project);
     }
@@ -3474,6 +3607,7 @@ public sealed partial class MainForm : Form
                     foreach (TreeNode n in CatNodes(sec))
                         if (n.Tag is Category sc && sc.Name == scopeCat) { SelectNode(n, keepMap: true); mapScopeNode = n; FillMap(); }
             if (find != null) mapSearch.Text = find;
+            if (open?.Contains("!show") == true) BeginInvoke(() => mapScope.PerformClick()); // "!show": the "Show" list open
             if (zoomTo?.Split(',').Select(float.Parse).ToArray() is [var zx, var zy, var zw])
                 mapView.FitTo(new[] { new PointF(zx, zy), new PointF(zx + zw, zy + zw * 0.7f) });
             // "!theme": then switched to the other theme (the rows must follow; not saved)
@@ -3487,7 +3621,8 @@ public sealed partial class MainForm : Form
             ShowOnMap(names.SelectMany(n => cats.SelectMany(c => c.Entries).Where(e => e.Name == n).Take(1)).ToList());
             return;
         }
-        // "lookmap" (open = an item's name, "|menu" = also its map menu): the item in the look panel, on its Map view
+        // "lookmap" (open = an item's name, "|menu" = also its map menu, "|3d" = the 3D view big, the map as the card):
+        // the item in the look panel, its map big
         if (category == "lookmap")
         {
             var parts = (open ?? "").Split('|');
@@ -3497,13 +3632,14 @@ public sealed partial class MainForm : Form
                     if (n.Tag is Category c && c.Name == le.Category) SelectNode(n);
             list.SelectedItems.Clear();
             foreach (ListViewItem li in list.Items) if (li.Tag == le) { li.Selected = li.Focused = true; li.EnsureVisible(); }
-            inspector.ShowMapView(true);
+            inspector.ShowMapView(!parts.Contains("3d"));
             ShowInspector();
-            if (parts.Length > 1) EnsureWorld(() => BeginInvoke(() => DotColourMenu(new List<Entry> { le }, mapActions: true).Show(inspector, new Point(inspector.Width / 2, Ui.S(120)))));
+            if (parts.Skip(1).Any(p => p != "3d")) EnsureWorld(() => BeginInvoke(() => DotColourMenu(new List<Entry> { le }, mapActions: true).Show(inspector, new Point(inspector.Width / 2, Ui.S(120)))));
             return;
         }
         // "save": the Build & save dialog (--mainshot saves it as the pop-up picture; nothing is built)
         if (category == "save") { BeginInvoke(() => AskSave()); return; }
+        if (category == "savemap") { BeginInvoke(() => AskSave(mapOnly: true)); return; } // the Map page's "Build map..."
         // "mods": the Mod manager (--mainshot saves it as the pop-up picture)
         if (category == "mods") { BeginInvoke(OpenModManager); return; }
         // "settings": the Settings window (--mainshot saves it as <name>-popup.png); open = text for its search box
@@ -4391,16 +4527,18 @@ public sealed partial class MainForm : Form
     }
 
     /// <param name="sizeShown">The Build & save dialog already showed the size warning: don't ask again.</param>
-    /// <param name="mod">False: only the Pip-Boy map ("&lt;mod&gt; - Map.ba2"), the mod's own archives are not touched.</param>
-    async Task<BuildResult?> Build(string outFile, bool sizeShown = false, bool mod = true)
+    /// <param name="mod">False: only the Pip-Boy map, the mod's own archives are not touched.</param>
+    /// <param name="mapFile">The Pip-Boy map's file ("&lt;map name&gt; - Map.ba2"); null = next to outFile, with the setup's map name.</param>
+    async Task<BuildResult?> Build(string outFile, bool sizeShown = false, bool mod = true, string? mapFile = null)
     {
+        mapFile ??= Builder.MapArchiveFor(outFile, project);
         if (game == null) return null;
         if (mod && !HasModWork) { Box(Tr("Select at least one item first."), Text); return null; }
         if (!mod && MapCount() == 0) { Box(Tr("Tick what to mark in the Map page's list first (Map, on the left)."), Text); return null; }
         if (mod && !sizeShown && SizeWarning(true) is string big && Box(big, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
         SetBusy(true);
         logBox.Clear();
-        Log(Tf("Building {0}...", Path.GetFileName(mod ? outFile : Builder.MapArchive(outFile))));
+        Log(Tf("Building {0}...", Path.GetFileName(mod ? outFile : mapFile)));
         try
         {
             var p = project;
@@ -4411,11 +4549,11 @@ public sealed partial class MainForm : Form
             var g = game;
             if (!mod)
             {
-                var m = await Task.Run(() => Builder.BuildMap(p, cats, g, outFile, Log));
+                var m = await Task.Run(() => Builder.BuildMap(p, cats, g, mapFile, Log));
                 if (m.MapArchive != null) Log(Tf("Done: the Pip-Boy map. File: {0}", m.MapArchive));
                 return m;
             }
-            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log));
+            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log, mapFile));
             foreach (var c in r.Conflicts) Log(Tr("Note: ") + c);
             Log(Tf("Done: {0} model(s) changed{1}{2}. File: {3}", r.Models, (r.Brightened > 0 ? Tf(", {0} material(s) brightened", r.Brightened) : ""), (r.Failed > 0 ? Tf(", {0} could not be changed", r.Failed) : ""), outFile));
             if (r.Failed > 0)
@@ -4447,6 +4585,9 @@ public sealed partial class MainForm : Form
 
     int Choose(string text, bool withCancel, params string[] choices)
     {
+#if DEVTOOLS
+        if (TestChoose != null) return TestChoose(text, choices);
+#endif
         using var dlg = Ui.Dialog(new Form { Text = Text, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowIcon = false,
                                    StartPosition = FormStartPosition.CenterParent, Font = Font, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12) });
         var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = new Point(12, 12), Margin = Padding.Empty }; // placed, not docked: a docked panel in a self-sizing window cut the bottom row (Cancel)
@@ -4470,16 +4611,31 @@ public sealed partial class MainForm : Form
         return dlg.ShowDialog(this) == DialogResult.OK ? picked : -1;
     }
 
-    bool AskDialog(string title, string okText, Func<FlowLayoutPanel, Func<string?>> fill)
+    /// <param name="width">The width of the error line and the button row (the dialog's content width).</param>
+    /// <param name="primary">The main button in the accent colour (Build & save: what the dialog is for).</param>
+    bool AskDialog(string title, string okText, Func<FlowLayoutPanel, Func<string?>> fill, int width = 360, bool primary = false)
     {
         using var dlg = Ui.Dialog(new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowIcon = false,
                                    StartPosition = FormStartPosition.CenterParent, Font = Font, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12) });
         var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = new Point(12, 12), Margin = Padding.Empty }; // placed, not docked: a docked panel in a self-sizing window cut the bottom row (Cancel)
         var check = fill(flow);
-        var error = new Label { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(360, 0), UseMnemonic = false };
+        var error = new Label { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(width, 0), UseMnemonic = false };
         flow.Controls.Add(error);
-        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Width = 360 };
+        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Width = width, MinimumSize = new Size(width, 0) };
         var ok = new Button { Text = okText, Width = 100, Height = 28 };
+        if (primary)
+        {
+            // after the theme (which would make it a plain framed button): filled in the accent colour, bold
+            ok.Font = new Font(Font, FontStyle.Bold);
+            dlg.Shown += (_, _) =>
+            {
+                ok.FlatStyle = FlatStyle.Flat;
+                ok.FlatAppearance.BorderSize = 0;
+                ok.BackColor = Ui.Accent;
+                ok.ForeColor = Ui.Dark ? Ui.Window : Color.White;
+                ok.FlatAppearance.MouseOverBackColor = ControlPaint.Light(Ui.Accent, 0.2f);
+            };
+        }
         var cancel = new Button { Text = Tr("Cancel"), DialogResult = DialogResult.Cancel, Width = 100, Height = 28 }; // 23 high clipped its text in dark (flat) mode
         buttons.Controls.AddRange(new Control[] { cancel, ok });
         flow.Controls.Add(buttons);
@@ -4493,47 +4649,61 @@ public sealed partial class MainForm : Form
         return dlg.ShowDialog(this) == DialogResult.OK;
     }
 
-    /// <summary>The mod's name (a mod of this app with that name is replaced, another mod's file never) and whether to install it.</summary>
-    (string Name, bool Install, bool Vortex, bool Mod)? AskSave()
+    /// <summary>The names of the ESP mod and of the Pip-Boy map - two mods, each with its own name (a mod of this app with
+    /// that name is replaced, another mod's file never) - which of them to build, and whether to install them.</summary>
+    /// <param name="mapOnly">The Map page's "Build map...": only the map's card.</param>
+    (string Name, string MapName, bool Install, bool Vortex, bool Mod, bool Map)? AskSave(bool mapOnly = false)
     {
-        var box = new ComboBox { Text = project.ModName, Width = 360, DropDownStyle = ComboBoxStyle.DropDown };
         using var tips = new ToolTip { AutoPopDelay = 20000 };
-        // each choice a card with a switch (user 2026-12-06: the map choice was a checkbox under a paragraph, easy to miss)
-        var install = new OptionCard(Tr("Install in the game"), 236, new Size(34, 34), "📦") { Checked = settings.InstallOnBuild };
-        install.AddLine(Tr("Copied to the game's Data folder"));
+        // the two mods as cards that line up, each with its own switch and name (user 2026-12-24: the old cards' name boxes
+        // sat at different places, their switches looked like decoration); installing is an option of the Build button,
+        // so a plain check box under them
+        var install = new CheckBox { Text = Tr("Install in the game"), AutoSize = true, Checked = settings.InstallOnBuild, Margin = new Padding(0, 4, 0, 0) };
+        tips.SetToolTip(install, Tr("Copied to the game's Data folder"));
         // Vortex drops hand-copied mods from the ini when it deploys: let Vortex install it instead
         var vortex = new CheckBox { Text = Tr("Through Vortex (Vortex keeps it in the game's mod list)"), AutoSize = true, Checked = settings.UseVortex, Margin = new Padding(20, 4, 0, 0) };
         vortex.Enabled = install.Checked;
-        install.Toggled += () => vortex.Enabled = install.Checked;
+        install.CheckedChanged += (_, _) => vortex.Enabled = install.Checked;
         // the ESP mod itself: off = only the map is built and installed, the mod in the game stays as it is (user 2026-12-08)
-        var esp = new OptionCard(Tr("ESP mod"), 236, new Size(34, 34), "✨") { Checked = project.BuildMod && HasModWork };
-        // the file names on the cards follow the name box (they kept the old name while a new one was typed)
-        Label? espFile = null, mapFileLine = null;
+        var esp = new ModCard(Tr("ESP mod"), "✨") { Checked = project.BuildMod && HasModWork };
+        // the map: what is ticked on the Map page (all picks were too many - user 2026-12-05)
+        int onMap = MapCount();
+        bool openMap = false;
+        var pipMap = new ModCard(Tr("Pip-Boy map"), "🗺", onMap) { Checked = (project.PipBoyMap || mapOnly) && onMap > 0 };
+        // the drop-downs list your own mods of that kind, to replace one
+        var box = esp.NameBox;
+        var mapBox = pipMap.NameBox;
+        box.Text = project.ModName;
+        box.Items.AddRange(OwnMods().Select(Path.GetFileNameWithoutExtension).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Select(n => (object)n).ToArray());
+        mapBox.Text = project.MapNameOrMod;
+        mapBox.Items.AddRange(OwnMaps().Select(Builder.MapStem).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => (object)n).ToArray());
+        tips.SetToolTip(box, Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"));
+        tips.SetToolTip(mapBox, Tr("Map name (its \"- Map.ba2\" file) - pick one of your maps to replace it:"));
+        string EspNow() => box.Text.Trim().Length > 0 ? box.Text.Trim() : project.ModName;
+        string MapNow() => mapBox.Text.Trim().Length > 0 ? mapBox.Text.Trim() : project.MapNameOrMod;
         long espBytes = 0;
+        // the file lines follow the name boxes; off: the one in the game stays as it is
+        void EspFile() { var f = ArchiveName(EspNow()); esp.SetFile(Tf("{0} · ~{1:N0} MB", f, Math.Max(1, espBytes / 1_000_000)), Tf("Not built - {0} in the game stays as it is.", f)); }
+        void MapFile() { var f = Builder.MapFileName(MapNow()); pipMap.SetFile(f + " · ~6 MB", Tf("Not built - {0} in the game stays as it is.", f)); }
         if (HasModWork)
         {
             if (project.Selected.Count > 0) esp.AddLine(Tf("Glow and beams on the {0:N0} item(s) you picked", project.Selected.Count));
             if (RaidHelpers.Models(project).Any()) esp.AddLine(Tf("Raid helpers: {0} on", RaidHelpers.Shown.Count(h => project.RaidHelpers.Contains(h.Id))));
             espBytes = game != null ? Builder.Estimate(project, cats, game).Bytes : 0;
-            espFile = esp.AddLine(Tf("{0} · ~{1:N0} MB", ArchiveName(project.ModName), Math.Max(1, espBytes / 1_000_000)), Ui.Accent);
+            EspFile();
         }
         else
         {
             esp.Usable = false;
+            esp.NameShown = false;
             esp.AddLine(Tr("Pick items in the list first."));
         }
-        var espTip = Tr("Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is.");
-        foreach (var c in new Control[] { esp }.Concat(esp.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, espTip);
-        // the spots on the in-game map: what is ticked on the Map page (all picks were too many - user 2026-12-05)
-        int onMap = MapCount();
-        bool openMap = false;
-        var pipMap = new OptionCard(Tr("Pip-Boy map"), 186, new Size(86, 58), onMap > 0 ? null : "🗺", onMap) { Checked = project.PipBoyMap && onMap > 0 };
-        string mapFile = Path.GetFileName(Builder.MapArchive(ArchiveName(project.ModName)));
+        tips.SetToolTip(esp.Switch, Tr("Off: only the Pip-Boy map is built and installed - the ESP mod in the game stays as it is."));
         if (onMap > 0)
         {
             pipMap.AddLine(Tf("Marks the {0:N0} item(s) you ticked on the Map page", onMap));
-            mapFileLine = pipMap.AddLine(mapFile + " · ~6 MB", Ui.Accent);
             if (game != null && UniMap.Installed(game.DataFolder)) pipMap.AddLine(Tr("UniMap found: a page in its \"ESP Maker\" map book"));
+            MapFile();
             // the dots themselves: a thumbnail of the map with everything that goes on it
             var onIt = cats.SelectMany(c => c.Entries).SelectMany(Leaves).Where(e => project.MapShown.Contains(e.Id)).DistinctBy(e => e.Id);
             var size = Ui.S(pipMap.PictureSize); // the card is scaled when the dialog loads
@@ -4543,64 +4713,72 @@ public sealed partial class MainForm : Form
         else
         {
             pipMap.Usable = false;
+            pipMap.NameShown = false;
             pipMap.AddLine(Tr("Tick what to mark in the Map page's list first (Map, on the left)."));
             var go = new LinkLabel { Text = Tr("Open the Map page"), AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 3, 0, 0) };
             go.LinkClicked += (_, _) => { openMap = true; if (go.FindForm() is Form f) f.DialogResult = DialogResult.Cancel; };
             pipMap.Lines.Controls.Add(go);
         }
-        string MapTip(string file) => Tf("The {0:N0} item(s) ticked on the Map page, in their glow colours, with a colour legend. A small mod of its own ({1}, about 6 MB): turn it off in the Mod Manager when you no longer need it.", onMap, file);
-        void SetMapTip(string file) { foreach (var c in new Control[] { pipMap }.Concat(pipMap.Lines.Controls.Cast<Control>())) tips.SetToolTip(c, MapTip(file)); }
-        SetMapTip(mapFile);
+        tips.SetToolTip(pipMap.Switch, Tf("The {0:N0} item(s) ticked on the Map page, in their glow colours, with a colour legend. A small mod of its own ({1}, about 6 MB): turn it off in the Mod Manager when you no longer need it.", onMap, Builder.MapFileName(MapNow())));
+        bool EspOn() => !mapOnly && esp.On;
+        bool MapOn() => pipMap.On;
+        // a setup from before maps had their own name: the map's name follows the mod's while that is typed - until
+        // the map's own box is changed
+        bool mapFollows = project.MapName == null && !mapOnly, following = false;
         box.TextChanged += (_, _) =>
         {
-            var n = box.Text.Trim();
-            var archive = ArchiveName(n.Length > 0 ? n : project.ModName);
-            var map = Path.GetFileName(Builder.MapArchive(archive));
-            if (espFile != null) espFile.Text = Tf("{0} · ~{1:N0} MB", archive, Math.Max(1, espBytes / 1_000_000));
-            if (mapFileLine != null) mapFileLine.Text = map + " · ~6 MB";
-            SetMapTip(map);
+            if (HasModWork) EspFile();
+            if (mapFollows) { following = true; mapBox.Text = box.Text; following = false; }
         };
-        bool done = AskDialog(Tr("Build & save"), Tr("Build"), flow =>
+        mapBox.TextChanged += (_, _) =>
         {
-            var nameLabel = new Label { Text = Tr("Mod name"), AutoSize = true, ForeColor = Ui.Muted };
-            tips.SetToolTip(nameLabel, Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"));
-            tips.SetToolTip(box, Tr("Mod name (its .ba2 file) - pick one of your mods to replace it:"));
-            flow.Controls.Add(nameLabel);
-            box.Items.AddRange(OwnMods().Select(n => (object)Path.GetFileNameWithoutExtension(n)).ToArray());
-            flow.Controls.Add(box);
-            flow.Controls.Add(install);
-            if (ItemFinder.Vortex.ManagesGame) flow.Controls.Add(vortex);
-            flow.Controls.Add(esp);
+            if (!following) mapFollows = false;
+            if (onMap > 0) MapFile();
+        };
+        // a name that is a file in the game: another mod's is never replaced, one of your own after asking
+        string? Taken(string file, string current, bool map)
+        {
+            var inData = Path.Combine(game!.DataFolder, file);
+            if (!File.Exists(inData)) return null;
+            if (!IsOwnFile(inData)) return Tf("The game already has a {0} from another mod - pick another name.", file);
+            if (string.Equals(file, current, StringComparison.OrdinalIgnoreCase)) return null;
+            var ask = map ? Tf("Replace your map {0}?", file) : Tf("Replace your mod {0}?", file);
+            return Box(ask, Text, MessageBoxButtons.YesNo) == DialogResult.Yes ? null : Tr("Pick another name.");
+        }
+        const int width = 12 + ModCard.IconWidth + ModCard.TextWidth + ModCard.SideWidth + 12;
+        bool done = AskDialog(mapOnly ? Tr("Build map") : Tr("Build & save"), Tr("Build"), flow =>
+        {
+            if (!mapOnly) flow.Controls.Add(esp);
             flow.Controls.Add(pipMap);
             // the cards' colours after the dialog was themed (Ui.Dialog themes every control when it loads)
-            flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { install.Restyle(); esp.Restyle(); pipMap.Restyle(); }; };
+            flow.ParentChanged += (_, _) => { if (flow.FindForm() is Form f) f.Shown += (_, _) => { esp.Restyle(); pipMap.Restyle(); }; };
             // a very big mod: the warning sits in this dialog (user, 2026-11-20: one window instead of two); only while the mod is built
-            if (HasModWork && SizeWarning(false) is string big)
+            if (!mapOnly && HasModWork && SizeWarning(false) is string big)
             {
-                var warn = new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(354, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(6, 5, 6, 5), Margin = new Padding(3, 10, 3, 0), Visible = esp.Checked };
-                esp.Toggled += () => warn.Visible = esp.Checked;
+                var warn = new Label { Text = "⚠ " + big, AutoSize = true, MaximumSize = new Size(width, 0), MinimumSize = new Size(width, 0), UseMnemonic = false, ForeColor = Ui.Accent, BackColor = Ui.AccentSoft, Padding = new Padding(8, 6, 8, 6), Margin = new Padding(0, 0, 0, 10), Visible = esp.On };
+                esp.Toggled += () => warn.Visible = esp.On;
                 flow.Controls.Add(warn);
             }
+            flow.Controls.Add(install);
+            if (ItemFinder.Vortex.ManagesGame) flow.Controls.Add(vortex);
+            flow.Controls.Add(new Panel { Height = 6, Width = 1, Margin = Padding.Empty });
             return () =>
             {
-                var n = box.Text.Trim();
-                if (n.Length == 0) return Tr("Type a name.");
-                if (!(esp.Checked && esp.Usable) && !(pipMap.Checked && pipMap.Usable)) return Tr("Turn on the ESP mod or the Pip-Boy map.");
+                if (!EspOn() && !MapOn()) return mapOnly ? Tr("Turn on the Pip-Boy map.") : Tr("Turn on the ESP mod or the Pip-Boy map.");
+                if (EspOn() && box.Text.Trim().Length == 0 || MapOn() && mapBox.Text.Trim().Length == 0) return Tr("Type a name.");
                 if (!install.Checked) return null;
-                var inData = Path.Combine(game!.DataFolder, ArchiveName(n));
-                if (!File.Exists(inData)) return null;
-                if (!IsOwnFile(inData)) return Tf("The game already has a {0} from another mod - pick another name.", ArchiveName(n));
-                if (string.Equals(ArchiveName(n), ArchiveName(project.ModName), StringComparison.OrdinalIgnoreCase)) return null;
-                return Box(Tf("Replace your mod {0}?", ArchiveName(n)), Text, MessageBoxButtons.YesNo) == DialogResult.Yes ? null : Tr("Pick another name.");
+                if (EspOn() && Taken(ArchiveName(box.Text.Trim()), ArchiveName(project.ModName), false) is string inUse) return inUse;
+                if (MapOn() && Taken(Builder.MapFileName(mapBox.Text.Trim()), Builder.MapFileName(project.MapNameOrMod), true) is string mapInUse) return mapInUse;
+                return null;
             };
-        });
+        }, width, primary: true);
         if (done && ItemFinder.Vortex.ManagesGame && install.Checked && settings.UseVortex != vortex.Checked) { settings.UseVortex = vortex.Checked; settings.Save(); }
         // remember the box (user request on Nexus, 2026-11-30: they install the .ba2 themselves)
         if (done && settings.InstallOnBuild != install.Checked) { settings.InstallOnBuild = install.Checked; settings.Save(); }
         if (done && pipMap.Usable) project.PipBoyMap = pipMap.Checked; // saved with the project (BuildSave saves right after)
-        if (done && esp.Usable) project.BuildMod = esp.Checked;
+        if (done && esp.Usable && !mapOnly) project.BuildMod = esp.Checked;
         if (openMap && !mapShown) ShowMap();
-        return done ? (box.Text.Trim(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame, esp.Checked && esp.Usable) : null;
+        return done ? (EspNow(), MapNow(), install.Checked, install.Checked && vortex.Checked && ItemFinder.Vortex.ManagesGame, EspOn(), MapOn()) : null;
     }
 
     static bool IsOwnFile(string path)
@@ -4612,12 +4790,17 @@ public sealed partial class MainForm : Form
     /// <summary>The ESP mod has something in it: picked items, or raid helpers.</summary>
     bool HasModWork => project.Selected.Count > 0 || RaidHelpers.Models(project).Any();
 
-    async void BuildSave()
+    /// <param name="mapOnly">The Map page's "Build map...": only the map (the ESP mod is not in the dialog).</param>
+    async void BuildSave(bool mapOnly = false) => await BuildSaveAsync(mapOnly);
+
+    internal async Task BuildSaveAsync(bool mapOnly = false)
     {
         if (game == null) return;
+        if (mapOnly && MapCount() == 0) { Box(Tr("Tick what to mark in the Map page's list first (Map, on the left)."), Text); return; }
         if (!HasModWork && MapCount() == 0) { Box(Tr("Select at least one item first."), Text); return; }
-        if (AskSave() is not var (name, install, viaVortex, mod)) return;
+        if (AskSave(mapOnly) is not var (name, mapName, install, viaVortex, mod, withMap)) return;
         project.ModName = name;
+        if (withMap) project.MapName = mapName; // its own from now on: no longer follows the mod's name
         Save();
         if (!install) { BuildFile(true, mod); return; }
         if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its archives while it runs."), Text); return; }
@@ -4645,7 +4828,7 @@ public sealed partial class MainForm : Form
                 var manual = names.Concat(stale).Where(n => File.Exists(Path.Combine(game.DataFolder, n)) && !ItemFinder.Vortex.IsLink(Path.Combine(game.DataFolder, n))).ToList();
                 if (manual.Count > 0) game.Uninstall(manual, Log);
                 if (mod) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(files.Where(f => f != built.MapArchive), name), Log);
-                if (built.MapArchive != null) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(new[] { built.MapArchive }, name + " - Map"), Log);
+                if (built.MapArchive != null) ItemFinder.Vortex.Install(ItemFinder.Vortex.Pack(new[] { built.MapArchive }, Path.GetFileNameWithoutExtension(built.MapArchive)), Log);
                 // a UniMap page: in the book now (Vortex deploys it in a moment); the next start checks it is really there
                 UniMap.Sync(game, Log, built.MapArchive != null && UniMap.Installed(game.DataFolder) ? new[] { Path.GetFileName(built.MapArchive) } : null);
                 game.OwnInstalled.RemoveAll(n => stale.Contains(n, StringComparer.OrdinalIgnoreCase) || names.Contains(n, StringComparer.OrdinalIgnoreCase));
@@ -4675,12 +4858,21 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>"Install in the game" off: only the file, wherever the user wants it.</summary>
+    /// <param name="mod">False: only the map - the file picked is the map's (its name becomes the map's name).</param>
     async void BuildFile(bool sizeShown = false, bool mod = true)
     {
-        using var dlg = new SaveFileDialog { Filter = "BA2 archive|*.ba2", FileName = ArchiveName(project.ModName), InitialDirectory = StartIn(settings.BuildFolder) };
+        using var dlg = new SaveFileDialog { Filter = "BA2 archive|*.ba2", FileName = mod ? ArchiveName(project.ModName) : Builder.MapFileName(project.MapNameOrMod), InitialDirectory = StartIn(settings.BuildFolder) };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         RememberFolder(dlg.FileName, f => settings.BuildFolder = f);
-        if (await Build(dlg.FileName, sizeShown, mod) is BuildResult r)
+        string? mapFile = null; // with the mod: next to it, under the map's own name
+        if (!mod)
+        {
+            // always "<name> - Map.ba2" (how the app, the mod manager and UniMap know a map)
+            mapFile = Path.Combine(Path.GetDirectoryName(dlg.FileName)!, Builder.MapFileName(Path.GetFileNameWithoutExtension(dlg.FileName)));
+            project.MapName = Builder.MapStem(mapFile);
+            Save();
+        }
+        if (await Build(dlg.FileName, sizeShown, mod, mapFile) is BuildResult r)
         {
             if (r.MapArchive != null)
             {
@@ -4709,7 +4901,8 @@ public sealed partial class MainForm : Form
     {
         if (game == null) return;
         if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first."), Text); return; }
-        var mods = OwnMods();
+        // the ESP mods, then the maps: each removed on its own (an ESP mod no longer takes a map with it)
+        var mods = OwnMods().Concat(OwnMaps()).ToList();
         if (mods.Count == 0) { Box(Tr("There are no ESP Maker mods in the game."), Text); return; }
         var boxes = new CheckedListBox { Width = 360, Height = 24 + 20 * Math.Min(mods.Count, 8), CheckOnClick = true, IntegralHeight = false };
         foreach (var m in mods) boxes.Items.Add(m, m.Equals(ArchiveName(project.ModName), StringComparison.OrdinalIgnoreCase) || mods.Count == 1);
@@ -4720,7 +4913,7 @@ public sealed partial class MainForm : Form
             return () => boxes.CheckedItems.Count == 0 ? Tr("Select a mod.") : null;
         });
         if (!done) return;
-        var names = boxes.CheckedItems.Cast<string>().SelectMany(n => ModFiles(Path.GetFileNameWithoutExtension(n))).ToList();
+        var names = boxes.CheckedItems.Cast<string>().SelectMany(n => IsMapFile(n) ? new List<string> { n } : ModFiles(Path.GetFileNameWithoutExtension(n))).ToList();
         try
         {
             game.Uninstall(names, Log);
@@ -5128,7 +5321,13 @@ public sealed partial class MainForm : Form
             foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == bosses) SelectNode(n); // back for the next checks
 
             log.Add("build, import");
-            Check(ModFiles("a,b").SequenceEqual(new[] { "ab.ba2", "ab - Textures.ba2", "ab - Map.ba2" }), "name cleaned for the ini (no commas)");
+            Check(ModFiles("a,b").SequenceEqual(new[] { "ab.ba2", "ab - Textures.ba2" }), "name cleaned for the ini (no commas)");
+            Check(Builder.MapFileName("a,b") == "ab - Map.ba2" && Builder.MapFileName("Bobbleheads - Map") == "Bobbleheads - Map.ba2" && Builder.MapFileName("X - Map.ba2") == "X - Map.ba2"
+                  && Builder.MapStem(@"C:\d\Bobbleheads - Map.ba2") == "Bobbleheads", "map file names: cleaned, \" - Map\" not doubled");
+            var named = new Project { ModName = "Glow" };
+            Check(named.MapNameOrMod == "Glow" && Path.GetFileName(Builder.MapArchiveFor(@"C:\d\Glow.ba2", named)) == "Glow - Map.ba2", "a setup without a map name: the map takes the mod's name");
+            named.MapName = "Bobbleheads";
+            Check(Path.GetFileName(Builder.MapArchiveFor(@"C:\d\Glow.ba2", named)) == "Bobbleheads - Map.ba2", "the map's own name");
             var kept = Json.Clone(project);
             var temp = Path.Combine(Path.GetTempPath(), "espmaker-uitest.ba2");
             project = Project.Fresh();
@@ -5139,6 +5338,16 @@ public sealed partial class MainForm : Form
             var back = Importer.Read(temp, cats);
             Check(back.Kind == Importer.Exact && back.Project.Selected.SetEquals(project.Selected) && back.Project.OffParts[guardian.Id].SetEquals(new[] { baseModel }), "a build imports back: selection and parts");
             Check(back.Project.Overrides[guardian.Id].GlowOpacity == 55 && back.Project.ModName == "espmaker-uitest", "imports back: look, name from the file");
+            // a Pip-Boy map built on its own (no main .ba2 next to it): its own setup imports back (user report 2026-12-24)
+            var mapOnly = Path.Combine(Path.GetTempPath(), "espmaker-maponly - Map.ba2");
+            var onMap = Json.Clone(project);
+            onMap.Selected.Clear();
+            onMap.MapShown.Add(guardian.Id);
+            Ba2Writer.WriteTextures(mapOnly, new List<TextureOut> { Importer.SetupTexture(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(onMap, Json.Options)) });
+            var mapBack = Importer.Read(mapOnly, cats);
+            Check(mapBack.Kind == Importer.Exact && mapBack.Project.MapShown.SetEquals(onMap.MapShown) && mapBack.Project.Selected.Count == 0
+                  && mapBack.Project.Overrides[guardian.Id].GlowColor == "#123456" && mapBack.Project.MapName == "espmaker-maponly" && mapBack.Project.ModName == onMap.ModName, "a map built on its own imports back (its name the map's, the mod's kept)");
+            File.Delete(mapOnly);
             // the same mod without its stored setup: an older build
             var arch = Ba2Archive.Open(temp);
             var plain = Path.Combine(Path.GetTempPath(), "espmaker-uitest-old.ba2");
@@ -5173,9 +5382,10 @@ public sealed partial class MainForm : Form
 
             log.Add("build & save dialog");
             // presses the dialog's main button; if that leaves it open (refused), its Cancel next
-            (string Name, bool Install, bool Vortex, bool Mod)? Answer(string name)
+            (string Name, string MapName, bool Install, bool Vortex, bool Mod, bool Map)? Answer(string name, string? mapName = null, bool mapOnly = false)
             {
                 project.ModName = name;
+                project.MapName = mapName;
                 var press = new System.Windows.Forms.Timer { Interval = 150 };
                 bool pressed = false;
                 press.Tick += (_, _) =>
@@ -5186,7 +5396,7 @@ public sealed partial class MainForm : Form
                     ((Button)f.AcceptButton!).PerformClick();
                 };
                 press.Start();
-                var answer = AskSave();
+                var answer = AskSave(mapOnly);
                 press.Stop();
                 return answer;
             }
@@ -5194,7 +5404,10 @@ public sealed partial class MainForm : Form
             bool installWas = settings.InstallOnBuild;
             settings.InstallOnBuild = true;
             var free = Answer("Espmaker Ui Test Name");
-            Check(free is { Name: "Espmaker Ui Test Name", Install: true }, "a new name: accepted, install on");
+            Check(free is { Name: "Espmaker Ui Test Name", MapName: "Espmaker Ui Test Name", Install: true }, "a new name: accepted, install on, the map named like the mod (no map name yet)");
+            var apart = Answer("Espmaker Ui Test Name", "Espmaker Ui Test Map");
+            Check(apart is { Name: "Espmaker Ui Test Name", MapName: "Espmaker Ui Test Map" }, "the map's own name kept apart from the mod's");
+            if (MapCount() > 0) Check(Answer("Espmaker Ui Test Name", "Espmaker Ui Test Map", mapOnly: true) is { Mod: false, Map: true }, "Build map: only the map");
             var taken = Directory.GetFiles(game!.DataFolder, "*.ba2").Select(Path.GetFileNameWithoutExtension).OfType<string>()
                 .FirstOrDefault(n => !n.StartsWith("SeventySix") && !n.EndsWith(" - Textures") && !IsOwnFile(Path.Combine(game.DataFolder, n + ".ba2")));
             if (taken != null) Check(Answer(taken) == null, $"another mod's file ({taken}): refused");
@@ -5469,4 +5682,414 @@ public sealed partial class MainForm : Form
 
     /// <summary>The game data is loaded (dev: the UI test waits for it).</summary>
     internal bool Ready => game != null && cats.Count > 0 && roots.Count > 0;
+
+#if DEVTOOLS
+    /// <summary>Dev (ESPM_HIDDEN=1): the window opens off the screen without taking the focus.</summary>
+    internal static bool DevHidden;
+    protected override bool ShowWithoutActivation => DevHidden || base.ShowWithoutActivation;
+
+    /// <summary>Dev (--maptrial): answers the app's message boxes (text, choices -> the index picked; -1 = Cancel).</summary>
+    internal static Func<string, string[], int>? TestChoose;
+
+    /// <summary>--explore &lt;folder&gt;: the look panel's map card, the Map page's "Show" list and the map import
+    /// through the real window (off the screen with ESPM_HIDDEN=1), with real mouse messages: a picture after each step
+    /// and a log of what was checked. Runs on the setup next to the exe (a portable copy).</summary>
+    internal async Task RunExplore(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var log = new List<string>();
+        int failed = 0, shot = 0;
+        void Check(bool ok, string what) { log.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+        void Shot(string name)
+        {
+            Refresh();
+            using var bmp = new Bitmap(Width, Height);
+            Program.PrintTo(this, bmp);
+            var file = $"{++shot:00}-{name}.png";
+            bmp.Save(Path.Combine(dir, file));
+            log.Add("       picture " + file);
+        }
+        static IntPtr XY(int x, int y) => (IntPtr)((y << 16) | (x & 0xFFFF));
+        void Click(Control c, Point p)
+        {
+            SendMessage(c.Handle, 0x0201, (IntPtr)1, XY(p.X, p.Y)); // WM_LBUTTONDOWN
+            SendMessage(c.Handle, 0x0202, IntPtr.Zero, XY(p.X, p.Y)); // WM_LBUTTONUP
+            Application.DoEvents();
+        }
+        void DoubleClick(Control c, Point p)
+        {
+            Click(c, p);
+            SendMessage(c.Handle, 0x0203, (IntPtr)1, XY(p.X, p.Y)); // WM_LBUTTONDBLCLK
+            SendMessage(c.Handle, 0x0202, IntPtr.Zero, XY(p.X, p.Y));
+            Application.DoEvents();
+        }
+        void Wheel(Control c, Point p, int notches)
+        {
+            var s = c.PointToScreen(p);
+            SendMessage(c.Handle, 0x020A, (IntPtr)((notches * 120) << 16), XY(s.X, s.Y)); // WM_MOUSEWHEEL
+            Application.DoEvents();
+        }
+        async Task Wait(int ms = 600) { await Task.Delay(ms); Application.DoEvents(); }
+        var map = inspector.MapBox;
+        string Chips() => string.Join(" | ", map.DevChips.Select(c => c.Text));
+        bool ClickChip(string starts)
+        {
+            var c = map.DevChips.FirstOrDefault(x => x.Text.Contains(starts));
+            if (c.Text == null) return false;
+            Click(map, new Point(c.R.X + c.R.Width / 2, c.R.Y + c.R.Height / 2));
+            return true;
+        }
+        async Task Look(string name, bool mapBig)
+        {
+            DevShow("lookmap", name + (mapBig ? "" : "|3d"));
+            await Wait(1500);
+        }
+        TestChoose = null;
+        var keptFile = AppPaths.File("autosave.itemfinder.json");
+        var keptSetup = File.Exists(keptFile) ? File.ReadAllText(keptFile) : null;
+        bool keptRandom = project.MapNoRandom;
+        try
+        {
+            if (worldSpots == null) { EnsureWorld(() => { }); for (int i = 0; i < 60 && worldSpots == null; i++) await Wait(500); }
+            log.Add($"setup: {project.Selected.Count} picked, Map badge {MapCount()}, Random spawns {(project.MapNoRandom ? "off" : "on")}");
+            project.MapNoRandom = true;
+            if (mapRandomBox != null) mapRandomBox.Checked = false;
+
+            log.Add("S1. An item with fixed spots, 3D big: the map card in the corner");
+            await Look("Brain Fungus", false);
+            Check(inspector.DevCard.Visible && !inspector.DevMapBig, "card shown, 3D big");
+            Check(map.Parent != inspector.DevStage && map.Fixed, "the map is the card (fixed: no zoom, no drag)");
+            Check(inspector.DevCardTitle.Text.StartsWith(Tf("Map · {0}", "").Trim()), "card title: " + inspector.DevCardTitle.Text);
+            Check(map.DevChips.Count == 2, "two buttons on the card map: " + Chips());
+            Check(inspector.View.InfoLeft >= inspector.DevCard.Right && inspector.View.InfoAbove >= inspector.DevCard.Height, $"3D size line kept off the card (beside from {inspector.View.InfoLeft}, or above {inspector.View.InfoAbove}; card {inspector.DevCard.Bounds})");
+            Shot("brainfungus-3d");
+
+            log.Add("S2. Click the card title: the map big, the 3D view the card");
+            Click(inspector.DevCardTitle, new Point(20, 10));
+            await Wait();
+            Check(inspector.DevMapBig && map.Parent == inspector.DevStage && !map.Fixed, "map big, zoomable");
+            Check(inspector.View.Mini, "the 3D view is the card (no buttons on it)");
+            Check(settings.LookMap, "remembered in the settings");
+            Check(map.DevChips.All(c => c.R.Top < map.Height / 3) && map.DevChips.All(c => c.R.Right > map.Width / 2), "buttons top-right: " + string.Join(", ", map.DevChips.Select(c => c.R)));
+            Check(inspector.DevCard.Size == new Size(Ui.S(260), Ui.S(24) + Ui.S(170) + 2), "the 3D card the same size as the map card: " + inspector.DevCard.Size);
+            Shot("brainfungus-mapbig");
+
+            log.Add("S3. Zoom in, then Random spawns on and off: the map stays where it is");
+            Wheel(map, new Point(map.Width / 2, map.Height / 2), 3);
+            await Wait();
+            var before = map.DevView;
+            Check(ClickChip(Tr("Random spawns")), "clicked Random spawns");
+            await Wait(1000);
+            Check(!project.MapNoRandom && mapRandomBox?.Checked == true, "on, and the Map page's box too");
+            Check(map.DevView == before, $"same zoom and place ({before.Zoom:0.###} at {before.Origin}) -> ({map.DevView.Zoom:0.###} at {map.DevView.Origin})");
+            Shot("brainfungus-random-on-zoomed");
+            ClickChip(Tr("Random spawns"));
+            await Wait(1000);
+            Check(project.MapNoRandom && mapRandomBox?.Checked == false && map.DevView == before, "off again, still the same view");
+
+            log.Add("S4. Click the 3D card: the 3D view big again");
+            await Wait(700); // (not a double-click with the last click)
+            Click(inspector.View.DevCanvas, new Point(60, 60));
+            await Wait();
+            Check(!inspector.DevMapBig && !inspector.View.Mini && !settings.LookMap, "3D big, remembered");
+            Shot("brainfungus-3d-again");
+
+            log.Add("S5. A bobblehead (only random spawns) with Random spawns off: the map stays, with a note");
+            await Look("Bobblehead: Big Guns", true);
+            Check(inspector.DevCard.Visible && inspector.DevMapBig, "the map is there (big)");
+            Check(map.Notice.Length > 0 && map.Layers.Sum(l => l.Pins.Count) == 0, "note: " + map.Notice);
+            Shot("bobble-random-off");
+            ClickChip(Tr("Random spawns"));
+            await Wait(1000);
+            Check(map.Notice.Length == 0 && map.Layers.Sum(l => l.Pins.Count) > 0, $"Random spawns on: {map.Layers.Sum(l => l.Pins.Count)} rings, no note");
+            Shot("bobble-random-on");
+            ClickChip(Tr("Random spawns"));
+            await Wait(1000);
+
+            log.Add("S6. + Add to map, then take it off on the Map page: the look panel follows");
+            var bobble = inspItems.FirstOrDefault();
+            int badge = MapCount();
+            bool wasOn = bobble != null && project.MapShown.Contains(bobble.Id);
+            if (wasOn) { LookMapAdd(false); await Wait(); }
+            Check(ClickChip(Tr("+ Add to map")), "clicked + Add to map: " + Chips());
+            await Wait(800);
+            Check(bobble != null && project.MapShown.Contains(bobble.Id), "on the map now");
+            Check(Chips().Contains(Tr("On your map")), "the button says On your map: " + Chips());
+            Check(MapCount() == (wasOn ? badge : badge + 1), $"Map badge {badge} -> {MapCount()}");
+            Shot("bobble-added");
+            ShowMap();
+            await Wait(1500);
+            var node = mapTree.Nodes.Cast<TreeNode>().SelectMany(n => new[] { n }.Concat(n.Nodes.Cast<TreeNode>()))
+                              .FirstOrDefault(n => n.Tag is MapItem mi && mi.Entries.Any(e => e.Id == bobble?.Id));
+            Check(node != null, "its row on the Map page: " + node?.Text);
+            if (node != null) MapToggle(node);
+            await Wait();
+            Check(bobble != null && !project.MapShown.Contains(bobble.Id), "unticked there");
+            HideMap();
+            await Wait(800);
+            Check(Chips().Contains(Tr("+ Add to map")), "back in the look panel: + Add to map again: " + Chips());
+            if (wasOn) LookMapAdd(true);
+
+            log.Add("S7. The Map page: the category column gone, the Show list picks what is listed");
+            int splitWas = mainSplit!.SplitterDistance;
+            ShowMap();
+            await Wait(1500);
+            Check(!catBox!.Visible && mainSplit.SplitterDistance < splitWas, $"category column hidden ({splitWas} -> {mainSplit.SplitterDistance})");
+            Check(rail.Controls.OfType<RailButton>().All(b => b.Tag is not TreeNode || !b.On) && mapButton.On, "only Map lit on the rail");
+            Check(mapScope.Text.StartsWith(Tr("Your picks and what else is on the map")), "Show: " + mapScope.Text);
+            Shot("mappage-picks");
+            var menu = MapScopeMenu();
+            var items = menu.Items.OfType<ToolStripMenuItem>().ToList();
+            log.Add("       menu: " + string.Join(" / ", items.Select(i => i.Text + (i.DropDownItems.Count > 0 ? $" ({i.DropDownItems.Count})" : ""))));
+            var itemsMenu = items.FirstOrDefault(i => i.Text == Title("ITEMS") || i.Text == Tr("Items"));
+            var bobbleCat = itemsMenu?.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text.StartsWith("Bobblehead"));
+            Check(bobbleCat != null, "Items > " + bobbleCat?.Text);
+            bobbleCat?.PerformClick();
+            menu.Dispose();
+            await Wait(1200);
+            var rowTexts = mapTree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Select(n => n.Text).ToList();
+            Check(mapScope.Text.StartsWith(bobbleCat?.Text ?? "?") && rowTexts.Count > 0 && rowTexts.All(t => t.StartsWith("Bobblehead")), $"Show: {mapScope.Text}, rows: {string.Join(", ", rowTexts)}");
+            Shot("mappage-bobbleheads");
+            mapSearch.Text = "agility";
+            await Wait(1200);
+            var found = mapTree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Select(n => n.Text).ToList();
+            // (bobbleheads share their spots: one row for all 20 kinds - a search finds the row with Agility in it)
+            var rowsIn = mapTree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Select(n => n.Tag).OfType<MapItem>().ToList();
+            Check(rowsIn.Count >= 1 && rowsIn.All(i => i.Entries.Any(e => e.Name.Contains("Agility", StringComparison.OrdinalIgnoreCase))), "search still works: " + string.Join(", ", found));
+            mapSearch.Text = "brain fungus";
+            await Wait(1200);
+            var other = mapTree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Select(n => n.Text).ToList();
+            Check(other.Any(t => t.Contains("Brain Fungus")), "search finds beyond the Show pick: " + string.Join(", ", other));
+            Shot("mappage-search");
+            mapSearch.Text = "";
+            menu = MapScopeMenu();
+            var junk = menu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text == Title("JUNK"));
+            junk?.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault()?.PerformClick();
+            menu.Dispose();
+            await Wait(1200);
+            Check(mapScope.Text.StartsWith(Tf("All of {0}", Title("JUNK"))), "All of Junk: " + mapScope.Text);
+            menu = MapScopeMenu();
+            menu.Items.OfType<ToolStripMenuItem>().First().PerformClick();
+            menu.Dispose();
+            await Wait(1200);
+            Check(mapScope.Text.StartsWith(Tr("Your picks and what else is on the map")), "back to your picks: " + mapScope.Text);
+
+            log.Add("S8. A section on the rail while on the Map page: back to making the mod");
+            var junkRail = rail.Controls.OfType<RailButton>().First(b => b.Tag is TreeNode r && r.Tag as string == "JUNK");
+            Click(junkRail, new Point(10, 10));
+            await Wait(1200);
+            Check(!mapShown && catBox.Visible && mainSplit.SplitterDistance == splitWas, $"map closed, the column back at its width ({mainSplit.SplitterDistance})");
+            Check(shownRoot?.Tag as string == "JUNK" && junkRail.On, "Junk shown and lit");
+            await Wait(500);
+            Check(catTree.TopNode == catTree.Nodes[0], "the tree from its top again: " + catTree.TopNode?.Text);
+            Shot("rail-junk");
+
+            log.Add("S9. Double-click the big map of an item on your map: the Map page");
+            await Look("Brain Fungus", true);
+            bool fungusOn = inspItems.All(e => project.MapShown.Contains(e.Id));
+            await Wait(700);
+            DoubleClick(map, new Point(map.Width / 2, map.Height / 2));
+            await Wait(1500);
+            Check(!fungusOn || mapShown, $"on your map: {fungusOn}, Map page open: {mapShown}");
+            HideMap();
+            await Wait();
+
+            log.Add("S10. A category (no map): the card hides, the 3D view fills");
+            var plants = roots.SelectMany(CatNodes).First(n => n.Tag is Category c && c.Name == "Plants (all)");
+            SelectNode(plants);
+            list.SelectedItems.Clear();
+            await Wait(1500);
+            Check(!inspector.DevCard.Visible && inspector.View.InfoLeft == 0, "no card");
+            Shot("category-nocard");
+
+            log.Add("S11. An item placed nowhere while the map was big: the 3D view, and it stays the big one");
+            await Look("Brain Fungus", true);
+            var nowhere = cats.Where(c => c.Section == "JUNK").SelectMany(c => c.Entries).FirstOrDefault(e => e.Group == null && MapPinsOf(e) is not { Count: > 0 });
+            Check(nowhere != null, "an item with no spots: " + nowhere?.Name);
+            if (nowhere != null)
+            {
+                await Look(nowhere.Name, true);
+                Check(!inspector.DevCard.Visible && !settings.LookMap, "no card, 3D big remembered");
+                Shot("nowhere");
+            }
+
+            log.Add("S12. Import a Pip-Boy map built on its own, with your own selection: only the map changes");
+            var file = Path.Combine(Path.GetTempPath(), "ESPM Explore - Map.ba2");
+            var fromMap = Json.Clone(project);
+            var mapIds = cats.SelectMany(c => c.Entries).Where(e => e.Name.StartsWith("Bobblehead: ")).Take(3).Select(e => e.Id).ToHashSet();
+            fromMap.MapShown = mapIds;
+            fromMap.Selected = cats.SelectMany(c => c.Entries).Take(50).Select(e => e.Id).ToHashSet(); // as an older map file: the whole selection in it
+            Ba2Writer.WriteTextures(file, new List<TextureOut> { Importer.SetupTexture(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(fromMap, Json.Options)) });
+            var selBefore = project.Selected.ToHashSet();
+            var mapBefore = project.MapShown.ToHashSet();
+            string? asked = null;
+            TestChoose = (t, ch) => { asked ??= t + "  [" + string.Join(" / ", ch) + "]"; return t.Contains(Path.GetFileName(file)) && ch.Length > 1 ? 1 : 0; }; // Add to my map; OK
+            await ImportBa2From(file);
+            Check(asked != null && asked.Contains(Tr("Add to my map")), "asked: " + asked);
+            Check(project.Selected.SetEquals(selBefore), $"selection unchanged ({project.Selected.Count})");
+            Check(project.MapShown.IsSupersetOf(mapBefore) && project.MapShown.IsSupersetOf(mapIds), $"added to the map ({mapBefore.Count} -> {project.MapShown.Count} ids)");
+            asked = null;
+            TestChoose = (t, ch) => { asked ??= t; return 0; }; // Replace my map
+            await ImportBa2From(file);
+            Check(project.Selected.SetEquals(selBefore) && project.MapShown.SetEquals(mapIds), $"Replace my map: the map is the file's ({project.MapShown.Count}), selection unchanged");
+            File.Delete(file);
+            project.MapShown = mapBefore;
+            TestChoose = null;
+
+            log.Add("S13. Light theme: the card and the Map page");
+            settings.Dark = !settings.Dark; ApplyTheme();
+            await Look("Brain Fungus", false);
+            Shot("light-card");
+            ShowMap();
+            await Wait(1500);
+            Shot("light-mappage");
+            HideMap();
+            settings.Dark = !settings.Dark; ApplyTheme();
+        }
+        catch (Exception ex) { log.Add("  FAIL " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); failed++; }
+        finally
+        {
+            TestChoose = null;
+            project.MapNoRandom = keptRandom;
+            if (keptSetup != null) File.WriteAllText(keptFile, keptSetup);
+        }
+        log.Add(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
+        File.WriteAllLines(Path.Combine(dir, "explore.log"), log);
+    }
+
+    /// <summary>--maptrial &lt;sandbox game folder&gt; &lt;sandbox ini&gt; &lt;log&gt;: the Pip-Boy map's own name through the real
+    /// window, on the user's project (portable copy) and a sandbox game folder (the game's archives hard-linked, never
+    /// written): Build &amp; save with both, the map under a new name, the ESP mod card off, Build map..., Uninstall of one
+    /// map, Import of a map-only archive, the UniMap book. Every dialog's text goes to the log.</summary>
+    internal async Task RunMapTrial(string logPath)
+    {
+        var log = new List<string>();
+        int failed = 0;
+        void Check(bool ok, string what) { log.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+        var data = game!.DataFolder;
+        string D(string f) => Path.Combine(data, f);
+        DateTime T(string f) => File.Exists(D(f)) ? File.GetLastWriteTimeUtc(D(f)) : DateTime.MinValue;
+        string IniList() => game.ReadArchiveList() is var l ? string.Join(", ", l) : "";
+        string Book() => File.Exists(D(UniMap.BookPath)) ? string.Join(", ", System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(D(UniMap.BookPath)), "<MapName>(.*?)</MapName>").Select(m => m.Groups[1].Value)) : "(no book)";
+        string Texts(Control c) => string.Join(" | ", Flat(c).Where(x => x is Label or CheckBox or LinkLabel && x.Visible && x.Text.Trim().Length > 0).Select(x => x.Text.Trim().Replace("\r\n", " ")));
+        static IEnumerable<Control> Flat(Control c) => c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(Flat(x)));
+        TestChoose = (t, ch) => { log.Add("       asked: " + t.Replace("\n", " ") + "  -> " + ch[0]); return 0; };
+        // the next dialog: look at it, change it, then press its main button
+        Action<Form>? onDialog = null;
+        var seen = new HashSet<Form>();
+        var press = new System.Windows.Forms.Timer { Interval = 200 };
+        press.Tick += (_, _) =>
+        {
+            if (Application.OpenForms.Cast<Form>().LastOrDefault() is not Form f || f == this || !f.Visible || seen.Contains(f)) return;
+            seen.Add(f);
+            log.Add($"       dialog \"{f.Text}\": " + Texts(f));
+            var act = onDialog; onDialog = null;
+            try { act?.Invoke(f); } catch (Exception ex) { log.Add("  FAIL in the dialog: " + ex.Message); failed++; }
+            if (f.Visible && f.DialogResult == DialogResult.None && f.AcceptButton is Button b) b.PerformClick(); // (cancelled by the step: left alone)
+        };
+        press.Start();
+        var kept = project;
+        try
+        {
+            log.Add($"project {project.ModName}: {project.Selected.Count} picked, {MapCount()} on the Map page; Data starts with: " + string.Join(", ", Directory.GetFiles(data, "*.ba2").Select(Path.GetFileName).Where(n => !n!.StartsWith("SeventySix"))));
+            log.Add("ini: " + IniList());
+            if (MapCount() == 0) throw new Exception("nothing ticked on the Map page - no map to build");
+            settings.InstallOnBuild = true;
+            ItemFinder.Vortex.TestManages = false;
+            List<string> ComboItems(Form f) => Flat(f).OfType<ComboBox>().Select(c => c.Text + " [" + string.Join("/", c.Items.Cast<object>()) + "]").ToList();
+
+            log.Add("1. Build & save, both cards on, the map named like the mod");
+            project.ModName = "ItemFinder"; project.MapName = "ItemFinder"; project.BuildMod = true; project.PipBoyMap = true;
+            onDialog = f => log.Add("       name boxes: " + string.Join(" ; ", ComboItems(f)));
+            await BuildSaveAsync();
+            Check(File.Exists(D("ItemFinder.ba2")) && File.Exists(D("ItemFinder - Map.ba2")), "ItemFinder.ba2 + ItemFinder - Map.ba2 installed");
+            Check(IniList().Contains("ItemFinder.ba2") && IniList().Contains("ItemFinder - Map.ba2"), "both in the ini: " + IniList());
+            log.Add("       UniMap book: " + Book());
+
+            log.Add("2. Build & save, the map renamed to MapTest");
+            var mod1 = T("ItemFinder.ba2"); var map1 = T("ItemFinder - Map.ba2");
+            onDialog = f =>
+            {
+                var boxes = Flat(f).OfType<ComboBox>().ToList();
+                log.Add("       name boxes before: " + string.Join(" ; ", ComboItems(f)));
+                boxes[1].Text = "MapTest";
+                log.Add("       after typing: " + Texts(f));
+            };
+            await BuildSaveAsync();
+            Check(File.Exists(D("MapTest - Map.ba2")) && IniList().Contains("MapTest - Map.ba2"), "MapTest - Map.ba2 installed and listed");
+            Check(File.Exists(D("ItemFinder - Map.ba2")) && T("ItemFinder - Map.ba2") == map1 && IniList().Contains("ItemFinder - Map.ba2"), "the old ItemFinder - Map.ba2 stays (file and ini), untouched");
+            Check(T("ItemFinder.ba2") > mod1, "ItemFinder.ba2 rebuilt");
+            Check(project.MapName == "MapTest" && project.ModName == "ItemFinder", $"the project remembers the map's own name ({project.MapName}), the mod's stays ({project.ModName})");
+            Check(Book().Contains("MapTest") && Book().Contains("ItemFinder"), "UniMap book has both pages: " + Book());
+            onDialog = f =>
+            {
+                log.Add("       name boxes when opened again: " + string.Join(" ; ", ComboItems(f)));
+                var c = Flat(f).OfType<ComboBox>().ToList();
+                Check(c[1].Text == "MapTest" && c[1].Items.Contains("MapTest") && c[1].Items.Contains("ItemFinder") && c[0].Items.Contains("ItemFinder") && !c[0].Items.Contains("MapTest"),
+                    "opened again: the map box says MapTest, its list has both maps, the mod list only mods");
+                f.DialogResult = DialogResult.Cancel;
+            };
+            Check(AskSave() == null, "(dialog cancelled)");
+
+            log.Add("3. Build & save with the ESP mod card off");
+            var mod2 = T("ItemFinder.ba2"); var map2 = T("MapTest - Map.ba2"); var old2 = T("ItemFinder - Map.ba2");
+            project.BuildMod = false;
+            await Task.Delay(1100); // file times to the second
+            onDialog = f => log.Add("       the off card says: " + Texts(f));
+            await BuildSaveAsync();
+            Check(T("ItemFinder.ba2") == mod2, "ItemFinder.ba2 not touched");
+            Check(T("MapTest - Map.ba2") > map2, "MapTest - Map.ba2 rebuilt");
+            Check(T("ItemFinder - Map.ba2") == old2, "the old map not touched");
+
+            log.Add("4. The Map page's Build map...");
+            project.BuildMod = true; // the card's own state doesn't matter here: the dialog has no ESP card
+            var mod3 = T("ItemFinder.ba2"); var map3 = T("MapTest - Map.ba2");
+            await Task.Delay(1100);
+            onDialog = f => Check(f.Text == Tr("Build map") && Flat(f).OfType<ComboBox>().Count() == 1, $"dialog \"{f.Text}\" with only the map card");
+            await BuildSaveAsync(mapOnly: true);
+            Check(T("ItemFinder.ba2") == mod3 && T("MapTest - Map.ba2") > map3, "only MapTest - Map.ba2 rebuilt");
+
+            log.Add("5. Uninstall: only the old map");
+            onDialog = f =>
+            {
+                var list = Flat(f).OfType<CheckedListBox>().First();
+                var rows = list.Items.Cast<string>().ToList();
+                Check(rows.Contains("ItemFinder.ba2") && rows.Contains("ItemFinder - Map.ba2") && rows.Contains("MapTest - Map.ba2") && rows.Count == 3, "rows: " + string.Join(", ", rows) + "; ticked at the start: " + string.Join(", ", list.CheckedItems.Cast<string>()));
+                for (int i = 0; i < rows.Count; i++) list.SetItemChecked(i, rows[i] == "ItemFinder - Map.ba2");
+            };
+            Uninstall();
+            Check(!File.Exists(D("ItemFinder - Map.ba2")) && !IniList().Contains("ItemFinder - Map.ba2"), "ItemFinder - Map.ba2 gone (file and ini)");
+            Check(File.Exists(D("ItemFinder.ba2")) && File.Exists(D("MapTest - Map.ba2")) && IniList().Contains("ItemFinder.ba2") && IniList().Contains("MapTest - Map.ba2"), "the mod and MapTest stay: " + IniList());
+            Check(Book() == "MapTest", "UniMap book: only MapTest now (" + Book() + ")");
+
+            log.Add("6. Uninstall the mod: the map stays");
+            onDialog = f =>
+            {
+                var list = Flat(f).OfType<CheckedListBox>().First();
+                var rows = list.Items.Cast<string>().ToList();
+                for (int i = 0; i < rows.Count; i++) list.SetItemChecked(i, rows[i] == "ItemFinder.ba2");
+            };
+            Uninstall();
+            Check(!File.Exists(D("ItemFinder.ba2")) && File.Exists(D("MapTest - Map.ba2")) && IniList().Contains("MapTest - Map.ba2"), "ItemFinder.ba2 gone, MapTest - Map.ba2 stays: " + IniList());
+
+            log.Add("7. Import the map-only MapTest - Map.ba2");
+            int onMapBefore = MapCount();
+            var shownBefore = project.MapShown.ToHashSet();
+            project = Project.Fresh(); // as on another PC: nothing picked, so Import doesn't ask replace/add
+            await ImportBa2From(D("MapTest - Map.ba2"));
+            Check(project.MapName == "MapTest" && project.ModName == "ItemFinder", $"imported: map name {project.MapName}, mod name {project.ModName}");
+            Check(project.MapShown.SetEquals(shownBefore), $"the map's {project.MapShown.Count} items back on the Map page (were {onMapBefore})");
+        }
+        catch (Exception ex) { log.Add("  FAIL " + ex.GetType().Name + ": " + ex.Message); failed++; }
+        finally
+        {
+            press.Stop();
+            TestChoose = null;
+            ItemFinder.Vortex.TestManages = null;
+            project = kept;
+        }
+        log.Add(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
+        File.WriteAllLines(logPath, log);
+    }
+#endif
 }

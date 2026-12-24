@@ -51,6 +51,79 @@ sealed class MapView : Control
     readonly ToolTip tip = new() { InitialDelay = 0, ReshowDelay = 0, AutoPopDelay = 20000 };
     string tipText = "";
     public string Message = "";
+    /// <summary>A line over the map's middle on a dark band, drawn even with the map there (the look panel: "only
+    /// random spawns", when the Map page shows none).</summary>
+    public string Notice = "";
+    /// <summary>The look panel's map card: no wheel zoom, no drag (a click there swaps the card with the big view).</summary>
+    public bool Fixed;
+    /// <summary>A button drawn on the map, as the 3D view's (user 2026-12-24: the look panel's Random spawns and Add to
+    /// map, as plain buttons on a panel, looked unlike the 3D view's).</summary>
+    public sealed class Chip
+    {
+        public string Text = "";
+        public bool Lit;
+        public string Tip = "";
+        public Image? Icon;
+        public Action<Rectangle>? Click;
+    }
+    /// <summary>Buttons on the map: a row at the top-right, or (<see cref="ChipsBottom"/>) at the bottom-left.</summary>
+    public readonly List<Chip> Chips = new();
+    public bool ChipsBottom;
+    readonly List<(Rectangle R, Chip C)> chipHits = new();
+    Rectangle chipHover;
+    /// <summary>A click on a <see cref="Fixed"/> map, not on one of its buttons.</summary>
+    public event Action? FixedClicked;
+    public bool OverChip(Point p) => chipHits.Any(h => h.R.Contains(p));
+#if DEVTOOLS
+    /// <summary>Dev (--explore): the drawn buttons where they were last painted, and the zoom and place.</summary>
+    internal List<(Rectangle R, string Text)> DevChips => chipHits.Select(h => (h.R, h.C.Text)).ToList();
+    internal (float Zoom, PointF Origin) DevView => (zoom, origin);
+#endif
+
+    void DrawChips(Graphics g)
+    {
+        chipHits.Clear();
+        if (Chips.Count == 0) return;
+        const int pad = 9, gap = 5; // as the 3D view's (ModelView.DrawBar)
+        int h = Font.Height + 8;
+        int W(Chip c) => TextRenderer.MeasureText(g, c.Text, Font).Width + 2 * pad + (c.Icon != null ? c.Icon.Width + 4 : 0);
+        var rows = new List<List<Chip>> { new() };
+        int rw = 0;
+        foreach (var c in Chips)
+        {
+            int w = W(c);
+            if (rows[^1].Count > 0 && rw + gap + w > Width - 12) { rows.Add(new()); rw = 0; }
+            rw += (rows[^1].Count > 0 ? gap : 0) + w;
+            rows[^1].Add(c);
+        }
+        int y = ChipsBottom ? Height - 6 - rows.Count * h - (rows.Count - 1) * gap : 6;
+        foreach (var row in rows)
+        {
+            int total = row.Sum(W) + gap * (row.Count - 1);
+            int x = ChipsBottom ? 6 : Math.Max(6, Width - 6 - total);
+            foreach (var c in row)
+            {
+                var r = new Rectangle(x, y, W(c), h);
+                bool hover = r == chipHover;
+                using (var band = new SolidBrush(Color.FromArgb(hover ? 235 : 200, hover ? 44 : 20, hover ? 48 : 22, hover ? 56 : 26))) g.FillRectangle(band, r);
+                using (var edge = new Pen(c.Lit ? Color.FromArgb(240, 200, 120) : Color.FromArgb(70, 255, 255, 255))) g.DrawRectangle(edge, r);
+                var tr = r;
+                if (c.Icon != null)
+                {
+                    g.DrawImage(c.Icon, r.X + pad, r.Y + (h - c.Icon.Height) / 2, c.Icon.Width, c.Icon.Height);
+                    tr = new Rectangle(r.X + c.Icon.Width + 4, r.Y, r.Width - c.Icon.Width - 4, r.Height);
+                }
+                TextRenderer.DrawText(g, c.Text, Font, tr, c.Lit ? Color.FromArgb(240, 200, 120) : Color.Gainsboro,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                chipHits.Add((r, c));
+                x += r.Width + gap;
+            }
+            y += h + gap;
+        }
+    }
+
+    /// <summary>Fits again on the next paint (the view moved to another size: the card and the big view swapped).</summary>
+    public void Refit() { fitted = false; Invalidate(); }
 
     public MapView()
     {
@@ -214,13 +287,27 @@ sealed class MapView : Control
         if (ShowLegend) DrawLegend(g);
         if (Hint.Length > 0)
         {
-            var hr = new Rectangle(Ui.S(6), Height - Ui.S(22), Width - Ui.S(12), Ui.S(20));
+            var hr = new Rectangle(HintLeft + Ui.S(6), Height - Ui.S(22), Width - HintLeft - Ui.S(12), Ui.S(20));
             TextRenderer.DrawText(g, Hint, Font, new Rectangle(hr.X + 1, hr.Y + 1, hr.Width, hr.Height), Color.Black, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, Hint, Font, hr, Color.FromArgb(255, 246, 220), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
+        if (Notice.Length > 0) DrawNotice(g);
+        DrawChips(g);
     }
+    void DrawNotice(Graphics g)
+    {
+        int pad = Ui.S(8);
+        var box = new Size(Math.Max(10, Width - 4 * pad), Height);
+        var sz = TextRenderer.MeasureText(g, Notice, Font, box, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+        var r = new Rectangle((Width - sz.Width) / 2 - pad, (Height - sz.Height) / 2 - pad, sz.Width + 2 * pad, sz.Height + 2 * pad);
+        using (var band = new SolidBrush(Color.FromArgb(205, 20, 22, 26))) g.FillRectangle(band, r);
+        TextRenderer.DrawText(g, Notice, Font, Rectangle.Inflate(r, -pad, -pad), Color.FromArgb(255, 246, 220), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+    }
+
     /// <summary>A line of help on the map's bottom-left (the look panel's small map).</summary>
     public string Hint = "";
+    /// <summary>Room kept left of the hint (the look panel's 3D card sits there).</summary>
+    public int HintLeft;
 
     /// <summary>What each colour is: the same box as on the built Pip-Boy map, on the map at the same place (it was
     /// stuck to the window's corner - user 2026-12-05), so it moves and zooms with the map.</summary>
@@ -286,6 +373,13 @@ sealed class MapView : Control
     Bitmap Sprite(Color c, int shape, string icon)
     {
         if (sprites.TryGetValue((c.ToArgb(), shape, icon), out var s)) return s;
+        return sprites[(c.ToArgb(), shape, icon)] = PinPicture(c, shape, icon);
+    }
+
+    /// <summary>A pin as the map draws it (the look panel's "On your map" button shows the item's).</summary>
+    public static Bitmap PinPicture(Color c, int shape, string icon)
+    {
+        Bitmap s;
         float rad = Ui.S(icon.Length > 0 ? 8.5f : 4.5f);
         int size = (int)Math.Ceiling(rad * 2 + Ui.S(3f));
         s = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
@@ -296,7 +390,7 @@ sealed class MapView : Control
             using var dark = new Pen(Color.FromArgb(c.A, 20, 20, 20), Ui.S(1.2f)); // (faded rows: the outline too)
             Pin(g, fill, dark, size / 2f, size / 2f, rad, shape, icon);
         }
-        return sprites[(c.ToArgb(), shape, icon)] = s;
+        return s;
     }
 
     /// <summary>One pin: a dot outside, a square inside a building (at its entrance), a diamond where an event
@@ -366,7 +460,7 @@ sealed class MapView : Control
 
     protected override void OnMouseWheel(MouseEventArgs e)
     {
-        if (map == null) return;
+        if (map == null || Fixed) return;
         var at = ToMap(e.Location);
         float next = Math.Clamp(zoom * (e.Delta > 0 ? 1.25f : 0.8f), 0.08f, 4f);
         origin = new PointF(at.X - e.X / next, at.Y - e.Y / next);
@@ -377,11 +471,17 @@ sealed class MapView : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if (chipHits.LastOrDefault(c => c.R.Contains(e.Location)) is { C: not null } hit)
+        {
+            if (e.Button == MouseButtons.Left) hit.C.Click?.Invoke(hit.R);
+            return;
+        }
+        if (Fixed) { if (e.Button == MouseButtons.Left) FixedClicked?.Invoke(); return; }
         Focus();
         if (e.Button == MouseButtons.Left) { dragFrom = e.Location; dragOrigin = origin; Cursor = Cursors.SizeAll; }
     }
 
-    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); dragFrom = null; Cursor = Cursors.Default; Invalidate(); } // smooth again
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); dragFrom = null; Cursor = Fixed ? Cursors.Hand : Cursors.Default; Invalidate(); } // smooth again
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -392,6 +492,16 @@ sealed class MapView : Control
             Invalidate();
             return;
         }
+        // over a button: its tip, a hand
+        var over = chipHits.LastOrDefault(c => c.R.Contains(e.Location));
+        if (over.R != chipHover) { chipHover = over.R; Invalidate(); }
+        if (over.C != null)
+        {
+            Cursor = Cursors.Hand;
+            if (over.C.Tip != tipText) { tipText = over.C.Tip; tip.Show(tipText, this, e.X + Ui.S(14), e.Y + Ui.S(14)); }
+            return;
+        }
+        Cursor = Fixed ? Cursors.Hand : Cursors.Default;
         // hover: the pins under the pointer (several items can share a spot)
         var hits = new List<string>();
         PointF? hitAt = null;
@@ -418,7 +528,7 @@ sealed class MapView : Control
         }
     }
 
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); tipText = ""; tip.Hide(this); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); tipText = ""; tip.Hide(this); if (chipHover != Rectangle.Empty) { chipHover = Rectangle.Empty; Invalidate(); } }
 
     /// <summary>The game's paper map (the original, not a map changed by a mod), cached as a picture next to the
     /// app's other files until the game's archive changes. Decoding the 4096 px BC7 texture takes a few seconds.</summary>

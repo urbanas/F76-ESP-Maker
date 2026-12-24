@@ -65,6 +65,9 @@ static class ModUpdates
         public Dictionary<int, NexusMod> Mods { get; set; } = new();
         /// <summary>Loose files (paths in Data) that came with a .ba2 from the same download: deleted with it.</summary>
         public Dictionary<string, List<string>> Loose { get; set; } = new();
+        /// <summary>xScal plugin .dll (path in Data) -> its size and time when it was installed or linked: a different
+        /// file there now was replaced outside ESP Maker, so the recorded version no longer says what it is.</summary>
+        public Dictionary<string, string> Stamps { get; set; } = new();
     }
 
     static readonly object gate = new();
@@ -168,6 +171,54 @@ static class ModUpdates
     public static void ForgetLoose(IEnumerable<string> ba2Names)
     {
         lock (gate) { foreach (var n in ba2Names) Data.Loose.Remove(n); Save(); }
+    }
+
+    /// <summary>The .ba2 whose download brought this loose file (path in Data), null = none known.</summary>
+    public static string? OwnerOfLoose(string rel)
+    {
+        lock (gate)
+            return Data.Loose.Where(kv => kv.Key.EndsWith(".ba2", StringComparison.OrdinalIgnoreCase) && kv.Value.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                .Select(kv => kv.Key).FirstOrDefault();
+    }
+
+    /// <summary>A file that says its own version (xScal's dxgi.dll): the record follows it. A record of the same version
+    /// (from the download, with the exact Nexus file) is kept; another version replaces it (the file was updated
+    /// some other way), and the versions then decide.</summary>
+    public static void RecordFile(string key, int modId, string version)
+    {
+        lock (gate)
+        {
+            if (Data.Sources.TryGetValue(key, out var s) && s.ModId == modId && s.Version != null && SameVersion(s.Version, version)) return;
+            Data.Sources[key] = new Source { ModId = modId, Version = version, Via = "file" };
+            Save();
+        }
+    }
+
+    /// <summary>Forgets what is known about these (deleted) mods.</summary>
+    public static void Forget(IEnumerable<string> keys)
+    {
+        lock (gate)
+        {
+            foreach (var k in keys) { Data.Sources.Remove(k); Data.Loose.Remove(k); Data.Stamps.Remove(k); }
+            Save();
+        }
+    }
+
+    /// <summary>The size + time a plugin file had when it was installed or linked (null = not noted).</summary>
+    public static string? StampOf(string rel)
+    {
+        lock (gate) return Data.Stamps.TryGetValue(rel, out var s) ? s : null;
+    }
+
+    /// <summary>Notes a plugin file's size + time (null forgets it).</summary>
+    public static void SetStamp(string rel, string? stamp)
+    {
+        lock (gate)
+        {
+            if (stamp == null ? !Data.Stamps.Remove(rel) : Data.Stamps.TryGetValue(rel, out var s) && s == stamp) return;
+            if (stamp != null) Data.Stamps[rel] = stamp;
+            Save();
+        }
     }
 
     /// <summary>Is a download newer than what is installed? 1 newer, 0 the same, -1 older, null = can't tell (nothing

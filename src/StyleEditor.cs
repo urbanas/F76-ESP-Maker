@@ -564,7 +564,6 @@ public sealed class StyleEditor : UserControl
     }
     readonly Seg pickShape = new(Tr("Ball"), Tr("Mat"));
     readonly CheckBox pickShow = new() { Text = Tr("Show the zone in game"), AutoSize = true };
-    readonly CheckBox pickCycle = new() { Text = Tr("Comes and goes (test: 5 s on, 3 s off)"), AutoSize = true };
     readonly NumericUpDown pickStrength = new() { Minimum = 5, Maximum = 100, Increment = 5, Width = 48 };
     readonly Seg pickDrawing = new(Tr("Rim + rings"), Tr("Rim only"));
     /// <summary>The mat's thickness above the ground in cm (Style.PickThickness).</summary>
@@ -852,9 +851,6 @@ public sealed class StyleEditor : UserControl
         pickShowRows.AddRange(Row(zoneSection, Tr("Drawing"), pickDrawing));
         pickShowRows.AddRange(zoneSection.Body.Controls.Cast<Control>().Skip(before).Where(c => !pickShowRows.Contains(c)));
         pickDrawing.Picked += i => { if (loading) return; style.PickRimOnly = i == 1; Edited(); };
-        // "Comes and goes" hidden for 2.8 (user, 2026-11-26: untested in game); Builder ignores Style.PickCycle too
-        // Row(zoneSection, "", pickCycle);
-        pickCycle.CheckedChanged += (_, _) => { if (loading) return; style.PickCycle = pickCycle.Checked; Edited(); };
 
         // the sonar ping: round the item like the zone, its own layer (user, 2026-11-26; was a row of The item)
         var pingSection = layerSections["ping"] = new Section(Tr("Ping"), PingWhy);
@@ -1183,7 +1179,6 @@ public sealed class StyleEditor : UserControl
         pickShape.Selected = style.PickMat ? 1 : 0;
         pickDrawing.Selected = style.PickRimOnly ? 1 : 0;
         pickShow.Checked = style.PickShow;
-        pickCycle.Checked = style.PickCycle;
         hitShow.Checked = style.HitShow;
         hitShape.Selected = Math.Clamp(style.HitShape, 0, 2);
         foreach (var c in hitUpRows) c.Visible = style.HitShape != Hitbox.ShapeBall;

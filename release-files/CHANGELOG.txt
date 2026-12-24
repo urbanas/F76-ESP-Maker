@@ -1,6 +1,29 @@
 ESP Maker - changes
 ===================
 
+2.14
+New
+- The Pip-Boy map has its own name, apart from the ESP mod: Build & save has a name box on each
+  card, and the Map page has "Build map..." to build only the map. Building the ESP mod without the
+  map no longer removes a map you built earlier; Uninstall lists maps on their own.
+- Build & save: new cards with clearer On / Off switches.
+- Look editor: the map and the 3D view are both on screen. The small card in the corner shows the
+  other one - click it to swap. On the map, "Random spawns" and "+ Add to map" (or "On your map")
+  are right there.
+- Map page: a "Show" list picks what the map shows (your picks and what else is on the map, one
+  section of your picks, or a whole category); search still works. The category column on the left
+  is hidden while the map is open, and clicking a section on the left bar goes back to the items.
+- Mod manager: installs xScal and its plugins (xScal next to the game, plugins in Data\XSCAL\Plugins)
+  and keeps track of their versions and updates on Nexus. A plugin that came with a mod is listed
+  under it; a plugin you replaced by hand says so.
+Fixed
+- A map built on its own ("X - Map.ba2" without the ESP mod) could not be imported. Importing a map
+  now changes only the map: it asks whether to replace your map or add to it, and your selection stays.
+- Deleting one HUD mod no longer removes hudmodloader.ini, which every HUD mod shares - only its own
+  lines go.
+- The map in the look editor keeps its zoom when Random spawns is turned on or off.
+- ESP Maker failed to start from a shortcut set to "Run: Minimized" (SplitterDistance error).
+
 2.13.3
 New
 - File > Copy the selected item list (to the clipboard) and Save the selected item list... (a .txt file):

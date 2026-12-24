@@ -10,37 +10,50 @@ sealed class LookPanel : UserControl
     readonly Label sub = new() { Dock = DockStyle.Fill, ForeColor = Color.DimGray, UseMnemonic = false, AutoEllipsis = true };
     /// <summary>The line under the title.</summary>
     readonly Panel subRow = new() { Dock = DockStyle.Top, Height = 26 };
-    /// <summary>The bar over the preview (user 2026-12-05, option A of the mock-up: the small map under the 3D view was
-    /// cramped): "3D | Map · 658" switches the preview to the item's map, the Pip-Boy map button puts it on your map
-    /// (and once on it: dot colour, Map page, take off).</summary>
-    readonly FlowLayoutPanel viewBar = new() { Dock = DockStyle.Top, Visible = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 4) };
-    readonly Seg viewSeg = new("3D", "Map") { Selected = 0, Margin = new Padding(0, 0, 8, 0) };
-    /// <summary>Everything about the Pip-Boy map in one button (user 2026-12-06: "Add to map", "Dot colour" and "Show on
-    /// map" next to the Map tab were confusing): "+ Add to map", or once on it "● On your map ▾" (the
-    /// dot in its colour) opening a menu with the dot colour, the Map page and "Take off".</summary>
-    readonly Button mapButton = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseMnemonic = false, Margin = new Padding(0, 0, 12, 0), TextImageRelation = TextImageRelation.ImageBeforeText, ImageAlign = ContentAlignment.MiddleLeft };
-    /// <summary>"On your map ▾" was clicked (the main window opens the menu under it).</summary>
-    public event Action<Control>? MapMenuClicked;
-    /// <summary>The map preview was double-clicked (the main window opens the Map page on what is shown).</summary>
+    /// <summary>The 3D view and the item's map, both always in sight (option C of the look-view mock-up, user 2026-12-24,
+    /// tools/mockups/look-view-bar; it replaced the "3D | Map" switch): one fills the view, the other is a card on its
+    /// bottom-left (both cards the same size), and a click on the card swaps them. The map's Random spawns and Add to
+    /// map are drawn on the map as the 3D view's buttons are: at the bottom of the map card, top-right on the big map.</summary>
+    readonly Panel stage = new() { Dock = DockStyle.Fill };
+    readonly Panel card = new() { Visible = false, Padding = new Padding(1) };
+    readonly Label cardTitle = new() { Dock = DockStyle.Top, AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 4, 0), Cursor = Cursors.Hand };
+    readonly Panel cardBody = new() { Dock = DockStyle.Fill };
+    /// <summary>Random spawns, as on the Map page (user 2026-12-24: bobbleheads have only random spawns - with it off the
+    /// map was gone, and with it the way to put them on your map).</summary>
+    bool randomOn = true;
+    /// <summary>Random spawns was clicked (true = show them; the main window stores it in the setup, as the Map page's).</summary>
+    public event Action<bool>? RandomSpawnsChanged;
+    /// <summary>Random spawns as the setup has it.</summary>
+    public bool RandomSpawns { set { randomOn = value; MakeChips(); } }
+    /// <summary>"On your map ▾" was clicked (the main window opens the menu there: the control, and the point under the button).</summary>
+    public event Action<Control, Point>? MapMenuClicked;
+    /// <summary>The big map was double-clicked (the main window opens the Map page on what is shown).</summary>
     public event Action? MapClicked;
     /// <summary>"+ Add to map" was clicked (true; false = take it off, from the menu).</summary>
     public event Action<bool>? MapAddClicked;
-    /// <summary>The map in place of the 3D view: wheel zooms, drag moves, hover names the spot (user 2026-12-06: the
-    /// picture could not be zoomed). The main window sets its <see cref="MapView.Source"/> (the Map page's picture).</summary>
-    public readonly MapView MapBox = new() { Dock = DockStyle.Fill, Visible = false, ShowLegend = false };
-    bool hasMap, onMap;
+    /// <summary>The item's map: big, wheel zooms, drag moves, hover names the spot; as the card it only shows and
+    /// swaps on a click. The main window sets its <see cref="MapView.Source"/> (the Map page's picture).</summary>
+    public readonly MapView MapBox = new() { Dock = DockStyle.Fill, Visible = false, ShowLegend = false, Fixed = true, Cursor = Cursors.Hand };
+    /// <summary>There is a map to show (null layers = none: no card).</summary>
+    bool hasCard;
+    bool onMap;
+    /// <summary>The item's pin as the map draws it (its colour, shape and icon), on "On your map ▾".</summary>
+    Bitmap? pin;
+    string mapTitle = "", bigHint = "";
+    long swappedAt;
     /// <summary>What the map was last fitted to: a colour change keeps the user's zoom, other items refit.</summary>
     string mapKey = "";
 
     /// <summary>The shown items' map: spot count, whether they are on your map, and how to draw it (null = no map:
-    /// the bar hides and the 3D view shows).</summary>
-    public void SetMap(int spots, bool isOnMap, List<MapView.Layer>? layers, Color? dot = null, string icon = "")
+    /// the card hides and the 3D view fills). <paramref name="notice"/> is drawn over the map (no spots to show);
+    /// <paramref name="fitKey"/> names what is shown: the map refits only when it changes.</summary>
+    public void SetMap(int spots, bool isOnMap, List<MapView.Layer>? layers, Color? dot = null, string icon = "", string notice = "", string hint = "", string fitKey = "")
     {
-        // on the map: the button shows the dots' colour (the colour is only offered then)
+        // on the map: the button shows a dot in its colour, the icon white in it (user 2026-12-24: the map's own pin
+        // shapes - rings, squares - were harder to see there)
         Bitmap? pic = null;
         if (isOnMap && dot is Color d)
         {
-            // its pin as on the map: the colour, and the icon in it
             int s = Ui.S(icon.Length > 0 ? 18 : 12);
             pic = new Bitmap(s, s);
             using var g = Graphics.FromImage(pic);
@@ -49,55 +62,142 @@ sealed class LookPanel : UserControl
             using var ring = new Pen(Color.FromArgb(90, 0, 0, 0));
             MapView.Pin(g, b, ring, s / 2f, s / 2f, s / 2f - 1, 0, icon);
         }
-        var old = mapButton.Image;
-        mapButton.Image = pic;
+        var old = pin;
+        pin = pic;
         old?.Dispose();
-        hasMap = spots > 0 && layers != null;
+        hasCard = layers != null;
         onMap = isOnMap;
-        viewBar.Visible = layers != null;
+        bigHint = hint;
+        MapBox.Notice = notice;
         MapBox.Layers.Clear();
         if (layers != null) MapBox.Layers.AddRange(layers);
-        var key = string.Join("|", (layers ?? new()).Select(l => l.Name + ":" + l.Pins.Count));
+        // refit for other items only: Random spawns on / off keeps the zoom (user 2026-12-24: the map jumped in size)
+        var key = (fitKey.Length > 0 ? fitKey : string.Join("|", (layers ?? new()).Select(l => l.Name))) + (layers == null ? "-" : "");
         if (key != mapKey) { mapKey = key; MapBox.FitTo(MapBox.Layers.SelectMany(l => l.Pins).Select(p => p.At)); }
         MapBox.Invalidate();
         int random = (layers ?? new()).Sum(l => l.Pins.Count(p => (p.Shape & WorldSpots.RandomShape) != 0));
-        viewSeg.SetText(1, spots > 0 ? Tf("Map · {0}", MapItem.CountText(spots, random)) : Tr("Map"));
-        viewSeg.Off = spots > 0 ? -1 : 1;
-        // on the map: an amber chip (as the Map rail badge); else a plain button in the theme
-        if (isOnMap) { mapButton.FlatStyle = FlatStyle.Flat; mapButton.FlatAppearance.BorderColor = Ui.Accent; mapButton.BackColor = Ui.AccentSoft; mapButton.FlatAppearance.MouseOverBackColor = Ui.AccentSoft; }
-        else if (Ui.Dark) { mapButton.FlatStyle = FlatStyle.Flat; mapButton.FlatAppearance.BorderColor = Ui.Line; mapButton.BackColor = Ui.Hover; mapButton.FlatAppearance.MouseOverBackColor = Ui.Hover; }
-        else { mapButton.FlatStyle = FlatStyle.Standard; mapButton.UseVisualStyleBackColor = true; mapButton.FlatAppearance.MouseOverBackColor = Color.Empty; }
-        mapButton.ForeColor = Ui.Fg;
-        mapButton.Text = isOnMap ?" " + Tr("On your map") + " ▾" /* a space: room after the dot */ : Tr("+ Add to map");
-        tips.SetToolTip(mapButton, isOnMap ? Tr("Its dots are on the Pip-Boy map built into the mod. Click for the dot colour, the Map page, or to remove it.")
-                                           : Tr("Puts its dots on the Pip-Boy map built into the mod (ticks it on the Map page)."));
-        ShowMapView();
+        mapTitle = spots > 0 ? Tf("Map · {0}", MapItem.CountText(spots, random)) : Tr("Map");
+        Place();
+    }
+
+    /// <summary>Random spawns and Add to map (or "On your map ▾") on the map.</summary>
+    void MakeChips()
+    {
+        MapBox.Chips.Clear();
+        MapBox.Chips.Add(new MapView.Chip
+        {
+            Text = (randomOn ? "● " : "○ ") + Tr("Random spawns"), Lit = randomOn,
+            Tip = Tr("Ring = random spawn: often something else there") + ". " + Tr("Untick to show only the spots where the item always is - on the built Pip-Boy map too."),
+            Click = _ => RandomSpawnsChanged?.Invoke(!randomOn),
+        });
+        MapBox.Chips.Add(new MapView.Chip
+        {
+            Text = onMap ? Tr("On your map") + " ▾" : Tr("+ Add to map"), Lit = onMap, Icon = onMap ? pin : null,
+            Tip = onMap ? Tr("Its dots are on the Pip-Boy map built into the mod. Click for the dot colour, the Map page, or to remove it.")
+                        : Tr("Puts its dots on the Pip-Boy map built into the mod (ticks it on the Map page)."),
+            Click = r => { if (onMap) MapMenuClicked?.Invoke(MapBox, new Point(r.X, r.Bottom)); else MapAddClicked?.Invoke(true); },
+        });
+        MapBox.ChipsBottom = MapBox.Fixed;
+        MapBox.Invalidate();
     }
     readonly ToolTip tips = new() { AutoPopDelay = 20000 }, resetTips = new() { AutoPopDelay = 20000 };
-    /// <summary>The switch is on Map (the main window keeps it in the settings).</summary>
+    /// <summary>The map fills the view, the 3D item is the card (the main window keeps it in the settings).</summary>
     public bool MapMode { get; set; }
-    /// <summary>The switch was clicked (true = Map).</summary>
+    /// <summary>The card was clicked: the two swapped (true = the map is big now).</summary>
     public event Action<bool>? MapModeChanged;
 
-    /// <summary>What is shown has no map (a category's look, an item placed nowhere): the 3D view shows, and the
-    /// switch goes to 3D too - the next item opens on what the user was looking at, not a Map choice from items ago
-    /// (user 2026-12-07: glow of an item, then an Eyebot showed its map). Not for the moment the world is loading.</summary>
+    /// <summary>What is shown has no map (a category's look, an item placed nowhere): the 3D view fills, and it stays
+    /// the big one - the next item opens on what the user was looking at, not a big map from items ago (user
+    /// 2026-12-07: glow of an item, then an Eyebot showed its map). Not for the moment the world is loading.</summary>
     public void NoMap()
     {
         SetMap(0, false, null);
         if (MapMode) { MapMode = false; MapModeChanged?.Invoke(false); }
     }
 
-    /// <summary>The switch to Map (or 3D), as if clicked (the list's "Show on map").</summary>
-    public void ShowMapView(bool map) { MapMode = map; MapModeChanged?.Invoke(map); ShowMapView(); }
+    /// <summary>The map big (or the 3D view), as if the card was clicked (the list's "Show on map").</summary>
+    public void ShowMapView(bool map) { MapMode = map; MapModeChanged?.Invoke(map); Place(); }
 
-    /// <summary>The 3D view or the map, as the switch says (the map only when there is one).</summary>
-    void ShowMapView()
+    void Swap()
     {
-        bool map = MapMode && hasMap;
-        viewSeg.Selected = map ? 1 : 0;
-        MapBox.Visible = map;
-        View.Visible = !map;
+        swappedAt = Environment.TickCount64;
+        MapMode = !MapMode;
+        MapModeChanged?.Invoke(MapMode);
+        Place();
+    }
+
+    /// <summary>Puts the 3D view and the map where <see cref="MapMode"/> says: one fills the view, the other is the card.</summary>
+    void Place()
+    {
+        bool big = MapMode && hasCard;
+        stage.SuspendLayout();
+        bool moved;
+        if (big)
+        {
+            moved = Move(MapBox, stage);
+            Move(View, cardBody);
+            cardTitle.Text = "⤢ " + Tr("3D");
+        }
+        else
+        {
+            Move(View, stage);
+            moved = Move(MapBox, cardBody);
+            cardTitle.Text = mapTitle + "  ⤢";
+        }
+        View.Mini = big;
+        MapBox.Fixed = !big;
+        MapBox.Cursor = big ? Cursors.Default : Cursors.Hand;
+        MapBox.Hint = big ? bigHint : "";
+        MapBox.ShowNames = big; // the card is too small for names
+        MakeChips();
+        tips.SetToolTip(cardTitle, big ? Tr("Click: the 3D view big again") : Tr("Click: the map big"));
+        MapBox.Visible = hasCard;
+        View.Visible = true;
+        card.Visible = hasCard;
+        Theme();
+        LayoutCard();
+        card.BringToFront();
+        stage.ResumeLayout();
+        if (moved) MapBox.Refit();
+    }
+
+#if DEVTOOLS
+    /// <summary>Dev (--explore): the card, its title, and whether the map is the big one.</summary>
+    internal Control DevCard => card;
+    internal Control DevCardTitle => cardTitle;
+    internal Control DevStage => stage;
+    internal bool DevMapBig => MapMode && hasCard;
+#endif
+
+    static bool Move(Control c, Control to)
+    {
+        if (c.Parent == to) return false;
+        to.Controls.Add(c);
+        c.Dock = DockStyle.Fill;
+        return true;
+    }
+
+    /// <summary>The card in the 3D view's colours (its buttons' dark band and thin light edge), in either theme.</summary>
+    void Theme()
+    {
+        card.BackColor = Color.FromArgb(78, 80, 84);
+        cardTitle.BackColor = Color.FromArgb(20, 22, 26);
+        cardTitle.ForeColor = Color.Gainsboro;
+    }
+
+    /// <summary>The card on the view's bottom-left, the same size whichever it shows (the 3D view's size line starts
+    /// right of it, the big map's hint too).</summary>
+    void LayoutCard()
+    {
+        bool big = MapMode && hasCard;
+        View.InfoLeft = View.InfoAbove = 0;
+        MapBox.HintLeft = 0;
+        if (!card.Visible) return;
+        int m = Ui.S(8), w = Ui.S(260), titleH = Ui.S(24);
+        cardTitle.Height = titleH;
+        int h = titleH + Ui.S(170) + 2;
+        card.Bounds = new Rectangle(m, Math.Max(m, stage.Height - h - m), w, h);
+        if (big) MapBox.HintLeft = w + m; else (View.InfoLeft, View.InfoAbove) = (w + m, h + m);
     }
     readonly CheckBox tick = new() { Dock = DockStyle.Top, Height = 28, Text = Tr("Lights up in the game"), AutoCheck = false };
     /// <summary>Whose look it uses: "Uses the Bosses look..." or "Own look · use the Bosses look again".</summary>
@@ -240,11 +340,16 @@ sealed class LookPanel : UserControl
         titleRow.Controls.Add(detachGap);
         titleRow.Controls.Add(Detach);
         subRow.Controls.Add(sub);
-        // the bar over the preview: [3D | Map · n] [+ Add to map / ● On your map ▾]
-        viewBar.Controls.AddRange(new Control[] { viewSeg, mapButton });
-        MapBox.DoubleClick += (_, _) => { if (onMap) MapClicked?.Invoke(); }; // not on your map: nothing to open there
-        mapButton.Click += (_, _) => { if (onMap) MapMenuClicked?.Invoke(mapButton); else MapAddClicked?.Invoke(true); };
-        viewSeg.Picked += i => { MapMode = i == 1; MapModeChanged?.Invoke(MapMode); ShowMapView(); };
+        // the map card / big map (option C): see Place
+        card.Controls.Add(cardBody);
+        card.Controls.Add(cardTitle);
+        cardTitle.Font = new Font(Loc.UiFont, 9f, FontStyle.Bold);
+        cardTitle.Click += (_, _) => Swap();
+        MapBox.FixedClicked += Swap;
+        View.MiniClicked += Swap;
+        // the big map: a double-click opens the Map page (not the second click of the one that made it big)
+        MapBox.DoubleClick += (_, _) => { if (!MapBox.Fixed && onMap && !MapBox.OverChip(MapBox.PointToClient(Cursor.Position)) && Environment.TickCount64 - swappedAt > SystemInformation.DoubleClickTime) MapClicked?.Invoke(); };
+        stage.Resize += (_, _) => LayoutCard();
         foreach (var c in new Control[] { switchRow, tick, subRow, titleRow }) header.Controls.Add(c);
         scroll.Controls.Add(Editor);
         scroll.Controls.Add(sameHint);
@@ -252,10 +357,11 @@ sealed class LookPanel : UserControl
         scroll.Dock = DockStyle.Left;
         View.Dock = DockStyle.Fill;
         pickRow.Dock = DockStyle.Top;
-        right.Controls.Add(View);
-        right.Controls.Add(MapBox);
+        stage.Controls.Add(View);
+        cardBody.Controls.Add(MapBox);
+        stage.Controls.Add(card);
+        right.Controls.Add(stage);
         right.Controls.Add(pickRow);
-        right.Controls.Add(viewBar);
         body.Controls.Add(right);
         body.Controls.Add(scroll);
         body.Controls.Add(header);

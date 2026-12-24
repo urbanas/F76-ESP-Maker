@@ -82,16 +82,18 @@ the online check allowed, or press "Check for updates"). No Nexus account is nee
 from a Nexus download or by Vortex are linked to Nexus by themselves; "Link to Nexus..." links any
 other. "Nexus page" opens the mod's Files tab - download the update there, then drag it onto the
 list: a newer version replaces the old one and keeps its place. A red badge on the Mods button
-counts the mods with an update.
+counts the mods with an update. xScal: Install mod... puts xScal next to the game and its
+plugins in Data\XSCAL\Plugins; they are listed at the end with their versions and Nexus updates.
 Map (left bar, View -> Map, Ctrl+M): where the things you picked are found, on the game's Pip-Boy
 map. Wheel zooms, drag moves, point at a mark to see what it is. Square = inside a building (marked
 at its entrance), diamond = only during an event, ring = a random spawn (something else often
 spawns there; untick "Random spawns" to show only the sure spots). Place names are only on this
-screen, not on the game map. Tick what to show; pick a category on the left to add items you
+screen, not on the game map. Tick what to show; "Show" picks a category to add items you
 didn't pick. Build & save can mark the same on your in-game Pip-Boy map, with a
 legend; turn its "ESP mod" switch off to install only the map. With UniMap (Multi Map Extender)
 installed, the map is a page in an "ESP Maker" map book instead of replacing the game's map (Home
-/ End switch books in the Pip-Boy). In the look editor, "3D | Map" shows one item's spots, "+ Add to map" puts it on your
+/ End switch books in the Pip-Boy). "Build map..." builds only the map, under its own name. In the
+look editor, the small card in the corner swaps the 3D view and the item's map; "+ Add to map" puts it on your
 map, and "On your map" picks its dot colour and icon.
 Raid helpers (left bar, above Map): help for the Gleaming Depths raid, each one a switch. Objectives:
 the Guardian (EN06)'s shield generator can be hit above its head from the front, fuel canisters are

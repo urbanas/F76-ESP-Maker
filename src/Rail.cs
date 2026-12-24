@@ -455,7 +455,18 @@ sealed class RailButton : Control
 sealed class FlatList : ListView
 {
     // owner-drawn rows repaint on every mouse move (hot tracking): without this they flicker
-    public FlatList() => DoubleBuffered = true;
+    public FlatList()
+    {
+        DoubleBuffered = true;
+        // .NET also shows a row's tip for the row the keyboard moves to ("keyboard tooltip"): the tips are only
+        // wanted under the mouse (user, 2026-12-24). That tip has its own ToolTip, not public: turn it off.
+        if (typeof(ListView).GetProperty("KeyboardToolTip", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.GetValue(this) is ToolTip keyTip)
+        {
+            keyTip.Active = false;
+            keyTip.Popup += (_, e) => e.Cancel = true;
+        }
+    }
 
     protected override void WndProc(ref Message m)
     {
@@ -936,22 +947,38 @@ sealed class Toggle : Control
     protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) Flip(); base.OnKeyDown(e); }
     protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
     protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    bool hover;
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Ui.Panel);
+        // behind it: the first parent with a real colour (inside a transparent panel, Clear(Transparent) drew a light box)
+        var under = Parent;
+        while (under != null && under.BackColor.A < 255) under = under.Parent;
+        g.Clear(under?.BackColor ?? Ui.Panel);
         int h = Height - 2, w = Width - 2;
         using var pill = new GraphicsPath();
         pill.AddArc(1, 1, h, h, 90, 180);
         pill.AddArc(w - h + 1, 1, h, h, 270, 180);
         pill.CloseFigure();
-        using (var b = new SolidBrush(!Enabled ? Ui.Hover : on ? Ui.Accent : Ui.Line)) g.FillPath(b, pill);
-        if (Focused) using (var p = new Pen(Ui.Fg)) g.DrawPath(p, pill);
-        int k = h - Ui.S(4);
-        using var knob = new SolidBrush(!Enabled ? Ui.Line : Ui.Dark ? Ui.Fg : Ui.Window);
-        g.FillEllipse(knob, on ? w - k - Ui.S(1) : Ui.S(3), Ui.S(3), k, k);
+        // off: an outlined pill with a grey knob, on: filled - like Windows' own switches (user 2026-12-24: a pill filled in
+        // a near-background grey did not look like something to click)
+        if (on && Enabled) using (var b = new SolidBrush(hover ? ControlPaint.Light(Ui.Accent, 0.15f) : Ui.Accent)) g.FillPath(b, pill);
+        else
+        {
+            using (var b = new SolidBrush(hover && Enabled ? Ui.Hover : Ui.Window)) g.FillPath(b, pill);
+            using var edge = new Pen(!Enabled ? Ui.Line : Ui.Muted, Ui.S(1.5f));
+            g.DrawPath(edge, pill);
+        }
+        if (Focused) using (var p = new Pen(Ui.Fg, Ui.S(1.5f))) g.DrawPath(p, pill);
+        int k = h - Ui.S(on ? 6 : 8);
+        int ky = (Height - k) / 2;
+        using var knob = new SolidBrush(!Enabled ? Ui.Line : on ? (Ui.Dark ? Ui.Window : Color.White) : Ui.Muted);
+        g.FillEllipse(knob, on ? w - k - Ui.S(3) : Ui.S(5), ky, k, k);
     }
 }
 
@@ -1069,6 +1096,166 @@ sealed class OptionCard : TableLayoutPanel
         using (var b = new SolidBrush(BackColor)) g.FillPath(b, path);
         using var p = new Pen(Switch.Checked && usable ? Ui.Accent : Ui.Line, Ui.S(1f));
         g.DrawPath(p, path);
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) { image?.Dispose(); faded?.Dispose(); } base.Dispose(disposing); }
+}
+
+/// <summary>A mod the Build & save dialog builds - the ESP mod, the Pip-Boy map (user 2026-12-24: on the old cards the name
+/// boxes sat at different places and the switch didn't look like one). Fixed columns, so every card lines up:
+/// icon | title (+ count) and what it holds | "Off/On" + a switch, a picture under it; then "Name" + its box and the file
+/// it makes across the card. Off: the box is greyed and the file line says the one in the game stays as it is.
+/// Only the switch and the title row flip it (not the whole card: there is a box to type in). 100 % pixels (Ui.Dialog scales).</summary>
+sealed class ModCard : TableLayoutPanel
+{
+    public const int IconWidth = 40, TextWidth = 236, SideWidth = 104;
+    public readonly Toggle Switch = new() { Size = new Size(44, 22), Margin = new Padding(6, 0, 0, 0), Anchor = AnchorStyles.Right };
+    public readonly FlowLayoutPanel Lines = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Margin = new Padding(0, 2, 0, 0) };
+    public readonly ComboBox NameBox = new() { DropDownStyle = ComboBoxStyle.DropDown, Margin = new Padding(0, 0, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right };
+    readonly Label title, state, nameLabel, file;
+    readonly PictureBox pic;
+    readonly TableLayoutPanel nameRow;
+    string onText = "", offText = "";
+    Bitmap? image, faded;
+    bool usable = true;
+
+    /// <summary>The switch was flipped (by the switch or a click on the title row).</summary>
+    public event Action? Toggled;
+
+    public ModCard(string titleText, string glyph, int badge = 0)
+    {
+        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        ColumnCount = 3; RowCount = 3;
+        // column widths from the contents' minimum sizes (Ui.Dialog scales those; it doesn't scale column styles)
+        for (int i = 0; i < 3; i++) ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        Padding = new Padding(12, 10, 12, 10);
+        Margin = new Padding(0, 0, 0, 10);
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        var icon = new Label { Text = glyph, Font = new Font("Segoe UI Emoji", 15f), AutoSize = false, Size = new Size(IconWidth, 30), TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent, Margin = Padding.Empty, UseMnemonic = false };
+        var head = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0, 4, 0, 0) };
+        title = new Label { Text = titleText, AutoSize = true, UseMnemonic = false, BackColor = Color.Transparent, Margin = new Padding(0, 0, 6, 0) };
+        head.Controls.Add(title);
+        if (badge > 0)
+            head.Controls.Add(new Label { Text = badge.ToString("N0"), AutoSize = true, BackColor = Ui.Accent, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 0), Margin = new Padding(0, 1, 0, 0) });
+        // Windows' own pattern: the state in words next to the switch
+        state = new Label { AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 3, 0, 0), UseMnemonic = false };
+        var side = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0, 4, 0, 0), Anchor = AnchorStyles.Right | AnchorStyles.Top };
+        side.Controls.Add(state);
+        side.Controls.Add(Switch);
+        pic = new PictureBox { Size = new Size(86, 58), SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.Transparent, Margin = new Padding(0, 6, 0, 0), Anchor = AnchorStyles.Right | AnchorStyles.Top, Visible = false };
+        var top = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Margin = Padding.Empty, MinimumSize = new Size(TextWidth, 0), MaximumSize = new Size(TextWidth, 0) };
+        top.Controls.Add(head);
+        top.Controls.Add(Lines);
+        Lines.MaximumSize = new Size(TextWidth - 6, 0);
+        var right = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Margin = Padding.Empty, Anchor = AnchorStyles.Right | AnchorStyles.Top, MinimumSize = new Size(SideWidth, 0) };
+        right.Controls.Add(side);
+        right.Controls.Add(pic);
+        // the name and the file it makes: across the text and the side column, so the boxes of all cards line up
+        nameRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Margin = new Padding(0, 10, 0, 0), MinimumSize = new Size(TextWidth + SideWidth, 0) };
+        nameRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        nameRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        nameLabel = new Label { Text = Tr("Name"), AutoSize = true, BackColor = Color.Transparent, Anchor = AnchorStyles.Left, Margin = Padding.Empty, UseMnemonic = false, MinimumSize = new Size(52, 0) };
+        file = new Label { AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 4, 0, 0), UseMnemonic = false, MaximumSize = new Size(TextWidth + SideWidth - 52, 0) };
+        NameBox.Width = TextWidth + SideWidth - 52;
+        NameBox.Anchor = AnchorStyles.Left; // (its width is set; anchoring both sides would stretch it in an auto-sized row)
+        nameRow.Controls.Add(nameLabel, 0, 0);
+        nameRow.Controls.Add(NameBox, 1, 0);
+        nameRow.Controls.Add(file, 1, 1);
+        Controls.Add(icon, 0, 0);
+        Controls.Add(top, 1, 0);
+        Controls.Add(right, 2, 0);
+        Controls.Add(nameRow, 1, 1);
+        SetColumnSpan(nameRow, 2);
+        Switch.Toggled += () => { Restyle(); Toggled?.Invoke(); };
+        foreach (var c in new Control[] { icon, head, title, state })
+        {
+            c.Cursor = Cursors.Hand;
+            c.MouseClick += (_, _) => Flip();
+        }
+        FontChanged += (_, _) => title.Font = new Font(Font.FontFamily, Font.Size * 1.1f, FontStyle.Bold);
+    }
+
+    void Flip() { if (!usable) return; Switch.Checked = !Switch.Checked; Restyle(); Toggled?.Invoke(); }
+
+    /// <summary>A short muted line under the title.</summary>
+    public Label AddLine(string text)
+    {
+        var l = new Label { Text = text, AutoSize = true, UseMnemonic = false, BackColor = Color.Transparent, ForeColor = Ui.Muted, Margin = new Padding(0, 2, 0, 0), MaximumSize = Lines.MaximumSize };
+        Lines.Controls.Add(l);
+        return l;
+    }
+
+    /// <summary>The file line: what it makes while on, what stays while off.</summary>
+    public void SetFile(string whenOn, string whenOff) { onText = whenOn; offText = whenOff; Restyle(); }
+
+    /// <summary>No name row (nothing to build yet: the card only says why).</summary>
+    public bool NameShown { get => nameRow.Visible; set => nameRow.Visible = value; }
+
+    public bool Checked { get => Switch.Checked; set { Switch.Checked = value; Restyle(); } }
+    public bool On => Switch.Checked && usable;
+
+    /// <summary>False: greyed, the switch off and disabled (e.g. nothing to put on the map yet).</summary>
+    public bool Usable { get => usable; set { usable = value; Switch.Enabled = value; Restyle(); } }
+
+    /// <summary>A picture under the switch (shown faded while the card is off).</summary>
+    public void SetImage(Bitmap? b)
+    {
+        image = b;
+        faded?.Dispose();
+        faded = null;
+        if (b != null)
+        {
+            faded = new Bitmap(b.Width, b.Height);
+            using var g = Graphics.FromImage(faded);
+            var m = new System.Drawing.Imaging.ColorMatrix(new[] {
+                new[] { .3f, .3f, .3f, 0, 0 }, new[] { .59f, .59f, .59f, 0, 0 }, new[] { .11f, .11f, .11f, 0, 0 }, new[] { 0, 0, 0, .45f, 0f }, new[] { 0, 0, 0, 0, 1f } });
+            using var a = new System.Drawing.Imaging.ImageAttributes();
+            a.SetColorMatrix(m);
+            g.DrawImage(b, new Rectangle(0, 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, a);
+        }
+        pic.Visible = b != null;
+        Restyle();
+    }
+
+    public Size PictureSize => pic.Size;
+
+    /// <summary>Colours for the state and the theme (call after the dialog was themed, and on every change).</summary>
+    public void Restyle()
+    {
+        bool lit = On;
+        BackColor = Ui.Window;
+        title.ForeColor = usable ? Ui.Fg : Ui.Muted;
+        state.Text = lit ? Tr("On") : Tr("Off");
+        state.ForeColor = lit ? Ui.Fg : Ui.Muted;
+        state.Visible = usable;
+        // off: no name box (a greyed box shows light grey in dark mode) - the file line says what stays
+        nameLabel.Visible = NameBox.Visible = lit;
+        nameLabel.ForeColor = Ui.Fg;
+        file.Text = lit ? onText : offText;
+        file.ForeColor = lit ? Ui.Accent : Ui.Muted;
+        pic.Image = image == null ? null : lit ? image : faded;
+        Switch.Invalidate();
+        Invalidate(true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Parent?.BackColor ?? Ui.Panel);
+        var box = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+        using var path = Ui.Round(box, Ui.S(7f));
+        using (var b = new SolidBrush(BackColor)) g.FillPath(b, path);
+        using (var p = new Pen(On ? Ui.Accent : Ui.Line, Ui.S(On ? 1.5f : 1f))) g.DrawPath(p, path);
+        // on: an accent bar down the left edge
+        if (On)
+        {
+            using var clip = new Region(path);
+            g.SetClip(clip, CombineMode.Replace);
+            using var bar = new SolidBrush(Ui.Accent);
+            g.FillRectangle(bar, 0, 0, Ui.S(4), Height);
+            g.ResetClip();
+        }
     }
 
     protected override void Dispose(bool disposing) { if (disposing) { image?.Dispose(); faded?.Dispose(); } base.Dispose(disposing); }

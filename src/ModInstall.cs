@@ -57,16 +57,36 @@ static class ModInstall
         using var archive = ArchiveFactory.Open(path);
         var all = archive.Entries.Where(e => !e.IsDirectory && e.Key != null).ToList();
         var ba2 = all.Where(e => e.Key!.EndsWith(".ba2", StringComparison.OrdinalIgnoreCase)).Select(e => e.Key!).ToList();
+        // xScal itself: dxgi.dll (+ xscal.ini) go in the game folder, next to Fallout76.exe
+        var core = FindXscal(all.Select(e => e.Key!).ToList(), path);
+        var gameFiles = new Dictionary<string, string>(StringComparer.Ordinal); // archive key -> path in the game folder
+        if (core != null)
+        {
+            if (MayInstallXscal(owner, game, path, log))
+            {
+                gameFiles[core.Value.Dll] = Xscal.DllPath(game);
+                var ini = Path.Combine(game.GameFolder, Xscal.Ini);
+                if (core.Value.Ini is string k)
+                    if (!File.Exists(ini)) gameFiles[k] = ini;
+                    else log(Tf("Kept your {0} (your xScal settings).", Xscal.Ini));
+            }
+            else if (all.Count <= 2) return done; // nothing else in it
+        }
         var pick = ba2.Count <= 1 ? ba2 : Pick(owner, file, ba2);
         if (ba2.Count > 0 && pick.Count == 0) return done;
-        var plan = Sort(all.Select(e => e.Key!).Where(k => !IsBa2(k)).ToList(), ba2, pick, game);
-        if (ba2.Count == 0 && plan.Data.Count == 0)
+        var coreKeys = core == null ? new HashSet<string>() : new HashSet<string> { core.Value.Dll, core.Value.Ini ?? "" };
+        var plan = Sort(all.Select(e => e.Key!).Where(k => !IsBa2(k) && !coreKeys.Contains(k)).ToList(), ba2, pick, game);
+        if (ba2.Count == 0 && plan.Data.Count == 0 && gameFiles.Count == 0 && core == null)
         {
             var sample = string.Join("\n", all.Take(12).Select(e => "   " + e.Key));
             Show(owner, Tf("{0} has no .ba2 archive in it, so ESP Maker can't install it.\nIt may need a different install (see the mod's page). It holds:\n\n{1}", file, sample),
                 Tr("Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return done;
         }
+        // hudmodloader.ini is every HUD mod's list: never offered to copy over the user's - its lines are merged in after
+        var hudIni = plan.Data.FirstOrDefault(l => HudModLoader.IsIni(l.Rel));
+        if (hudIni != null) plan.Data.Remove(hudIni);
+        string? hudText = null;
         // loose files for Data (configs, Interface\...): ticked = copied; a config already there keeps the user's settings unless ticked
         var loose = new Dictionary<string, string>(StringComparer.Ordinal); // archive key -> path in Data
         var skipped = new List<string>(plan.Elsewhere);
@@ -86,7 +106,13 @@ static class ModInstall
             return done;
         }
         var want = pick.Where(k => MayReplace(owner, game, Path.GetFileName(k), path, log)).ToHashSet(StringComparer.Ordinal);
-        if (want.Count == 0 && (pick.Count > 0 || loose.Count == 0)) return done;
+        if (want.Count == 0 && (pick.Count > 0 || loose.Count == 0) && gameFiles.Count == 0) return done;
+        // a dxgi.dll of another tool (ReShade...) is kept aside; RemoveCore puts it back
+        if (gameFiles.ContainsKey(core?.Dll ?? "\0") && File.Exists(Xscal.DllPath(game)) && Xscal.Installed(game) == null)
+        {
+            File.Move(Xscal.DllPath(game), Path.Combine(game.GameFolder, Xscal.Backup), true);
+            log(Tf("Kept the old {0} as {1}.", Xscal.Dll, Xscal.Backup));
+        }
 
         // one pass through the archive: a solid .7z is slow to open entry by entry
         var looseDone = new List<string>();
@@ -98,6 +124,13 @@ static class ModInstall
                 string to;
                 if (want.Contains(key)) to = Path.Combine(game.DataFolder, Path.GetFileName(key));
                 else if (loose.TryGetValue(key, out var rel)) to = Path.Combine(game.DataFolder, rel);
+                else if (gameFiles.TryGetValue(key, out var g)) to = g;
+                else if (key == hudIni?.Key)
+                {
+                    using var s = new StreamReader(reader.OpenEntryStream(), System.Text.Encoding.Latin1);
+                    hudText = s.ReadToEnd();
+                    continue;
+                }
                 else continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 if (File.Exists(to) && Vortex.IsLink(to)) File.Delete(to); // a link: writing over it would change the file it points at
@@ -109,22 +142,46 @@ static class ModInstall
                     done.Add(Path.GetFileName(key));
                     log(Tf("Installed {0} from {1}", Path.GetFileName(key), file));
                 }
+                else if (gameFiles.ContainsKey(key)) log(Tf("Installed {0} to {1}", Path.GetFileName(to), game.GameFolder));
                 else
                 {
                     looseDone.Add(loose[key]);
                     log(Tf("Installed {0} from {1}", loose[key], file));
                 }
             }
+        if (hudText != null && (done.Count > 0 || looseDone.Count > 0))
+            HudModLoader.Merge(game, hudText, done, looseDone, file, log);
+        // deleted with the mod - also the files kept as they were (the user's own settings file is still the mod's)
+        var kept = looseDone.Concat(plan.Data.Where(l => l.Exists && !loose.ContainsKey(l.Key)).Select(l => l.Rel)).ToList();
         if (done.Count > 0)
         {
             ModUpdates.RecordDownload(path, done, log); // a Nexus download: its updates show in the mod manager
-            // deleted with the mod - also the files kept as they were (the user's own settings file is still the mod's)
-            ModUpdates.RecordLoose(done, looseDone.Concat(plan.Data.Where(l => l.Exists && !loose.ContainsKey(l.Key)).Select(l => l.Rel)).ToList());
+            ModUpdates.RecordLoose(done, kept);
+        }
+        // xScal plugins without a .ba2: each plugin .dll is the mod (its Nexus record, and the files deleted with it)
+        var plugins = done.Count > 0 ? new List<string>() : looseDone.Where(Xscal.IsPlugin).ToList();
+        if (plugins.Count > 0)
+        {
+            ModUpdates.RecordDownload(path, plugins, log);
+            ModUpdates.RecordLoose(plugins, kept);
+        }
+        foreach (var p in looseDone.Where(Xscal.IsPlugin)) Xscal.Restamp(game, p); // this file is the recorded version now
+        string? coreVersion = null;
+        if (core != null && gameFiles.ContainsKey(core.Value.Dll))
+        {
+            ModUpdates.RecordDownload(path, new[] { Xscal.Key }, log);
+            Xscal.Sync(game); // the version in the file decides
+            coreVersion = Xscal.Installed(game) ?? "?";
+            log(Tf("Installed xScal {0} next to {1}.", coreVersion, game.ExeName));
         }
         if (plan.Docs > 0) log(Tf("Left out {0} readme / picture file(s).", plan.Docs));
-        if (looseDone.Count > 0 && done.Count == 0)
-            Show(owner, Tf("Installed {0} file(s) from {1} into Data:\n\n{2}", looseDone.Count, file, List(looseDone)),
-                Tr("Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (coreVersion != null || (looseDone.Count > 0 && done.Count == 0))
+        {
+            var text = coreVersion == null ? "" : Tf("Installed xScal {0} in the game folder, next to {1}.", coreVersion, game.ExeName)
+                + (looseDone.Count > 0 ? "\n\n" : "");
+            if (looseDone.Count > 0) text += Tf("Installed {0} file(s) from {1} into Data:\n\n{2}", looseDone.Count, file, List(looseDone));
+            Show(owner, text, Tr("Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
         // loose files load only from folders the ini lists
         var folders = looseDone.Where(r => r.Contains('\\')).Select(r => r[..r.IndexOf('\\')])
             .Where(f => DataDirs.Contains(f.ToLowerInvariant())).ToList(); // only game folders (not XSCAL)
@@ -192,9 +249,19 @@ static class ModInstall
         }
         // the shallowest "Data" folder; else the picked .ba2's folders; else the parent of the shallowest game folder ("Interface")
         var roots = new List<string>();
+        // an xScal plugin: Name.dll with its signature Name.dll.sig
+        var sigs = keys.Where(k => k.EndsWith(".dll.sig", StringComparison.OrdinalIgnoreCase)).Select(k => string.Join("/", Parts(k))).ToList();
+        bool plugin(string norm) => norm.EndsWith(".dll.sig", StringComparison.OrdinalIgnoreCase)
+                                    || sigs.Contains(norm + ".sig", StringComparer.OrdinalIgnoreCase);
+        bool flatPlugins = false; // the download is just the plugin's files (no Data or XSCAL folder): all go to XSCAL\Plugins
         if (Find(s => s == "data") is { } d) roots.Add(Prefix(d.P, d.I + 1));
         else if (ba2.Count > 0) roots.AddRange(ba2.Select(k => { var p = Parts(k); return Prefix(p, p.Length - 1); }).Distinct());
-        else if (Find(DataDirs.Contains) is { } g) roots.Add(Prefix(g.P, g.I));
+        else if (Find(s => DataDirs.Contains(s) || s == "xscal") is { } g) roots.Add(Prefix(g.P, g.I));
+        else if (sigs.Count > 0)
+        {
+            roots.AddRange(sigs.Select(k => { var p = Parts(k); return Prefix(p, p.Length - 1); }).Distinct());
+            flatPlugins = true;
+        }
         // folders of .ba2 left unpicked are other options: their files stay out
         var other = allBa2.Except(ba2).Select(k => { var p = Parts(k); return Prefix(p, p.Length - 1); })
             .Where(o => !roots.Contains(o, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -209,6 +276,8 @@ static class ModInstall
             var rel = (root == null ? norm : norm[root.Length..]).Replace('/', '\\');
             bool unsafePath = Parts(k).Any(p => p is ".." or ".") || Path.IsPathRooted(k);
             if (root != null && !unsafePath && IsDoc(rel)) { docs++; continue; }
+            // a plugin's files at Data's top (next to its .ba2, or the whole download) belong in XSCAL\Plugins
+            if (root != null && !unsafePath && !rel.Contains('\\') && (flatPlugins || plugin(norm))) rel = Xscal.PluginDir + "\\" + rel;
             if (root == null || unsafePath || rel.StartsWith("fomod\\", StringComparison.OrdinalIgnoreCase)
                 || (!rel.Contains('\\') && GameExt.Contains(Path.GetExtension(rel).ToLowerInvariant())))
                 // a .dll in a Data subfolder (Data\XSCAL\Plugins) is a plugin loader's: it goes to Data; one at Data's top is the game folder's
@@ -232,11 +301,12 @@ static class ModInstall
         return ok ? box.CheckedItems.Cast<Loose>().ToHashSet() : null;
     }
 
-    /// <summary>Delete: the loose files these mods brought along (that no other installed mod also brought).</summary>
+    /// <summary>Delete: the loose files these mods brought along (that no other installed mod also brought).
+    /// hudmodloader.ini never (older installs recorded it): it is every HUD mod's - HudModLoader takes out only their lines.</summary>
     public static List<string> LooseOf(IEnumerable<string> names, IEnumerable<string> keep)
     {
         var k = keep.ToList();
-        return names.SelectMany(n => ModUpdates.LooseOf(n, k)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return names.SelectMany(n => ModUpdates.LooseOf(n, k)).Where(f => !HudModLoader.IsIni(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public static string LooseNote(List<string> files) =>
@@ -256,6 +326,53 @@ static class ModInstall
                 Directory.Delete(dir);
         }
         ModUpdates.ForgetLoose(names);
+    }
+
+    /// <summary>xScal's own download (Nexus 4183): its dxgi.dll and the xscal.ini beside it. Known by the xscal.ini next to
+    /// the dxgi.dll, or by the download's Nexus name. Another mod's dxgi.dll (ReShade-like tools) isn't xScal.</summary>
+    internal static (string Dll, string? Ini)? FindXscal(IReadOnlyList<string> keys, string download)
+    {
+        static string Dir(string k) => k.Replace('\\', '/') is var n && n.LastIndexOf('/') is int i and >= 0 ? n[..(i + 1)] : "";
+        bool nexus = ModUpdates.ParseDownloadName(download)?.ModId == Xscal.NexusId;
+        foreach (var dll in keys.Where(k => Path.GetFileName(k.Replace('\\', '/')).Equals(Xscal.Dll, StringComparison.OrdinalIgnoreCase)).OrderBy(k => k.Length))
+        {
+            if (Dir(dll).Split('/').Any(p => p.Equals("data", StringComparison.OrdinalIgnoreCase))) continue; // never Data's
+            var ini = keys.FirstOrDefault(k => Dir(k) == Dir(dll) && Path.GetFileName(k.Replace('\\', '/')).Equals(Xscal.Ini, StringComparison.OrdinalIgnoreCase));
+            if (ini != null || nexus) return (dll, ini);
+        }
+        return null;
+    }
+
+    /// <summary>xScal is already in the game folder: a newer version replaces it without asking; the same or an older
+    /// one is asked about. Another tool's dxgi.dll there: asked (it is kept as dxgi.dll.before-espmaker).</summary>
+    static bool MayInstallXscal(IWin32Window owner, GameData game, string download, Action<string> log)
+    {
+        var at = Xscal.DllPath(game);
+        if (!File.Exists(at)) return true;
+        var have = Xscal.Installed(game);
+        string question;
+        if (have == null)
+            question = Tf("There is already a {0} in the game folder that isn't xScal's (another tool, such as ReShade, uses the same name). Only one can be there.\n\nReplace it with xScal? The old one is kept as {1} and comes back if you delete xScal.", Xscal.Dll, Xscal.Backup);
+        else
+        {
+            var got = ModUpdates.ParseDownloadName(download);
+            switch (ModUpdates.Compare(new ModUpdates.Source { ModId = Xscal.NexusId, Version = have }, got is { } g ? new ModUpdates.Source { ModId = g.ModId, Version = g.Version } : null))
+            {
+                case > 0:
+                    log(Tf("Updating {0}: version {1} -> {2}", "xScal", have, got!.Version ?? "?"));
+                    return true;
+                case 0:
+                    question = Tf("{0} version {1} is already installed - the download is the same version. Install it again?", "xScal", have);
+                    break;
+                case < 0:
+                    question = Tf("{0} version {1} is installed - the download has the OLDER version {2}. Replace it anyway?", "xScal", have, got!.Version ?? "?");
+                    break;
+                default:
+                    question = Tf("xScal {0} is already installed. Replace it with the one from the download?", have);
+                    break;
+            }
+        }
+        return Show(owner, question, Tr("Install mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     }
 
     /// <summary>The .ba2 is already in Data: a newer version of the same Nexus mod replaces it without asking (an update);

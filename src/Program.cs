@@ -115,6 +115,7 @@ static class Program
             return;
         }
         if (args.Length == 2 && args[0] == "--layertest") { Environment.Exit(SelfTest.LayerTest(args[1])); return; }
+        if (args.Length == 7 && args[0] == "--hudinitrial") { ApplicationConfiguration.Initialize(); Environment.Exit(ModManager.HudIniTrial(args[1], args[2], args[3], args[4], args[5], args[6])); return; }
         if (args.Length == 3 && args[0] == "--modmanagertest") { ApplicationConfiguration.Initialize(); Environment.Exit(ModManager.RunTest(args[1], args[2])); return; }
         if (args.Length is 2 or 3 && args[0] == "--modupdatestest") { Environment.Exit(ModUpdatesTest.Run(args[1], args.Length == 3 && args[2] == "online")); return; }
         if (args.Length is 3 or 4 && args[0] == "--preview") { Environment.Exit(SelfTest.Preview(args[1], args[2], args.Length == 4 ? args[3] : null)); return; }
@@ -134,6 +135,7 @@ static class Program
             Ui.Dark = args.Length == 3 && args[2] == "dark";
             using var tour = new Tutorial(new Font(Loc.UiFont, 9f)) { StartPosition = FormStartPosition.CenterScreen };
             tour.Shown += (_, _) => { tour.SavePages(args[1]); Environment.Exit(0); };
+            DevHide(tour);
             Application.Run(tour);
             return;
         }
@@ -145,6 +147,7 @@ static class Program
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += async (_, _) => { if (!form.Ready) return; wait.Stop(); await form.MakeTourShots(args[1]); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -158,6 +161,35 @@ static class Program
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunUiCheck(args[1], args.Length == 3 && args[2] == "dark"); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
+            DevHide(form);
+            Application.Run(form);
+            return;
+        }
+        if (args.Length == 2 && args[0] == "--explore")
+        {
+            // dev: the look panel's map card, the Map page's Show list and the map import, pictures and a log in a folder
+            // (ESPM_HIDDEN=1: off the screen)
+            ApplicationConfiguration.Initialize();
+            MainForm.NoTour = true;
+            var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = new Size(Ui.S(1280), Math.Min(Ui.S(960), Screen.PrimaryScreen!.WorkingArea.Height)) };
+            if (Environment.GetEnvironmentVariable("ESPM_HIDDEN") == "1") { form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-30000, -30000); form.ShowInTaskbar = false; }
+            var wait = new System.Windows.Forms.Timer { Interval = 300 };
+            wait.Tick += async (_, _) => { if (!form.Ready) return; wait.Stop(); await form.RunExplore(args[1]); Environment.Exit(0); };
+            form.Shown += (_, _) => wait.Start();
+            DevHide(form);
+            Application.Run(form);
+            return;
+        }
+        if (args.Length == 4 && args[0] == "--maptrial")
+        {
+            // dev: the Pip-Boy map's own name through the real window; the settings next to the exe point at a sandbox game
+            ApplicationConfiguration.Initialize();
+            GameData.TestIni = args[2];
+            var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = Ui.S(new Size(1500, 930)) };
+            var wait = new System.Windows.Forms.Timer { Interval = 300 };
+            wait.Tick += async (_, _) => { if (!form.Ready) return; wait.Stop(); await form.RunMapTrial(args[3]); Environment.Exit(0); };
+            form.Shown += (_, _) => wait.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -169,6 +201,7 @@ static class Program
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunUiTest(args[1]); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -185,12 +218,14 @@ static class Program
             {
                 t.Stop();
                 mm.DevPick(1, 2, 9, 17);
+                if (Environment.GetEnvironmentVariable("ESPM_SHOT_END") == "1") mm.DevScrollToEnd();
                 Application.DoEvents();
                 using var bmp = new Bitmap(mm.Width, mm.Height); mm.DrawToBitmap(bmp, new Rectangle(Point.Empty, mm.Size)); bmp.Save(args[1]);
                 File.WriteAllText(Path.ChangeExtension(args[1], ".txt"), mm.DevMenu());
                 Environment.Exit(0);
             };
             mm.Shown += (_, _) => t.Start();
+            DevHide(mm);
             Application.Run(mm);
             return;
         }
@@ -201,11 +236,28 @@ static class Program
             Application.ThreadException += (_, e) => File.AppendAllText(AppPaths.File("error.log"), $"{e.Exception}{Environment.NewLine}");
             MainForm.NoTour = true;
             var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = new Size(Ui.S(1280), Math.Min(Ui.S(960), Screen.PrimaryScreen!.WorkingArea.Height)) };
+            // ESPM_HIDDEN=1: off the screen, no taskbar button, never activated - the picture comes from PrintWindow (the
+            // window's own drawing, the 3D view and the map too), so test runs don't pop up over the user's work
+            bool hidden = Environment.GetEnvironmentVariable("ESPM_HIDDEN") == "1";
+            if (hidden) { form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-32000 + 2000, -32000 + 2000); form.ShowInTaskbar = false; }
             var t = new System.Windows.Forms.Timer { Interval = 12000 + (int.TryParse(Environment.GetEnvironmentVariable("ESPM_SHOTWAIT"), out var extra) ? extra : 0) }; // (ESPM_SHOTWAIT ms more: background loads)
             t.Tick += (_, _) =>
             {
                 // the screen's pixels (DrawToBitmap leaves the 3D view and the map black); off screen: DrawToBitmap
                 using var bmp = new Bitmap(form.Width, form.Height);
+                if (hidden)
+                {
+                    form.Refresh();
+                    PrintTo(form, bmp);
+                    bmp.Save(args[1]);
+                    foreach (var f in Application.OpenForms.Cast<Form>().Where(f => f != form && f.Visible).Take(1))
+                    {
+                        using var pb = new Bitmap(f.Width, f.Height);
+                        PrintTo(f, pb);
+                        pb.Save(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[1]))!, Path.GetFileNameWithoutExtension(args[1]) + "-popup.png"));
+                    }
+                    Environment.Exit(0);
+                }
                 form.TopMost = true; form.Activate(); form.Refresh();
                 if (Screen.FromControl(form).Bounds.Contains(form.Bounds))
                     using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(form.Location, Point.Empty, form.Size);
@@ -226,6 +278,7 @@ static class Program
                 form.Shown += (_, _) => pick.Start();
             }
             form.Shown += (_, _) => t.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -258,6 +311,7 @@ static class Program
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunSetupTest(args[1], args[2]); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -269,6 +323,7 @@ static class Program
             var wait = new System.Windows.Forms.Timer { Interval = 300 };
             wait.Tick += async (_, _) => { if (!form.Ready) return; wait.Stop(); await form.RunImportTest(args[1], args[2..]); Environment.Exit(0); };
             form.Shown += (_, _) => wait.Start();
+            DevHide(form);
             Application.Run(form);
             return;
         }
@@ -294,4 +349,28 @@ static class Program
         };
         Application.Run(new MainForm());
     }
+
+#if DEVTOOLS
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    /// <summary>A window's picture as Windows composes it (PW_RENDERFULLCONTENT), also off the screen.</summary>
+    /// <summary>ESPM_HIDDEN=1 (tests): the window off the screen, no taskbar button, not activated - so test runs don't
+    /// pop up over the user's work. Pictures then come from <see cref="PrintTo"/>.</summary>
+    static void DevHide(Form f)
+    {
+        if (Environment.GetEnvironmentVariable("ESPM_HIDDEN") != "1") return;
+        MainForm.DevHidden = true;
+        f.StartPosition = FormStartPosition.Manual;
+        f.Location = new Point(-30000, -30000);
+        f.ShowInTaskbar = false;
+    }
+
+    internal static void PrintTo(Form f, Bitmap bmp)
+    {
+        using var g = Graphics.FromImage(bmp);
+        var hdc = g.GetHdc();
+        try { PrintWindow(f.Handle, hdc, 2); } finally { g.ReleaseHdc(hdc); }
+    }
+#endif
 }

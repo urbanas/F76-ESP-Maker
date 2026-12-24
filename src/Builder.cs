@@ -13,8 +13,10 @@ public sealed record BuildResult(string Archive, int Models, int Failed, List<st
 /// <summary>Turns the ticked entries into one general BA2: patched models + the colour materials they use.</summary>
 public static class Builder
 {
-    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log)
+    /// <param name="mapFile">Where the Pip-Boy map goes (its own name, MapArchiveFor); null = next to the mod with the setup's map name.</param>
+    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log, string? mapFile = null)
     {
+        mapFile ??= MapArchiveFor(outFile, project);
         project = Json.Clone(project); // the UI stays usable while building; never read a set that is being changed
         var tplEntry = game.Find(Materials.Template) ?? throw new FileNotFoundException("The game's AmbDefaultFX.bgem was not found");
         var template = tplEntry.Archive.ReadFile(tplEntry);
@@ -137,7 +139,7 @@ public static class Builder
                                             motion, p => materials.TryGetValue(p, out var mb) ? Materials.BaseScale(mb) : 1f,
                                             s.Stack, main ? arrowMat : null, s.ArrowWidth, copyMesh, copyMat, s.CopySize, s.IconScale / 100f, s.CopyScale / 100f,
                                             PickRange: pickOk ? s.PickRange : 0, PickDonor: s.PickRange > 0 && pickOk ? PickDonor(game) : null,
-                                            PickMat: s.PickMat, PickCycle: Reveal(model) /* hidden for 2.8; on for the reveal test */, PickRimOnly: s.PickRimOnly, PickHeight: s.PickThickness / 100f,
+                                            PickMat: s.PickMat, PickCycle: Reveal(model) /* the reveal's zone layout (the user-facing "comes and goes" option was scrapped 2026-12-10) */, PickRimOnly: s.PickRimOnly, PickHeight: s.PickThickness / 100f,
                                             PickShowMaterial: s.PickRange > 0 && pickOk && s.PickShow ? Icon3DMaterial(s.PickColour, true, Math.Clamp(s.PickStrength, 5, 100), template, materials) : null,
                                             PingRange: main ? s.PingRange : 0,
                                             PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null,
@@ -276,7 +278,7 @@ public static class Builder
             }
         }
         if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException("Nothing to build - select at least one item that has glow or beam on.");
-        var mapTexture = MapTexture(project, cats, game, outFile, log);
+        var mapTexture = MapTexture(project, cats, game, mapFile, log);
         files.AddRange(materials.Select(kv => (kv.Key, kv.Value)));
         files.AddRange(brightened.Select(kv => (kv.Key, kv.Value)));
         files.Add((Importer.SetupPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SavedSetup(project, cats), Json.Options))); // for Import
@@ -285,23 +287,23 @@ public static class Builder
         var texFile = TextureArchive(outFile);
         if (replaced.Count > 0) Ba2Writer.WriteTextures(texFile, replaced);
         else if (File.Exists(texFile)) File.Delete(texFile); // an earlier build's: no longer part of this one
-        var mapFile = WriteMap(outFile, mapTexture);
+        var mapBuilt = WriteMap(mapFile, mapTexture, project, cats);
         return new BuildResult(outFile, files.Count(f => f.Path.EndsWith(".nif")), failed, conflicts, replaced.Count > 0 ? texFile : null, brightened.Count,
-                               mapFile);
+                               mapBuilt);
     }
 
-    /// <summary>Only the map ("&lt;mod&gt; - Map.ba2"; Build & save with the ESP mod switched off, user 2026-12-08): the
-    /// mod's own archives are left as they are. MapArchive null = nothing on the map (an old map file is removed).</summary>
-    public static BuildResult BuildMap(Project project, List<Category> cats, GameData game, string outFile, Action<string> log)
+    /// <summary>Only the map (mapFile = "&lt;map name&gt; - Map.ba2"; Build & save with the ESP mod switched off, user
+    /// 2026-12-08): the mod's own archives are left as they are. MapArchive null = nothing on the map (an old map stays).</summary>
+    public static BuildResult BuildMap(Project project, List<Category> cats, GameData game, string mapFile, Action<string> log)
     {
         project = Json.Clone(project);
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outFile))!);
-        return new BuildResult(outFile, 0, 0, new List<string>(), MapArchive: WriteMap(outFile, MapTexture(project, cats, game, outFile, log)), ModBuilt: false);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(mapFile))!);
+        return new BuildResult(mapFile, 0, 0, new List<string>(), MapArchive: WriteMap(mapFile, MapTexture(project, cats, game, mapFile, log), project, cats), ModBuilt: false);
     }
 
     /// <summary>The spots of what is ticked on the Map page painted on the Pip-Boy map, each in its glow colour, with a
     /// legend (same rows and pins as the Map page); null = nothing to mark.</summary>
-    static TextureOut? MapTexture(Project project, List<Category> cats, GameData game, string outFile, Action<string> log)
+    static TextureOut? MapTexture(Project project, List<Category> cats, GameData game, string mapFile, Action<string> log)
     {
         if (!project.PipBoyMap || GameIndex.Current is not GameIndex gi) return null;
         var ws = WorldSpots.Load(game, gi, log);
@@ -325,20 +327,25 @@ public static class Builder
         // UniMap in the game: a page of its own in UniMap's map books, the game's map stays as it is
         bool uniMap = UniMap.Installed(game.DataFolder);
         TextureOut map;
-        using (paper) map = PipBoyMap.Make(paper, items, uniMap ? UniMap.TexturePath(Path.GetFileNameWithoutExtension(outFile)) : null);
+        using (paper) map = PipBoyMap.Make(paper, items, uniMap ? UniMap.TexturePath(MapStem(mapFile)) : null);
         log(Tf("Pip-Boy map: {0:N0} points marked", pins));
         if (uniMap) log(Tr("Pip-Boy map: UniMap is installed - the map is a page in UniMap's \"ESP Maker\" map book (the game's own map stays as it is)."));
         return map;
     }
 
-    static string? WriteMap(string outFile, TextureOut? map)
+    /// <summary>Writes the map when there is one. No map (switched off, or nothing placed): a map built earlier stays in the
+    /// game - the map and the ESP mod are built apart (user 2026-12-24: building the mod alone took the map away).</summary>
+    static string? WriteMap(string mapFile, TextureOut? map, Project project, List<Category> cats)
     {
         // the map: its own small mod (user 2026-12-05: it is often wanted only for a while - the mod manager turns it
         // off or deletes it without touching the glow). The marker texture makes it ESP Maker's own (GameData.IsOwn).
-        var mapFile = MapArchive(outFile);
+        // The setup goes in too, so a map built on its own can be imported again (user report 2026-12-24).
         if (map != null)
-            Ba2Writer.WriteTextures(mapFile, new List<TextureOut> { map, new TextureOut(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }) });
-        else if (File.Exists(mapFile)) File.Delete(mapFile);
+            Ba2Writer.WriteTextures(mapFile, new List<TextureOut>
+            {
+                map, new TextureOut(@"textures\itemfinder\pipboymap.dds", 4, 4, 71, new() { new byte[8] }),
+                Importer.SetupTexture(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SavedSetup(project, cats, withMap: true), Json.Options))
+            });
         return map != null ? mapFile : null;
     }
 
@@ -353,21 +360,25 @@ public static class Builder
         c.Section is "JUNK" or Catalog.AllSection || c.Name is "Junk & misc" or "Aid & food" or "Plants (all)" or Catalog.CampItemsName
         || c.Name.StartsWith("All outfits", StringComparison.Ordinal);
 
-    static Project SavedSetup(Project project, List<Category> cats)
+    /// <param name="withMap">For the map archive: items only on the map keep their looks too (their dots take the glow colour).</param>
+    static Project SavedSetup(Project project, List<Category> cats, bool withMap = false)
     {
         // only what this mod is built from: looks of unselected items, parts left out and categories none of the
         // selected items take their look from stay out (user report, 2026-11-09)
         var p = Json.Clone(project);
         var known = cats.SelectMany(c => c.Entries).GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
         p.Selected = p.Selected.Where(known.ContainsKey).ToHashSet();
-        bool On(string id) => p.Selected.Contains(id);
+        bool On(string id) => p.Selected.Contains(id) || withMap && p.MapShown.Contains(id);
         p.Overrides = p.Overrides.Where(kv => On(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
         p.OffParts = p.OffParts.Where(kv => On(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-        p.PartLooks = p.PartLooks.Where(kv => On(kv.Key))
+        p.PartLooks = p.PartLooks.Where(kv => On(kv.Key) && known.ContainsKey(kv.Key))
                        .Select(kv => (kv.Key, Parts: kv.Value.Where(m => p.ModelsOf(known[kv.Key]).Contains(m.Key)).ToDictionary(m => m.Key, m => m.Value)))
                        .Where(x => x.Parts.Count > 0).ToDictionary(x => x.Key, x => x.Parts);
         p.RecipeLooks = p.RecipeLooks.Where(On).ToHashSet();
-        var usedCats = cats.Where(c => c.Entries.Any(e => On(e.Id) && !p.Overrides.ContainsKey(e.Id))).Select(c => c.Name).ToHashSet();
+        // (map ids can be the single entries of a grouped row)
+        var usedCats = cats.Where(c => c.Entries.Any(e => On(e.Id) && !p.Overrides.ContainsKey(e.Id)
+                                                       || withMap && MapLeaves(e).Any(l => p.MapShown.Contains(l.Id) && !p.Overrides.ContainsKey(l.Id))))
+                           .Select(c => c.Name).ToHashSet();
         p.CategoryStyles = p.CategoryStyles.Where(kv => usedCats.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
         return p;
     }
@@ -787,7 +798,29 @@ public static class Builder
 
     /// <summary>The Pip-Boy map mod next to a mod archive: "ItemFinder.ba2" -> "ItemFinder - Map.ba2".</summary>
     public static string MapArchive(string modArchive) =>
-        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modArchive))!, Path.GetFileNameWithoutExtension(modArchive) + " - Map.ba2");
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modArchive))!, Path.GetFileNameWithoutExtension(modArchive) + MapSuffix);
+
+    public const string MapSuffix = " - Map.ba2";
+
+    /// <summary>The setup's map ("&lt;map name&gt; - Map.ba2") in the folder of the mod archive.</summary>
+    public static string MapArchiveFor(string modArchive, Project project) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modArchive))!, MapFileName(project.MapNameOrMod));
+
+    /// <summary>A map name as its file: "Bobbleheads" -> "Bobbleheads - Map.ba2" (a typed " - Map" is not doubled).</summary>
+    public static string MapFileName(string mapName)
+    {
+        var n = mapName.Trim();
+        if (n.EndsWith(".ba2", StringComparison.OrdinalIgnoreCase)) n = n[..^4];
+        if (n.EndsWith(" - Map", StringComparison.OrdinalIgnoreCase)) n = n[..^6];
+        return Path.GetFileNameWithoutExtension(MainForm.ArchiveName(n)) + MapSuffix;
+    }
+
+    /// <summary>"Bobbleheads - Map.ba2" -> "Bobbleheads" (the map's name, its UniMap page).</summary>
+    public static string MapStem(string mapFile)
+    {
+        var n = Path.GetFileName(mapFile);
+        return n.EndsWith(MapSuffix, StringComparison.OrdinalIgnoreCase) ? n[..^MapSuffix.Length] : Path.GetFileNameWithoutExtension(n);
+    }
 
     /// <summary>The texture archive next to a mod archive: "ItemFinder.ba2" -> "ItemFinder - Textures.ba2".</summary>
     public static string TextureArchive(string modArchive) =>

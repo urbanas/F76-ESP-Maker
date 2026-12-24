@@ -1805,6 +1805,24 @@ sealed class ModelView : UserControl
     readonly Label lookSwitchText = new() { Text = Tr("Show the look"), AutoSize = true, Margin = new Padding(0, 7, 14, 3), Cursor = Cursors.Hand };
     /// <summary>The big window: walking, the keys box, the toolbar and the size line. The small view only turns and zooms.</summary>
     bool isBig;
+    /// <summary>Shown as the look panel's corner card while its map fills the view (option C of the look-view mock-up,
+    /// user 2026-12-24): the picture only, no chips or size line, and a click raises <see cref="MiniClicked"/>.</summary>
+    public bool Mini { get => mini; set { if (mini == value) return; mini = value; drag = null; if (!value) miniOff = Environment.TickCount64; canvas.Cursor = value ? Cursors.Hand : Cursors.Default; Redraw(); } }
+    bool mini;
+    /// <summary>When it last stopped being the card: the second click of a double-click on the card mustn't reset the view.</summary>
+    long miniOff;
+    /// <summary>The picture was clicked while <see cref="Mini"/>.</summary>
+    public event Action? MiniClicked;
+    /// <summary>Room kept on the bottom-left (the look panel's map card): the size line starts right of it.</summary>
+    public int InfoLeft { get => infoLeft; set { if (infoLeft == value) return; infoLeft = value; canvas.Invalidate(); } }
+    int infoLeft;
+    /// <summary>The card's height (and margin): a size line too long for beside the card goes above it.</summary>
+    public int InfoAbove { get => infoAbove; set { if (infoAbove == value) return; infoAbove = value; canvas.Invalidate(); } }
+    int infoAbove;
+    bool Overlays => isBig && !mini;
+#if DEVTOOLS
+    internal Control DevCanvas => canvas;
+#endif
     /// <summary>Things to put in the picture: a person, a house (sizes) and a shed around the item (through walls) -
     /// the toolbar's "Scene" menu.</summary>
     readonly ContextMenuStrip addMenu = new();
@@ -2124,6 +2142,7 @@ sealed class ModelView : UserControl
         canvas.Resize += (_, _) => Redraw();
         canvas.MouseDown += (_, e) =>
         {
+            if (mini) { if (e.Button == MouseButtons.Left) MiniClicked?.Invoke(); return; }
             canvas.Focus();
             if (barHits.LastOrDefault(b => b.R.Contains(e.Location)) is { Click: not null } hit)
             {
@@ -2174,6 +2193,7 @@ sealed class ModelView : UserControl
         };
         canvas.MouseWheel += (_, e) =>
         {
+            if (mini) return;
             if (free && scene != null) // a step where you look: an eighth of the way to the item, at least 30 cm
             {
                 var c = ItemCenter;
@@ -2187,8 +2207,8 @@ sealed class ModelView : UserControl
         };
         // the big window takes the keys as soon as the mouse is over the picture; the small one on a click
         // (it sits beside the look's text boxes - passing over it mustn't steal the typing)
-        canvas.MouseEnter += (_, _) => { if (fixedTarget != null && !Typing()) canvas.Focus(); };
-        canvas.DoubleClick += (_, _) => { if (!legendClick) ResetView(); };
+        canvas.MouseEnter += (_, _) => { if (!mini && fixedTarget != null && !Typing()) canvas.Focus(); };
+        canvas.DoubleClick += (_, _) => { if (!legendClick && !mini && Environment.TickCount64 - miniOff > SystemInformation.DoubleClickTime) ResetView(); };
         canvas.MouseMove += (_, e) =>
         {
             var over = drag == null ? barHits.LastOrDefault(b => b.R.Contains(e.Location)) : default;
@@ -3273,16 +3293,19 @@ sealed class ModelView : UserControl
             g.DrawImage(frame, 0, 0, canvas.Width, canvas.Height);
         }
         else g.Clear(canvas.BackColor);
-        if (scene != null && isBig) DrawLabels(g);
-        if (scene != null && isBig)
+        if (scene != null && Overlays) DrawLabels(g);
+        if (scene != null && Overlays)
         {
             var size = SizeText();
             var sz = TextRenderer.MeasureText(g, size, Font);
-            using (var band = new SolidBrush(Color.FromArgb(160, 20, 22, 26))) g.FillRectangle(band, 4, canvas.Height - sz.Height - 10, sz.Width + 8, sz.Height + 6);
-            TextRenderer.DrawText(g, size, Font, new Point(8, canvas.Height - sz.Height - 7), Color.Gainsboro);
+            // right of the look panel's map card; too long for there (a narrow panel): above the card
+            int ix = infoLeft, iy = canvas.Height - sz.Height - 10;
+            if (infoLeft > 0 && infoLeft + sz.Width + 16 > canvas.Width && infoAbove > 0) (ix, iy) = (0, canvas.Height - infoAbove - sz.Height - 10);
+            using (var band = new SolidBrush(Color.FromArgb(160, 20, 22, 26))) g.FillRectangle(band, ix + 4, iy, sz.Width + 8, sz.Height + 6);
+            TextRenderer.DrawText(g, size, Font, new Point(ix + 8, iy + 3), Color.Gainsboro);
         }
         int top = 4;
-        if (scene != null && isBig)
+        if (scene != null && Overlays)
         {
             DrawLegend(g);
             top = legendBox.Bottom + 6;
@@ -3290,8 +3313,8 @@ sealed class ModelView : UserControl
         else legendBox = Rectangle.Empty;
         barHits.Clear();
         barBottom = 0;
-        if (isBig) { DrawBar(g); if (barBottom > 0 && legendBox == Rectangle.Empty) top = barBottom + 6; }
-        if (message.Length > 0)
+        if (Overlays) { DrawBar(g); if (barBottom > 0 && legendBox == Rectangle.Empty) top = barBottom + 6; }
+        if (message.Length > 0 && !mini)
         {
             // on a dark band, readable over a bright beam
             var box = new Rectangle(8, top + 4, canvas.Width - 16, Math.Max(20, canvas.Height - top - 12));

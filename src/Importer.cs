@@ -23,8 +23,46 @@ public static class Importer
 
     sealed record Mat(string Name, string? Colour, bool Falloff, bool DepthTest);
 
+    /// <summary>The setup inside a Pip-Boy map archive ("X - Map.ba2", textures only): a one-channel picture whose bytes are
+    /// the setup (4-byte length, then the JSON). The game never asks for it. Lets a map built on its own be imported.</summary>
+    public const string MapSetupPath = @"textures\itemfinder\setup.dds";
+    const string MapTail = Builder.MapSuffix;
+    const int SetupWidth = 1024;
+    const byte R8Unorm = 61;
+
+    public static TextureOut SetupTexture(byte[] json)
+    {
+        int height = (4 + json.Length + SetupWidth - 1) / SetupWidth;
+        var pixels = new byte[SetupWidth * height];
+        BitConverter.GetBytes(json.Length).CopyTo(pixels, 0);
+        json.CopyTo(pixels, 4);
+        return new TextureOut(MapSetupPath, SetupWidth, height, R8Unorm, new() { pixels });
+    }
+
+    static Project? MapSetup(Ba2Archive map)
+    {
+        if (map.Entries.FirstOrDefault(e => e.Name == MapSetupPath) is not Ba2Entry e) return null;
+        var pixels = map.ReadTopMip(e);
+        int length = BitConverter.ToInt32(pixels, 0);
+        if (length <= 0 || length > pixels.Length - 4) throw new InvalidDataException("its saved setup is damaged.");
+        return JsonSerializer.Deserialize<Project>(pixels.AsSpan(4, length), Json.Options) ?? throw new InvalidDataException("its saved setup is empty.");
+    }
+
     public static ImportResult Read(string path, List<Category> cats)
     {
+        // a Pip-Boy map: its own setup (newest, also when only the map was built), else the mod it belongs to
+        if (path.EndsWith(MapTail, StringComparison.OrdinalIgnoreCase))
+        {
+            var mod = path[..^MapTail.Length] + ".ba2";
+            if (MapSetup(Ba2Archive.Open(path)) is Project fromMap)
+            {
+                // the map's name from its file; the ESP mod's name stays the one saved with it (they can differ)
+                fromMap.MapName = Builder.MapStem(path);
+                return new ImportResult(fromMap, path, Exact, 0, new());
+            }
+            if (!File.Exists(mod)) throw new InvalidDataException("this Pip-Boy map was built by an older ESP Maker and holds no setup - pick the mod's main .ba2.");
+            path = mod;
+        }
         var file = MainArchive(path);
         if (Path.GetFileName(file).StartsWith("SeventySix - ", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("that is one of the game's own archives.");

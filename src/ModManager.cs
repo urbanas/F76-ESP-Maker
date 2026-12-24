@@ -56,6 +56,27 @@ sealed class ModManager : Form
     /// <summary>The list was saved (the main window refreshes its install state).</summary>
     public bool Saved { get; private set; }
 
+    /// <summary>xScal (in the game folder) and its plugins (Data\XSCAL\Plugins) are rows of the same list but not of
+    /// <see cref="mods"/>: they aren't .ba2, so they have no tick or place in the load order - only their version, Nexus
+    /// state and Delete. A plugin that came with a .ba2 shows under that mod; xScal and the other plugins in a section
+    /// at the bottom, under a header row.</summary>
+    string? xVersion;
+    List<Xscal.Plugin> xPlugins = new();
+    /// <summary>The game folder has a dxgi.dll that isn't xScal's.</summary>
+    bool xOther;
+    /// <summary>The xScal section's header row (its Tag).</summary>
+    static readonly object XHeader = new();
+    Button deleteButton = null!;
+    /// <summary>A row for xScal itself (Plugin null) or one plugin.</summary>
+    sealed record XRow(Xscal.Plugin? Plugin)
+    {
+        /// <summary>Its ModUpdates key (a plugin that came with a .ba2: that mod's).</summary>
+        public string Key => Plugin?.Source ?? Xscal.Key;
+        public string Id => Plugin?.Rel ?? Xscal.Key;
+    }
+    /// <summary>The xScal list's ModUpdates keys (xScal, plugins without a .ba2), as ReadX found them.</summary>
+    List<string> xkeys = new();
+
     readonly Settings settings;
 
     public ModManager(GameData game, Font font, Action<string> log, Settings settings)
@@ -93,6 +114,22 @@ sealed class ModManager : Form
         {
             if (e.Item == null || e.SubItem == null) { e.DrawDefault = true; return; }
             var g = e.Graphics;
+            if (e.Item.Tag == XHeader)
+            {
+                // the xScal section's header: one band across the row, title + what the section is
+                if (e.ColumnIndex != 0) return;
+                var band = e.Item.Bounds;
+                using (var bg = new SolidBrush(Ui.Dark ? Color.FromArgb(40, 45, 43) : Color.FromArgb(230, 234, 231))) g.FillRectangle(bg, band);
+                using (var line = new Pen(Ui.Dark ? Color.FromArgb(62, 68, 65) : Color.FromArgb(200, 205, 201))) g.DrawLine(line, band.Left, band.Top, band.Right, band.Top);
+                using var bold = new Font(list.Font, FontStyle.Bold);
+                var title = Tr("xScal and its plugins");
+                int x = band.Left + Ui.S(8);
+                TextRenderer.DrawText(g, title, bold, new Rectangle(x, band.Top, band.Width, band.Height), list.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                x += TextRenderer.MeasureText(g, title, bold, Size.Empty, TextFormatFlags.NoPrefix).Width + Ui.S(10);
+                TextRenderer.DrawText(g, Tr("xScal itself and plugins that came without a .ba2 - no tick, no load order"), list.Font,
+                    Rectangle.FromLTRB(x, band.Top, band.Right - Ui.S(6), band.Bottom), Ui.ToTheme(Color.Gray), TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                return;
+            }
             var back = e.Item.Selected
                 ? list.Focused ? (Ui.Dark ? Color.FromArgb(38, 79, 120) : Color.FromArgb(204, 232, 255)) : Ui.Sel
                 : list.BackColor;
@@ -106,6 +143,7 @@ sealed class ModManager : Form
                 var row = e.Item.Bounds;
                 cell = new Rectangle(row.Left, row.Top, list.Columns[0].Width, row.Height);
                 using (var bg = new SolidBrush(back)) g.FillRectangle(bg, cell);
+                if (e.Item.Tag is not Mod) return; // xScal rows: no tick, no number
                 var state = e.Item.Checked ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal;
                 var box = CheckBoxRenderer.GetGlyphSize(g, state);
                 var label = e.Item.GetBounds(ItemBoundsPortion.Label);
@@ -158,6 +196,7 @@ sealed class ModManager : Form
         delete.Click += (_, _) => Delete();
         tips.SetToolTip(delete, Tr("Delete") + "  (Del)");
         forPicked.Add(delete);
+        deleteButton = delete;
         var toolbar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 0, 0, 4) };
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -167,8 +206,15 @@ sealed class ModManager : Form
         // right-click on the list: everything that works on the picked mods
         var rowMenu = new ContextMenuStrip();
         list.ContextMenuStrip = rowMenu;
-        rowMenu.Opening += (_, e) => { Menu(rowMenu, true); e.Cancel = rowMenu.Items.Count == 0; };
+        rowMenu.Opening += (_, e) =>
+        {
+            if (Selection().Count == 0 && XSelected() != null) XMenu(rowMenu); else Menu(rowMenu, true);
+            e.Cancel = rowMenu.Items.Count == 0;
+        };
         list.SelectedIndexChanged += (_, _) => { if (!loading) UpdateButtons(); };
+        // xScal rows have no tick; the section's header can't be picked
+        list.ItemCheck += (_, e) => { if (!loading && list.Items[e.Index].Tag is not Mod) e.NewValue = e.CurrentValue; };
+        list.ItemSelectionChanged += (_, e) => { if (e.IsSelected && e.Item?.Tag == XHeader) e.Item.Selected = false; };
 
         banner.BackColor = Ui.AccentSoft;
         bannerText.LinkClicked += (_, _) => MakeNormalFiles();
@@ -235,7 +281,7 @@ sealed class ModManager : Form
             e.SuppressKeyPress = true;
         };
         // drag rows onto another: they take that row's place (several picked rows move together, in their order)
-        list.ItemDrag += (_, e) => { if (e.Item is ListViewItem it) list.DoDragDrop(it, DragDropEffects.Move); };
+        list.ItemDrag += (_, e) => { if (e.Item is ListViewItem { Tag: Mod } it) list.DoDragDrop(it, DragDropEffects.Move); };
         // ...or drop downloaded mods (.zip / .7z / .rar / .ba2) from Explorer: installs them
         list.DragOver += (_, e) => e.Effect =
             e.Data?.GetDataPresent(typeof(ListViewItem)) == true ? DragDropEffects.Move
@@ -251,7 +297,8 @@ sealed class ModManager : Form
             }
             if (e.Data?.GetData(typeof(ListViewItem)) is not ListViewItem it || it.Tag is not Mod m) return;
             var at = list.PointToClient(new Point(e.X, e.Y));
-            var target = list.GetItemAt(at.X, at.Y)?.Tag as Mod ?? mods[^1];
+            // a plugin row under a mod counts as that mod; the xScal section as the end of the list
+            var target = list.GetItemAt(at.X, at.Y)?.Tag switch { Mod t => t, XRow { Plugin: { } p } when OwnerRow(p) is Mod o => o, _ => mods[^1] };
             var moving = it.Selected ? Selection() : new List<Mod> { m };
             if (moving.Contains(target)) return;
             bool down = mods.IndexOf(moving[0]) < mods.IndexOf(target);
@@ -304,7 +351,100 @@ sealed class ModManager : Form
         foreach (var n in game.ModArchivesInData())
             if (!listed.Contains(n, StringComparer.OrdinalIgnoreCase)) mods.Add(Info(n, false));
         original = Current();
+        ReadX();
         Fill((Mod?)null);
+    }
+
+    /// <summary>The picked xScal row (xScal itself or a plugin), when one is picked.</summary>
+    XRow? XSelected() => list.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag).OfType<XRow>().FirstOrDefault();
+
+    /// <summary>Reads xScal and its plugins again (Fill shows them: a plugin under the mod it came with, the rest in the
+    /// xScal section at the bottom).</summary>
+    void ReadX()
+    {
+        try
+        {
+            Xscal.Sync(game); // xScal updates itself: its record follows the file
+            xVersion = Xscal.Installed(game);
+            xPlugins = Xscal.Plugins(game);
+            xOther = xVersion == null && File.Exists(Xscal.DllPath(game));
+        }
+        catch { }
+        xkeys = (xVersion != null ? new List<string> { Xscal.Key } : new()).Concat(xPlugins.Where(p => p.Owner == null && !p.Replaced).Select(p => p.Rel)).ToList();
+    }
+
+    /// <summary>A plugin's mod row, when it came with a .ba2 that is in the list (else it sits in the xScal section).</summary>
+    Mod? OwnerRow(Xscal.Plugin p) => p.Owner == null ? null : mods.FirstOrDefault(m => !m.Missing && m.Name.Equals(p.Owner, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The Version column: the installed version, "a  →  b" for an update, "linked" before the first check.</summary>
+    static string VersionText(ModUpdates.Status? up) =>
+        up == null ? "" : up.State == ModUpdates.State.Update ? $"{up.InstalledVersion ?? "?"}  →  {up.NewVersion ?? "?"}" : up.InstalledVersion ?? Tr("linked");
+
+    /// <summary>An xScal row's Nexus mod (xScal: always 4183; a plugin: its own or its mod's record), 0 = none.</summary>
+    static int XNexusId(XRow? r) => r == null ? 0 : r.Plugin == null ? Xscal.NexusId : ModUpdates.SourceOf(r.Key)?.ModId ?? 0;
+
+    /// <summary>The right-click menu for a picked xScal row.</summary>
+    void XMenu(ContextMenuStrip menu)
+    {
+        menu.Items.Clear();
+        if (XSelected() is not XRow r) return;
+        bool here = r.Plugin != null || Xscal.Installed(game) != null;
+        int nexus = XNexusId(r);
+        menu.Items.Add(new ToolStripMenuItem(Tr("Nexus page"), null, (_, _) => OpenNexus(new[] { nexus })) { Enabled = nexus > 0 });
+        if (r.Plugin is { Owner: null } p) menu.Items.Add(new ToolStripMenuItem(Tr("Link to Nexus..."), null, (_, _) => _ = LinkKeys(p.Name, new List<string> { p.Rel })));
+        menu.Items.Add(new ToolStripSeparator());
+        var path = r.Plugin == null ? Xscal.DllPath(game) : Path.Combine(game.DataFolder, r.Plugin.Rel);
+        menu.Items.Add(new ToolStripMenuItem(Tr("Show in folder"), null, (_, _) => { try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { } }) { Enabled = File.Exists(path) });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem(Tr("Delete mod..."), null, (_, _) => XDelete()) { ShortcutKeyDisplayString = "Del", ForeColor = Ui.ToTheme(Color.Firebrick), Enabled = here });
+    }
+
+    /// <summary>Deletes xScal (its dxgi.dll; a dxgi.dll it replaced comes back) or one plugin (its .dll, .sig and the files
+    /// its download brought), after asking.</summary>
+    void XDelete()
+    {
+        if (XSelected() is not XRow r) return;
+        if (GameData.GameRunning) { Box(Tr("Close Fallout 76 first - the game locks its mods while it runs."), Text); return; }
+        var path = r.Plugin == null ? Xscal.DllPath(game) : Path.Combine(game.DataFolder, r.Plugin.Rel);
+        if (!File.Exists(path)) return;
+        if (vortexHere && Vortex.IsLink(path))
+        {
+            Box(Tr("\n\nThis is a Vortex mod: deleting removes only Vortex's link, and Vortex puts it back when it deploys. To get rid of it, remove it in Vortex instead.").Trim(), Tr("Delete mod"));
+            return;
+        }
+        try
+        {
+            if (r.Plugin == null)
+            {
+                if (Xscal.Installed(game) is not string v) return;
+                var ask = Tf("Delete xScal {0} ({1} in the game folder)?\n\nIts plugins don't load until xScal is installed again. Your {2} and the Data\\XSCAL folder stay.", v, Xscal.Dll, Xscal.Ini);
+                if (File.Exists(Path.Combine(game.GameFolder, Xscal.Backup))) ask += "\n\n" + Tf("The {0} that was there before xScal is put back.", Xscal.Dll);
+                if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                Xscal.RemoveCore(game, log);
+            }
+            else
+            {
+                var p = r.Plugin;
+                if (p.Owner != null)
+                {
+                    Box(Tf("{0} came with {1}. Delete {1} in the mod list - the plugin goes with it.", p.Name, p.Owner), Tr("Delete mod"));
+                    return;
+                }
+                var keep = mods.Select(m => m.Name).Concat(Xscal.Plugins(game).Where(o => o.Rel != p.Rel).Select(o => o.Rel)).ToList();
+                var also = ModUpdates.LooseOf(p.Rel, keep).Where(f => !f.Equals(p.Rel, StringComparison.OrdinalIgnoreCase) && !f.Equals(p.Rel + ".sig", StringComparison.OrdinalIgnoreCase)).ToList();
+                var ask = Tf("Delete the xScal plugin {0} from Data\\{1} for good?\n\nThis can't be undone.", p.Name, Xscal.PluginDir) + ModInstall.LooseNote(also);
+                if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                Xscal.RemovePlugin(game, p, keep, log);
+            }
+            Saved = true;
+        }
+        catch (Exception ex)
+        {
+            log(Tr("Delete failed: ") + ex.Message);
+            Box(Tr("Delete failed: ") + ex.Message, Text);
+        }
+        ReadX();
+        Fill(Selection());
     }
 
     Mod Info(string name, bool on)
@@ -494,7 +634,13 @@ sealed class ModManager : Form
                 last = m;
             }
         }
-        if (last == null) return;
+        ReadX(); // xScal and its plugins aren't .ba2: not in what Install returns
+        if (last == null)
+        {
+            Fill(Selection());
+            if (settings.OnlineRules == true) _ = CheckUpdates(false);
+            return;
+        }
         Saved = true;
         Fill(last);
         Changed();
@@ -567,12 +713,12 @@ sealed class ModManager : Form
             Check(mm.filesRead, "opens and reads the mods' files");
             var list = mm.list;
             string Names() => string.Join(",", mm.mods.Select(m => m.Name));
-            ListViewItem Row(string name) => list.Items.Cast<ListViewItem>().First(i => ((Mod)i.Tag!).Name == name);
+            ListViewItem Row(string name) => list.Items.Cast<ListViewItem>().First(i => i.Tag is Mod m && m.Name == name);
             string Cell(string name, int col) => Row(name).SubItems[col].Text;
             Mod M(string name) => mm.mods.First(m => m.Name == name);
             void Pick(params string[] names)
             {
-                foreach (ListViewItem i in list.Items) i.Selected = names.Contains(((Mod)i.Tag!).Name);
+                foreach (ListViewItem i in list.Items) i.Selected = i.Tag is Mod m && names.Contains(m.Name);
                 mm.UpdateButtons();
             }
             string Ini() => File.ReadAllLines(ini).First(l => l.StartsWith("sResourceArchive2List"));
@@ -787,6 +933,119 @@ sealed class ModManager : Form
         File.WriteAllLines(logPath, lines);
         return failed == 0 ? 0 : 1;
     }
+    /// <summary>--hudinitrial &lt;empty sandbox&gt; &lt;log&gt; &lt;real Data folder&gt; &lt;real Fallout76Custom.ini&gt; &lt;Improved HUD zip&gt;
+    /// &lt;HUD Mod Loader zip&gt;: the shared hudmodloader.ini fix on COPIES of the user's real files (their ini, HUD .ba2 and
+    /// settings files) in a sandbox game folder, through the real window: delete Improved HUD (with the old record that
+    /// listed the ini as its loose file), install its real download again, delete VATS Priority (no record), and install
+    /// HUD Mod Loader where there is no ini yet. Reads the real files, never writes them.</summary>
+    internal static int HudIniTrial(string sandbox, string logPath, string realData, string realIni, string ihudZip, string loaderZip)
+    {
+        var lines = new List<string>();
+        int failed = 0;
+        void Check(bool ok, string what) { lines.Add((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+        var quiet = new Action<string>(t => lines.Add("       log: " + t));
+        TestAnswer = (t, b) => { lines.Add("       asked: " + t.Replace("\n", "\n              ")); return b == MessageBoxButtons.OK ? DialogResult.OK : b == MessageBoxButtons.OKCancel ? DialogResult.OK : DialogResult.Yes; };
+        Vortex.TestManages = false;
+        ModInstall.TestAnswer = t => { lines.Add("       asked: " + t); return true; };
+        ModManager? mm = null;
+        try
+        {
+            var folder = Path.Combine(sandbox, "game");
+            var data = Directory.CreateDirectory(Path.Combine(folder, "Data")).FullName;
+            File.WriteAllBytes(Path.Combine(folder, "Fallout76.exe"), Array.Empty<byte>());
+            var ini = GameData.TestIni = Path.Combine(sandbox, "ini", "Fallout76Custom.ini");
+            Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
+            File.Copy(realIni, ini, true);
+            string[] copy = { "hudmodloader.ini", "HUDModLoader.ba2", "ImprovedHBS21.ba2", "LoadoutName.ba2", "PerkLoadoutManager.ba2", "VATSPriority.ba2",
+                              "perkloadoutmanager.ini", "VATSPriorityConfig.json", @"modsdata\improvedbars_lang.json" };
+            foreach (var c in copy)
+                if (File.Exists(Path.Combine(realData, c)))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(data, c))!);
+                    File.Copy(Path.Combine(realData, c), Path.Combine(data, c), true);
+                    lines.Add("       copied " + c);
+                }
+            string hud = Path.Combine(data, HudModLoader.IniName);
+            string[] Ini() => File.Exists(hud) ? File.ReadAllLines(hud) : Array.Empty<string>();
+            var real = File.ReadAllBytes(hud);
+            var before = Ini();
+            lines.Add("hudmodloader.ini at the start (the user's): " + string.Join(", ", before));
+            List<string> Swfs(string ba2) => Ba2Archive.Open(Path.Combine(data, ba2)).Entries.Select(e => e.Name)
+                .Where(n => n.StartsWith(@"interface\", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".swf", StringComparison.OrdinalIgnoreCase))
+                .Select(n => Path.GetFileNameWithoutExtension(n)).ToList();
+            var ihudSwfs = Swfs("ImprovedHBS21.ba2");
+            var vatsSwfs = Swfs("VATSPriority.ba2");
+            lines.Add("swfs in ImprovedHBS21.ba2: " + string.Join(", ", ihudSwfs) + "; in VATSPriority.ba2: " + string.Join(", ", vatsSwfs));
+            bool Listed(string line) => before.Any(l => l.Trim().Equals(line, StringComparison.OrdinalIgnoreCase));
+            var ihudLines = before.Where(l => ihudSwfs.Any(s => s.Equals(l.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+
+            // what the old Install mod recorded for the user's Improved HUD (the bug)
+            ModUpdates.RecordLoose(new[] { "ImprovedHBS21.ba2" }, new[] { HudModLoader.IniName, @"modsdata\improvedbars_lang.json" });
+            var g = GameData.Load(folder, new List<string>(), quiet);
+            mm = new ModManager(g, Control.DefaultFont, quiet, new Settings()) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
+            mm.Show();
+            var until = DateTime.Now.AddSeconds(20);
+            while (!mm.filesRead && DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(20); }
+            Check(mm.filesRead, "the window opens on the sandbox copy: " + string.Join(", ", mm.mods.Select(m => m.Name)));
+            void Pick(string name)
+            {
+                foreach (ListViewItem i in mm.list.Items) i.Selected = i.Tag is Mod m && m.Name == name;
+                mm.UpdateButtons();
+            }
+
+            lines.Add("1. delete Improved HUD (the old record lists hudmodloader.ini as its file)");
+            Pick("ImprovedHBS21.ba2");
+            int told = TestTold.Count;
+            mm.Delete();
+            var after = Ini();
+            Check(File.Exists(hud), "hudmodloader.ini is still there");
+            Check(!TestTold.Skip(told).Any(t => t.Contains("   " + HudModLoader.IniName)), "the delete question doesn't list it as a file to delete");
+            Check(after.SequenceEqual(before.Where(l => !ihudLines.Contains(l))), "only Improved HUD's line(s) taken out (" + string.Join(", ", ihudLines) + "), every other line as it was: " + string.Join(", ", after));
+            Check(!File.Exists(Path.Combine(data, @"modsdata\improvedbars_lang.json")) && !File.Exists(Path.Combine(data, "ImprovedHBS21.ba2")), "its .ba2 and its own loose file are gone");
+
+            lines.Add("2. install the real Improved HUD download again (" + Path.GetFileName(ihudZip) + ")");
+            told = TestTold.Count;
+            mm.InstallFiles(new[] { ihudZip });
+            var re = Ini();
+            Check(File.Exists(Path.Combine(data, "ImprovedHBS21.ba2")), "installed");
+            Check(re.Take(after.Length).SequenceEqual(after), "the user's lines kept, in order");
+            Check(ihudLines.All(l => re.Contains(l)) && re.Length == after.Length + ihudLines.Count, "its line(s) back, once: " + string.Join(", ", re.Skip(after.Length)));
+            Check(!ModUpdates.LooseOf("ImprovedHBS21.ba2", Array.Empty<string>()).Any(HudModLoader.IsIni), "the new record doesn't own hudmodloader.ini: " + string.Join(", ", ModUpdates.LooseOf("ImprovedHBS21.ba2", Array.Empty<string>())));
+            mm.InstallFiles(new[] { ihudZip });
+            Check(Ini().SequenceEqual(re), "installed a second time: nothing listed twice");
+
+            lines.Add("3. delete VATS Priority (installed by hand / Vortex: no record)");
+            var mid = Ini();
+            Pick("VATSPriority.ba2");
+            mm.Delete();
+            var vatsLines = mid.Where(l => vatsSwfs.Any(s => s.Equals(l.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+            Check(Ini().SequenceEqual(mid.Where(l => !vatsLines.Contains(l))), "only its line(s) taken out (" + string.Join(", ", vatsLines) + ")");
+            Check(File.Exists(Path.Combine(data, "VATSPriorityConfig.json")), "a settings file with no record stays");
+
+            lines.Add("4. no hudmodloader.ini yet: install HUD Mod Loader (" + Path.GetFileName(loaderZip) + ")");
+            File.Delete(hud);
+            mm.InstallFiles(new[] { loaderZip });
+            using (var z = System.IO.Compression.ZipFile.OpenRead(loaderZip))
+            {
+                var e = z.Entries.First(x => HudModLoader.IsIni(x.Name));
+                using var r = new StreamReader(e.Open(), System.Text.Encoding.Latin1);
+                Check(File.Exists(hud) && File.ReadAllText(hud, System.Text.Encoding.Latin1) == r.ReadToEnd(), "the download's hudmodloader.ini is copied as it is");
+            }
+            Check(File.ReadAllBytes(Path.Combine(realData, HudModLoader.IniName)).SequenceEqual(real), "the real hudmodloader.ini is untouched");
+        }
+        catch (Exception ex) { lines.Add("  FAIL " + ex.GetType().Name + ": " + ex.Message); failed++; }
+        finally
+        {
+            if (mm != null && !mm.IsDisposed) { mm.dirty = false; mm.Close(); }
+            TestAnswer = null;
+            ModInstall.TestAnswer = null;
+            Vortex.TestManages = null;
+            GameData.TestIni = null;
+        }
+        lines.Add(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
+        File.WriteAllLines(logPath, lines);
+        return failed == 0 ? 0 : 1;
+    }
 #endif
 
     Mod? Selected() => list.FocusedItem is { Selected: true, Tag: Mod f } ? f : list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as Mod : null;
@@ -801,6 +1060,9 @@ sealed class ModManager : Form
     }
 
     /// <summary>Dev: the right-click and More menus' items (disabled ones in brackets).</summary>
+    /// <summary>Dev (--modmanagershot with ESPM_SHOT_END=1): shows the end of the list (the xScal section).</summary>
+    internal void DevScrollToEnd() { if (list.Items.Count > 0) list.Items[^1].EnsureVisible(); }
+
     internal string DevMenu()
     {
         var lines = new List<string>();
@@ -844,7 +1106,9 @@ sealed class ModManager : Form
     {
         var sel = Selection();
         foreach (var c in forPicked) c.Enabled = sel.Count > 0;
-        nexusPage.Enabled = sel.Any(m => ModUpdates.SourceOf(m.Name) != null);
+        var x = sel.Count == 0 ? XSelected() : null;
+        if (x != null) deleteButton.Enabled = true;
+        nexusPage.Enabled = sel.Any(m => ModUpdates.SourceOf(m.Name) != null) || XNexusId(x) > 0;
     }
 
     /// <summary>Ticks (on) or unticks the picked mods.</summary>
@@ -1009,14 +1273,47 @@ sealed class ModManager : Form
     void Fill(List<Mod> select)
     {
         var first = select.Count > 0 ? select[0] : null;
+        var keepX = XSelected()?.Id;
+        // xScal's rows: a plugin under the mod it came with, the rest in a section at the bottom
+        var under = xPlugins.Where(p => OwnerRow(p) != null).ToLookup(p => OwnerRow(p)!);
+        var section = xPlugins.Where(p => OwnerRow(p) == null).ToList();
+        bool hasSection = xVersion != null || section.Count > 0;
         loading = true;
         list.BeginUpdate();
         // rows are updated in place when the count is the same (tick / move): clearing the list
         // jumped it back to the top, so the view scrolled under the mouse on every click
-        bool reuse = list.Items.Count == mods.Count;
+        bool reuse = list.Items.Count == mods.Count + under.Sum(g => g.Count()) + (hasSection ? 2 + section.Count : 0);
         int top = list.TopItem?.Index ?? 0;
         if (!reuse) list.Items.Clear();
         int n = 0, row = 0;
+        void Put(ListViewItem it, Color? fc, bool picked, bool focus)
+        {
+            if (reuse)
+            {
+                var old = list.Items[row];
+                for (int i = 0; i < it.SubItems.Count; i++) old.SubItems[i].Text = it.SubItems[i].Text;
+                old.Checked = it.Checked;
+                old.Tag = it.Tag;
+                old.ToolTipText = it.ToolTipText;
+                old.ForeColor = fc ?? list.ForeColor;
+                if (picked) { old.Selected = true; if (focus) old.Focused = true; }
+                else if (old.Selected) old.Selected = false;
+            }
+            else
+            {
+                if (fc != null) it.ForeColor = fc.Value;
+                list.Items.Add(it);
+                if (picked) { it.Selected = true; if (focus) it.Focused = true; }
+            }
+            row++;
+        }
+        void XPut(XRow r, string name, FileInfo? fi, string version, string info, ModUpdates.Status? up, Color? fc, string? why = null)
+        {
+            var it = new ListViewItem(new[] { "", name, fi == null ? "" : Kb(fi.Length), fi == null ? "" : fi.LastWriteTime.ToString("yyyy-MM-dd"), version, info }) { Tag = r };
+            it.ToolTipText = name.Trim() + (info.Length > 0 ? "\n" + info : "") + (why != null ? "\n" + why : "") + UpdateTip(up);
+            Put(it, fc ?? (up?.State == ModUpdates.State.Update ? Ui.Accent : null), r.Id == keepX, r.Id == keepX);
+        }
+        FileInfo? PluginFile(Xscal.Plugin p) { try { return new FileInfo(Path.Combine(game.DataFolder, p.Rel)); } catch { return null; } }
         foreach (var m in mods)
         {
             m.Map = m.Files != null && IsMap(m.Files);
@@ -1037,7 +1334,7 @@ sealed class ModManager : Form
                 what,
                 m.Missing ? "" : Kb(m.Size),
                 m.Missing ? "" : m.Changed.ToString("yyyy-MM-dd"),
-                up == null ? "" : update ? $"{up.InstalledVersion ?? "?"}  →  {up.NewVersion ?? "?"}" : up.InstalledVersion ?? Tr("linked"),
+                VersionText(up),
                 info,
             }) { Checked = m.On, Tag = m };
             // the whole row on hover: long names and notes don't fit their columns
@@ -1048,24 +1345,35 @@ sealed class ModManager : Form
                 : m.Missing || m.Broken ? Ui.ToTheme(Color.Firebrick)
                 : !m.On ? Ui.ToTheme(Color.Gray)
                 : update ? Ui.Accent : null;
-            if (fc != null) it.ForeColor = fc.Value;
-            if (reuse)
+            Put(it, fc, select.Contains(m), m == first);
+            // its xScal plugin: deleted and updated with the mod
+            foreach (var p in under[m])
+                XPut(new XRow(p), "└  " + p.Name, PluginFile(p), p.Replaced ? "?" : Tr("xScal plugin"),
+                    p.Replaced ? Tr("Replaced by hand - version unknown") : Tr("deleted and updated with its mod"), null, Ui.ToTheme(Color.Gray),
+                    p.Replaced ? Tf("This file isn't the one {0} installed (its size or date changed). Install {0}'s download again to know its version.", m.Name) : null);
+        }
+        if (hasSection)
+        {
+            Put(new ListViewItem(new[] { "", "", "", "", "", "" }) { Tag = XHeader }, null, false, false);
+            var dll = new FileInfo(Xscal.DllPath(game));
+            var coreUp = xVersion != null ? ModUpdates.For(Xscal.Key) : null;
+            XPut(new XRow(null), "xScal", xVersion != null ? dll : null, xVersion != null ? VersionText(coreUp) : "",
+                xVersion != null ? Tf("Scaleform extender and plugin loader: {0} next to {1}", Xscal.Dll, game.ExeName)
+                : xOther ? Tf("Not installed - the {0} in the game folder belongs to another tool. The plugins below need xScal.", Xscal.Dll)
+                : Tr("Not installed - the plugins below need it. Install its download from Nexus (mod 4183)."),
+                coreUp, xVersion == null ? Ui.ToTheme(Color.Firebrick) : null);
+            foreach (var p in section)
             {
-                var old = list.Items[row];
-                for (int i = 0; i < it.SubItems.Count; i++) old.SubItems[i].Text = it.SubItems[i].Text;
-                old.Checked = it.Checked;
-                old.Tag = m;
-                old.ToolTipText = it.ToolTipText;
-                old.ForeColor = fc ?? list.ForeColor;
-                if (select.Contains(m)) { old.Selected = true; if (m == first) old.Focused = true; }
-                else if (old.Selected) old.Selected = false;
+                var up = p.Replaced ? null : ModUpdates.For(p.Source);
+                XPut(new XRow(p), "      " + p.Name, PluginFile(p), p.Replaced ? "?" : VersionText(up),
+                    xVersion == null ? Tr("Doesn't load without xScal")
+                    : p.Replaced ? Tr("Replaced by hand - version unknown")
+                    : p.Owner != null ? Tf("Comes with {0}", p.Owner)
+                    : up == null ? Tr("Not linked to Nexus (right-click)") : "", up, null,
+                    !p.Replaced ? null : p.Owner != null
+                    ? Tf("This file isn't the one {0} installed (its size or date changed). Install {0}'s download again to know its version.", p.Owner)
+                    : Tr("This file isn't the one ESP Maker installed or linked (its size or date changed). Install its download, or right-click > Link to Nexus... if it is the newest version."));
             }
-            else
-            {
-                list.Items.Add(it);
-                if (select.Contains(m)) { it.Selected = true; if (m == first) it.Focused = true; }
-            }
-            row++;
         }
         list.EndUpdate();
         if (!reuse && top > 0 && top < list.Items.Count) list.TopItem = list.Items[top];
@@ -1096,7 +1404,7 @@ sealed class ModManager : Form
     /// <summary>Reads the linked mods' files from Nexus (manual: always; else at most every few hours) and shows the result.</summary>
     async Task CheckUpdates(bool manual)
     {
-        var ids = ModUpdates.Linked(mods.Select(m => m.Name));
+        var ids = ModUpdates.Linked(mods.Select(m => m.Name).Concat(xkeys));
         if (ids.Count == 0)
         {
             if (manual)
@@ -1111,15 +1419,23 @@ sealed class ModManager : Form
         nexusNote = error == null ? null : Tf("Couldn't check Nexus for updates: {0}", error);
         if (error != null) log(nexusNote!);
         else if (manual) log(Tf("Checked {0} mod(s) on Nexus: {1} update(s).", ids.Count, Updates().Count));
+        ReadX();
         Fill(Selection());
     }
 
     List<(string Ba2, ModUpdates.Status Status)> Updates() =>
-        ModUpdates.Updates(mods.Where(m => !m.Missing || m.VortexOff).Select(m => m.Name));
+        ModUpdates.Updates(mods.Where(m => !m.Missing || m.VortexOff).Select(m => m.Name).Concat(xkeys));
 
     void OpenNexusPage()
     {
-        foreach (var id in Selection().Select(m => ModUpdates.SourceOf(m.Name)?.ModId).OfType<int>().Distinct().Take(8))
+        var sel = Selection();
+        if (sel.Count == 0 && XSelected() is XRow r) { OpenNexus(new[] { XNexusId(r) }); return; }
+        OpenNexus(sel.Select(m => ModUpdates.SourceOf(m.Name)?.ModId).OfType<int>());
+    }
+
+    static void OpenNexus(IEnumerable<int> ids)
+    {
+        foreach (var id in ids.Where(i => i > 0).Distinct().Take(8))
             try { Process.Start(new ProcessStartInfo(ModUpdates.FilesUrl(id)) { UseShellExecute = true }); } catch { }
     }
 
@@ -1128,14 +1444,20 @@ sealed class ModManager : Form
     {
         if (Selected() is not Mod m) { Box(Tr("Pick a mod in the list first."), Text); return; }
         if (list.SelectedItems.Count > 1) { Box(Tr("Link to Nexus works on one mod at a time - pick just one."), Tr("Link to Nexus")); return; }
-        var now = ModUpdates.SourceOf(m.Name);
+        await LinkKeys(m.Name, Siblings(m));
+    }
+
+    /// <summary>The Link to Nexus dialog for one mod (its ModUpdates keys: the .ba2 and its siblings, or an xScal plugin).</summary>
+    async Task LinkKeys(string name, List<string> names)
+    {
+        var now = ModUpdates.SourceOf(names[0]);
         using var f = new Form
         {
             Text = Tr("Link to Nexus"), ShowIcon = false, MinimizeBox = false, MaximizeBox = false, FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(560, 170), Font = Font,
         };
         var head = new Label { Dock = DockStyle.Top, Height = 64, Padding = new Padding(12, 10, 12, 0),
-            Text = Tf("{0}: paste the mod's Nexus page address (or its number). Empty = not linked.\nThe mod's newest file on Nexus counts as the one you have - newer uploads then show as updates.", m.Name) };
+            Text = Tf("{0}: paste the mod's Nexus page address (or its number). Empty = not linked.\nThe mod's newest file on Nexus counts as the one you have - newer uploads then show as updates.", name) };
         var box = new TextBox { Dock = DockStyle.Top, Text = now != null ? $"https://www.nexusmods.com/fallout76/mods/{now.ModId}" : "" };
         var mid = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(12, 6, 12, 0) };
         mid.Controls.Add(box);
@@ -1155,11 +1477,14 @@ sealed class ModManager : Form
             Box(Tr("That isn't a Fallout 76 Nexus mod address (like https://www.nexusmods.com/fallout76/mods/4445) or number."), Tr("Link to Nexus"));
             return;
         }
-        if (id > 0 && now?.ModId == id) return; // unchanged: keep what is known about the installed file
-        var names = Siblings(m);
+        bool replaced = names.Any(k => xPlugins.Any(p => p.Replaced && p.Rel.Equals(k, StringComparison.OrdinalIgnoreCase)));
+        if (id > 0 && now?.ModId == id && !replaced) return; // unchanged: keep what is known about the installed file
+        if (replaced) ModUpdates.Link(names, 0); // a replaced plugin linked again: the newest file counts as the one there now
         ModUpdates.Link(names, id);
+        foreach (var k in names.Where(Xscal.IsPlugin)) if (id > 0) Xscal.Restamp(game, k); else ModUpdates.SetStamp(k, null);
         log(id > 0 ? Tf("Linked {0} to Nexus mod {1}.", string.Join(" + ", names), id) : Tf("{0}: no longer linked to Nexus.", string.Join(" + ", names)));
-        Fill(m);
+        ReadX();
+        Fill(Selection());
         if (id > 0) await CheckUpdates(false); // reads the new mod (the check skips mods it already knows)
     }
 
@@ -1209,7 +1534,7 @@ sealed class ModManager : Form
         if (GameData.GameRunning) lines.Add("Fallout 76 is running: a saved list is used the next time the game starts.");
         if (vortexHere && mods.Any(m => m.Link)) lines.Add(Tr("Vortex manages some of these mods - when it deploys, it keeps only its own mods in the list. Use Hand to Vortex for the others."));
         if (nexusNote != null) lines.Add(nexusNote);
-        else if (ModUpdates.LastChecked is DateTime at && ModUpdates.Linked(mods.Select(m => m.Name)).Count > 0)
+        else if (ModUpdates.LastChecked is DateTime at && ModUpdates.Linked(mods.Select(m => m.Name).Concat(xkeys)).Count > 0)
         {
             var ups = Updates().Count;
             var when = at.ToLocalTime().ToString("g");
@@ -1262,6 +1587,7 @@ sealed class ModManager : Form
     void Delete()
     {
         var sel = Selection();
+        if (sel.Count == 0 && XSelected() != null) { XDelete(); return; }
         if (sel.Count == 0) { Box(Tr("Pick a mod in the list first."), Text); return; }
         if (sel.Count == 1) { Delete(sel[0]); return; }
         var off = sel.Where(m => m.VortexOff).ToList();
@@ -1276,7 +1602,8 @@ sealed class ModManager : Form
         if (inVortex.Count > 0) ask += "\n\n" + Tr("Vortex mods among them are turned off in Vortex too - they stay in its list (off); remove them there to delete them for good.");
         if (off.Count > 0) ask += "\n\n" + Tf("Left out (already off in Vortex): {0}", string.Join(", ", off.Select(m => m.Name)));
         var loose = ModInstall.LooseOf(del.Select(m => m.Name), mods.Except(del).Select(m => m.Name));
-        ask += ModInstall.LooseNote(loose);
+        var hudLines = HudModLoader.LinesOf(game, del.Select(m => m.Name), mods.Except(del).Select(m => m.Name), loose);
+        ask += ModInstall.LooseNote(loose) + HudModLoader.Note(hudLines);
         if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
@@ -1291,6 +1618,8 @@ sealed class ModManager : Form
             }
             game.Uninstall(del.Select(m => m.Name).ToArray(), log);
             ModInstall.RemoveLoose(game, del.Select(m => m.Name), loose, log);
+            ReadX(); // a plugin that came with one of them is gone too
+            HudModLoader.RemoveLines(game, hudLines, log);
             int at = mods.IndexOf(del[0]);
             mods.RemoveAll(del.Contains);
             original.RemoveAll(n => del.Any(m => m.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
@@ -1323,7 +1652,8 @@ sealed class ModManager : Form
                 : ask + Tr("\n\nThis is a Vortex mod: deleting removes only Vortex's link, and Vortex puts it back when it deploys. To get rid of it, remove it in Vortex instead.");
         }
         var loose = ModInstall.LooseOf(new[] { m.Name }, mods.Where(o => o != m).Select(o => o.Name));
-        ask += ModInstall.LooseNote(loose);
+        var hudLines = HudModLoader.LinesOf(game, new[] { m.Name }, mods.Where(o => o != m).Select(o => o.Name), loose);
+        ask += ModInstall.LooseNote(loose) + HudModLoader.Note(hudLines);
         if (Box(ask, Tr("Delete mod"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
@@ -1334,6 +1664,8 @@ sealed class ModManager : Form
             }
             game.Uninstall(new[] { m.Name }, log);
             ModInstall.RemoveLoose(game, new[] { m.Name }, loose, log);
+            ReadX();
+            HudModLoader.RemoveLines(game, hudLines, log);
             int at = mods.IndexOf(m);
             mods.Remove(m);
             original.RemoveAll(n => n.Equals(m.Name, StringComparison.OrdinalIgnoreCase));

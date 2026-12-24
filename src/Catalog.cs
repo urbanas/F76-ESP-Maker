@@ -156,9 +156,6 @@ public sealed class Style : IJsonOnDeserialized
     public bool PickMat { get; set; }
     /// <summary>Testing aid: the pick-up zone is drawn in game as a faint see-through shape.</summary>
     public bool PickShow { get; set; }
-    /// <summary>Test (2026-11-18): the zone comes and goes - on Pickup.CycleOn s, then moved away underground for
-    /// Pickup.CycleOff s (animated node, like game doors), so what it blocks is usable in the gaps.</summary>
-    public bool PickCycle { get; set; }
     /// <summary>The drawn zone's colour (PickShow); "" = the item's glow colour (user, 2026-11-25: zone = its own layer).</summary>
     public string PickColor { get; set; } = "";
     [JsonIgnore] public string PickColour => string.IsNullOrEmpty(PickColor) ? GlowColor : PickColor;
@@ -391,6 +388,10 @@ public sealed class Category
 public sealed class Project
 {
     public string ModName { get; set; } = "ESPMaker"; // new setups; older ones keep "ItemFinder"
+    /// <summary>The Pip-Boy map's own name ("&lt;name&gt; - Map.ba2"); null = the mod's name (setups from before it had one).
+    /// Set when a map is built (user 2026-12-24: the map and the ESP mod named and built apart).</summary>
+    public string? MapName { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string MapNameOrMod => string.IsNullOrWhiteSpace(MapName) ? ModName : MapName;
     public Dictionary<string, Style> CategoryStyles { get; set; } = new();
     public HashSet<string> Selected { get; set; } = new();
     public Dictionary<string, Style> Overrides { get; set; } = new();

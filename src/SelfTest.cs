@@ -953,7 +953,7 @@ public static class SelfTest
             sb.AppendLine($"estimate: {em} models, {eb / 1_000_000} MB");
             if (mapOnly)
             {
-                var m = Builder.BuildMap(project, cats, game, outFile, s => sb.AppendLine(s));
+                var m = Builder.BuildMap(project, cats, game, Builder.MapArchiveFor(outFile, project), s => sb.AppendLine(s));
                 sb.AppendLine($"map only: {m.MapArchive ?? "(none)"}, mod written: {File.Exists(outFile)}");
                 File.WriteAllText(Path.Combine(Dir, "build.log"), sb.ToString());
                 return 0;
@@ -1372,13 +1372,158 @@ public static class SelfTest
                     ModInstall.TestAnswer = t => !t.Contains("Tick the ones to copy");
                     got = ModInstall.Install(null!, g, hud, quiet);
                     Check(got.Count == 0 && Directory.GetFiles(data, "*", SearchOption.AllDirectories).Length == 0, "Cancel on the tick list: nothing installed");
+
+                    log.Add("xScal: install over another tool's dxgi.dll, update, plugins, delete");
+                    Xscal.TestFiles = true;
+                    ModInstall.TestAnswer = _ => true;
+                    Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
+                    string G(string f) => Path.Combine(folder, f);
+                    File.WriteAllText(G("dxgi.dll"), "reshade");
+                    var xs1 = Zip("XScal 4183 0.6.40 2026-12-01T10-00Z abcDEF130.zip", ("dxgi.dll", "xScal 0.6.40"), ("xscal.ini", "defaults"), ("readme.txt", "r"));
+                    int told = ModInstall.TestTold.Count;
+                    got = ModInstall.Install(null!, g, xs1, quiet);
+                    Check(got.Count == 0 && File.ReadAllText(G("dxgi.dll")) == "xScal 0.6.40" && File.ReadAllText(G("xscal.ini")) == "defaults", "xScal's dxgi.dll + xscal.ini go next to Fallout76.exe");
+                    Check(File.ReadAllText(G(Xscal.Backup)) == "reshade" && ModInstall.TestTold.Skip(told).Any(t => t.Contains("ReShade")), "another tool's dxgi.dll: asked, kept as " + Xscal.Backup);
+                    Check(!File.Exists(D("dxgi.dll")) && !File.Exists(D("readme.txt")), "nothing of it in Data");
+                    Check(ModUpdates.SourceOf(Xscal.Key) is { ModId: Xscal.NexusId, Version: "0.6.40" } && Xscal.UpdateKeys(g).Contains(Xscal.Key), "xScal tracked as Nexus 4183, version 0.6.40");
+                    Check(ModInstall.TestTold.Skip(told).Any(t => t.Contains("Installed xScal 0.6.40")), "tells it installed xScal");
+
+                    File.WriteAllText(G("xscal.ini"), "my settings");
+                    File.WriteAllText(G("dxgi.dll"), "xScal 0.6.44"); // xScal updated itself
+                    Xscal.Sync(g);
+                    Check(ModUpdates.SourceOf(Xscal.Key) is { Version: "0.6.44", Via: "file" }, "self-update: the version follows the dll");
+                    var xs2 = Zip("XScal 4183 0.6.50 2026-12-20T10-00Z abcDEF131.zip", ("XScal/dxgi.dll", "xScal 0.6.50"), ("XScal/xscal.ini", "defaults 2"));
+                    told = ModInstall.TestTold.Count;
+                    ModInstall.Install(null!, g, xs2, quiet);
+                    Check(File.ReadAllText(G("dxgi.dll")) == "xScal 0.6.50" && File.ReadAllText(G("xscal.ini")) == "my settings", "newer xScal: dll replaced, the user's xscal.ini kept");
+                    Check(!ModInstall.TestTold.Skip(told).Any(t => t.Contains("?")) && File.ReadAllText(G(Xscal.Backup)) == "reshade", "newer: not asked; the old backup untouched");
+                    told = ModInstall.TestTold.Count;
+                    ModInstall.TestAnswer = _ => false;
+                    ModInstall.Install(null!, g, xs1, quiet);
+                    Check(File.ReadAllText(G("dxgi.dll")) == "xScal 0.6.50" && ModInstall.TestTold.Skip(told).Any(t => t.Contains("OLDER")), "older xScal: asked, No keeps the newer one");
+                    ModInstall.TestAnswer = _ => true;
+
+                    var wheel = Zip("Wheel Menu 990002 1.2 2026-12-05T10-00Z abcDEF132.zip", ("Fallout76_WheelMenu.dll", "plugin"), ("Fallout76_WheelMenu.dll.sig", "sig"), ("WheelMenu.ini", "cfg"), ("README.md", "r"));
+                    got = ModInstall.Install(null!, g, wheel, quiet);
+                    string wm = Xscal.PluginDir + @"\Fallout76_WheelMenu.dll";
+                    Check(got.Count == 0 && File.Exists(D(wm)) && File.Exists(D(wm + ".sig")) && File.Exists(D(Xscal.PluginDir + @"\WheelMenu.ini")) && !File.Exists(D("README.md")),
+                          "plugin download without folders: .dll, .sig and its ini go to Data\\XSCAL\\Plugins");
+                    Check(ModUpdates.SourceOf(wm) is { ModId: 990002, Version: "1.2" } && Xscal.UpdateKeys(g).Contains(wm), "plugin tracked by its Nexus download");
+                    Check(!File.ReadAllText(ini).Contains("XSCAL"), "XSCAL not added to the ini's loose folders");
+                    bool Replaced(string name) => Xscal.Plugins(g).First(p => p.Name == name).Replaced;
+                    Check(!Replaced("Fallout76_WheelMenu.dll") && ModUpdates.StampOf(wm) != null, "installed plugin: its size + time noted, not 'replaced'");
+                    File.WriteAllText(D(wm), "plugin, a newer build put there by hand");
+                    Check(Replaced("Fallout76_WheelMenu.dll") && !Xscal.UpdateKeys(g).Contains(wm), "plugin replaced by hand: shown as replaced (version unknown), left out of the update check");
+                    ModInstall.Install(null!, g, wheel, quiet);
+                    Check(!Replaced("Fallout76_WheelMenu.dll") && Xscal.UpdateKeys(g).Contains(wm), "installed again: its version known again");
+                    var bc = Zip("BetterBox 990003 0.2 2026-12-06T10-00Z abcDEF133.zip", ("BetterBox.ba2", "ba2"), ("XSCAL/Plugins/BetterBox.dll", "p"), ("XSCAL/Plugins/BetterBox.dll.sig", "s"));
+                    got = ModInstall.Install(null!, g, bc, quiet);
+                    var pl = Xscal.Plugins(g);
+                    Check(got.SequenceEqual(new[] { "BetterBox.ba2" }) && pl.Any(p => p.Name == "BetterBox.dll" && p.Owner == "BetterBox.ba2") && !Xscal.UpdateKeys(g).Contains(Xscal.PluginDir + @"\BetterBox.dll"),
+                          "a plugin that came with a .ba2 belongs to it (one Nexus record)");
+                    File.WriteAllText(D(Xscal.PluginDir + @"\BetterBox.dll"), "p2 by hand");
+                    Check(Replaced("BetterBox.dll"), "a .ba2's plugin replaced by hand: shown as replaced");
+                    ModUpdates.SetStamp(Xscal.PluginDir + @"\BetterBox.dll", null);
+                    Xscal.Sync(g);
+                    Check(!Replaced("BetterBox.dll") && ModUpdates.StampOf(Xscal.PluginDir + @"\BetterBox.dll") != null, "a plugin from before sizes were noted: the file there counts as its version");
+
+                    Xscal.RemovePlugin(g, pl.First(p => p.Name == "Fallout76_WheelMenu.dll"), new[] { "BetterBox.ba2" }, quiet);
+                    Check(!File.Exists(D(wm)) && !File.Exists(D(wm + ".sig")) && !File.Exists(D(Xscal.PluginDir + @"\WheelMenu.ini")) && File.Exists(D(Xscal.PluginDir + @"\BetterBox.dll")),
+                          "plugin delete: its .dll, .sig and ini go, the other plugin stays");
+                    Check(ModUpdates.SourceOf(wm) == null, "plugin delete: record forgotten");
+                    Xscal.RemoveCore(g, quiet);
+                    Check(File.ReadAllText(G("dxgi.dll")) == "reshade" && !File.Exists(G(Xscal.Backup)) && File.Exists(G("xscal.ini")) && ModUpdates.SourceOf(Xscal.Key) == null,
+                          "xScal delete: the old dxgi.dll is back, xscal.ini stays, record forgotten");
+                    var notXscal = Zip("Some Tool 990004 1.0 2026-12-07T10-00Z abcDEF134.zip", ("Tool/dxgi.dll", "other"), ("Tool/Data/Tool.ba2", "t"));
+                    ModInstall.Install(null!, g, notXscal, quiet);
+                    Check(File.ReadAllText(G("dxgi.dll")) == "reshade", "another mod's dxgi.dll (no xscal.ini, not Nexus 4183) isn't put in the game folder");
                 }
                 finally
                 {
+                    Xscal.TestFiles = false;
+                    ModUpdates.Forget(new[] { Xscal.Key, Xscal.PluginDir + @"\Fallout76_WheelMenu.dll", "BetterBox.ba2" });
+                    if (Directory.Exists(D("XSCAL"))) Directory.Delete(D("XSCAL"), true);
+                    foreach (var f in new[] { "dxgi.dll", "xscal.ini", Xscal.Backup }) if (File.Exists(Path.Combine(folder, f))) File.Delete(Path.Combine(folder, f));
                     ModInstall.TestAnswer = null;
                     ModUpdates.ForgetLoose(new[] { "CoolHud.ba2" });
                     ModUpdates.Link(new[] { "CoolHud.ba2" }, 0);
                     if (Directory.Exists(D("Interface"))) Directory.Delete(D("Interface"), true);
+                }
+            }
+
+            log.Add("hudmodloader.ini (shared by every HUD mod)");
+            {
+                string D(string rel) => Path.Combine(data, rel);
+                string hudIni = D(HudModLoader.IniName);
+                string Ba2(string name, params string[] swfs)
+                {
+                    var p = Path.Combine(built, name);
+                    Ba2Writer.WriteGeneral(p, swfs.Select(s => ("interface\\" + s + ".swf", Encoding.ASCII.GetBytes(s))).ToList());
+                    return p;
+                }
+                string Zip(string name, params (string Path, byte[] Data)[] files)
+                {
+                    var z = Path.Combine(sandbox, "dl", name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(z)!);
+                    if (File.Exists(z)) File.Delete(z);
+                    using var arc = System.IO.Compression.ZipFile.Open(z, System.IO.Compression.ZipArchiveMode.Create);
+                    foreach (var (p, b) in files) using (var w = arc.CreateEntry(p).Open()) w.Write(b);
+                    return z;
+                }
+                byte[] B(string s) => Encoding.ASCII.GetBytes(s);
+                const string theirs = "BuffsMeter\r\nCoolBars\r\nOtherWidget\r\n";
+                var bars = Zip("Cool Bars 990002 1.0 2026-12-01T10-00Z abcDEF125.zip", ("CoolBars.ba2", File.ReadAllBytes(Ba2("CoolBars.ba2", "CoolBars"))),
+                    ("hudmodloader.ini", B(theirs)), ("modsdata/coolbars_lang.json", B("{}")));
+                var told = new List<string>();
+                ModInstall.TestAnswer = t => { told.Add(t); return true; };
+                try
+                {
+                    Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
+                    const string mine = "BuffsMeter\r\nLoadoutName\r\n";
+                    File.WriteAllText(hudIni, mine);
+                    ModInstall.Install(null!, g, bars, quiet);
+                    Check(File.ReadAllText(hudIni) == mine + "CoolBars\r\n", "user's list kept, only the mod's own line added (not OtherWidget):\r\n" + File.ReadAllText(hudIni));
+                    Check(File.ReadAllText(hudIni + ".before-espmaker") == mine, "backed up as it was");
+                    Check(!ModUpdates.LooseOf("CoolBars.ba2", Array.Empty<string>()).Any(HudModLoader.IsIni), "not recorded as the mod's loose file");
+                    Check(ModUpdates.LooseOf("CoolBars.ba2", Array.Empty<string>()).Count == 1, "the mod's own loose file still recorded");
+                    ModInstall.Install(null!, g, bars, quiet);
+                    Check(File.ReadAllText(hudIni) == mine + "CoolBars\r\n", "installed again: not listed twice");
+
+                    log.Add("hudmodloader.ini: delete");
+                    File.Copy(Ba2("LoadoutName.ba2", "LoadoutName"), D("LoadoutName.ba2"), true);
+                    File.Copy(Ba2("Copy.ba2", "coolbars"), D("Copy.ba2"), true);
+                    ModUpdates.RecordLoose(new[] { "CoolBars.ba2" }, new[] { "hudmodloader.ini", @"modsdata\coolbars_lang.json" }); // what older versions recorded
+                    var loose = ModInstall.LooseOf(new[] { "CoolBars.ba2" }, new[] { "LoadoutName.ba2" });
+                    Check(!loose.Any(HudModLoader.IsIni) && loose.Count == 1, "an older record's hudmodloader.ini is never deleted with the mod: " + string.Join(", ", loose));
+                    Check(HudModLoader.LinesOf(g, new[] { "CoolBars.ba2" }, new[] { "LoadoutName.ba2", "Copy.ba2" }, loose).Count == 0, "another kept mod has the swf (other letter case): line stays");
+                    var lines = HudModLoader.LinesOf(g, new[] { "CoolBars.ba2" }, new[] { "LoadoutName.ba2" }, loose);
+                    Check(lines.SequenceEqual(new[] { "CoolBars" }), "only the deleted mod's line is taken out: " + string.Join(", ", lines));
+                    Check(HudModLoader.Note(lines).Contains("CoolBars"), "the delete question names it");
+                    Check(HudModLoader.Note(new() { "A" }).EndsWith("has it.") && HudModLoader.Note(new() { "A", "B" }).EndsWith("has them."), "the delete question: 'it' for one line, 'them' for several");
+                    g.Uninstall(new[] { "CoolBars.ba2" }, quiet);
+                    ModInstall.RemoveLoose(g, new[] { "CoolBars.ba2" }, loose, quiet);
+                    HudModLoader.RemoveLines(g, lines, quiet);
+                    Check(File.ReadAllText(hudIni) == mine, "after the delete: the user's list as it was:\r\n" + File.ReadAllText(hudIni));
+
+                    log.Add("hudmodloader.ini: none yet, or the user's own layout");
+                    File.Delete(hudIni);
+                    ModInstall.Install(null!, g, bars, quiet);
+                    Check(File.ReadAllText(hudIni) == theirs, "no file in Data: the download's copied as it is");
+                    File.WriteAllBytes(hudIni, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(B("; my HUD\r\nBuffsMeter")).ToArray());
+                    ModInstall.Install(null!, g, bars, quiet);
+                    Check(File.ReadAllBytes(hudIni).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }.Concat(B("; my HUD\r\nBuffsMeter\r\nCoolBars\r\n"))), "byte order mark, comment, no last line break: all kept");
+                    File.WriteAllText(hudIni, "BuffsMeter\nCoolBars\nLoadoutName\n");
+                    HudModLoader.RemoveLines(g, new() { "coolbars" }, quiet);
+                    Check(File.ReadAllText(hudIni) == "BuffsMeter\nLoadoutName\n", "\\n line breaks, other letter case: removed cleanly");
+                    Check(!told.Any(t => t.Contains(HudModLoader.IniName)), "never offered in the tick list or asked about");
+                }
+                finally
+                {
+                    ModInstall.TestAnswer = null;
+                    ModUpdates.ForgetLoose(new[] { "CoolBars.ba2" });
+                    ModUpdates.Link(new[] { "CoolBars.ba2" }, 0);
+                    if (Directory.Exists(D("modsdata"))) Directory.Delete(D("modsdata"), true);
+                    Reset("[Archive]\r\nsResourceArchive2List=Other.ba2\r\n");
                 }
             }
 
@@ -1604,6 +1749,16 @@ static class ModUpdatesTest
         Ok(Rels(p1) == @"Interface\hud.swf|MyMod.ini" && p1.Elsewhere.SequenceEqual(new[] { @"Mod\dxgi.dll" }) && p1.Docs == 1, "Data folder in the download; .dll for the game folder; readme left out");
         var p1b = ModInstall.Sort(new[] { "Data/XSCAL/Plugins/Mod.dll", "Data/XSCAL/Plugins/Mod.dll.sig", "Data/top.dll" }, new[] { "Data/Mod.ba2" }, new[] { "Data/Mod.ba2" }, null);
         Ok(Rels(p1b) == @"XSCAL\Plugins\Mod.dll|XSCAL\Plugins\Mod.dll.sig" && p1b.Elsewhere.SequenceEqual(new[] { @"Data\top.dll" }), "plugin .dll in a Data subfolder (XSCAL) installs; one at Data's top doesn't");
+        var p1c = ModInstall.Sort(new[] { "WheelMenu/XSCAL/Plugins/Fallout76_WheelMenu.dll", "WheelMenu/XSCAL/Plugins/Fallout76_WheelMenu.dll.sig", "WheelMenu/readme.txt" }, new string[0], new string[0], null);
+        Ok(Rels(p1c) == @"XSCAL\Plugins\Fallout76_WheelMenu.dll|XSCAL\Plugins\Fallout76_WheelMenu.dll.sig" && p1c.Docs == 1, "plugin-only download found by its XSCAL folder");
+        var p1d = ModInstall.Sort(new[] { "Foo.dll", "Foo.dll.sig", "Foo.ini", "readme.md" }, new string[0], new string[0], null);
+        Ok(Rels(p1d) == @"XSCAL\Plugins\Foo.dll|XSCAL\Plugins\Foo.dll.sig|XSCAL\Plugins\Foo.ini" && p1d.Docs == 1, "bare plugin (.dll + .sig): all its files to XSCAL\\Plugins");
+        var p1e = ModInstall.Sort(new[] { "Mod.dll", "Mod.dll.sig", "Mod.ini", "other.dll" }, new[] { "Mod.ba2" }, new[] { "Mod.ba2" }, null);
+        Ok(Rels(p1e) == @"Mod.ini|XSCAL\Plugins\Mod.dll|XSCAL\Plugins\Mod.dll.sig" && p1e.Elsewhere.SequenceEqual(new[] { "other.dll" }), "plugin next to its .ba2: .dll + .sig to XSCAL\\Plugins; a .dll without .sig isn't one");
+        Ok(ModInstall.FindXscal(new[] { "XScal/dxgi.dll", "XScal/xscal.ini", "XScal/readme.txt" }, "x.zip") == ("XScal/dxgi.dll", "XScal/xscal.ini")
+           && ModInstall.FindXscal(new[] { "dxgi.dll" }, "XScal 4183 0.6.44 2026-12-20T10-00Z abcDEF125.zip") == ("dxgi.dll", null)
+           && ModInstall.FindXscal(new[] { "Cool HUD/dxgi.dll" }, "Cool HUD 990001 1.0 2026-12-01T10-00Z abcDEF123.zip") == null
+           && ModInstall.FindXscal(new[] { "Data/dxgi.dll", "Data/xscal.ini" }, "x.zip") == null, "xScal's own download: by its xscal.ini or Nexus id; not another mod's dxgi.dll");
         var p2 = ModInstall.Sort(new[] { "A/conf.ini", "B/conf.ini", "Readme.md", "A/shot.png" }, new[] { "A/m.ba2", "B/m.ba2" }, new[] { "A/m.ba2" }, null);
         Ok(Rels(p2) == "conf.ini" && p2.Elsewhere.SequenceEqual(new[] { @"B\conf.ini" }) && p2.Docs == 2, "option folders: only the picked .ba2's folder");
         var p3 = ModInstall.Sort(new[] { "HUDModLoader/Interface/hudmenu.swf", "HUDModLoader/HUDModLoader.ini", "HUDModLoader/README.txt" }, new string[0], new string[0], null);
