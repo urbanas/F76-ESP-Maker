@@ -1,6 +1,22 @@
 ESP Maker - changes
 ===================
 
+2.14.1
+Changed
+- Item glow distance: a glow seen through walls (X-ray) no longer comes and goes as you turn the camera
+  or walk - the game used to skip it when the item was fully hidden behind a wall or roof. The game now
+  draws more glowing items at once, so this might impact performance (FPS), mostly with a lot of items
+  selected. Build and install your mod again to get it. Not for creatures and worn outfits yet.
+  Lower FPS or any other issue: please report it in the Bugs or Posts section on Nexus Mods.
+- Super Mutant, Feral Ghoul, Deathclaw and Attack Dog: their parts are in two groups, "Body" and
+  "Armour & clothing". Selecting one now takes only the body, so the mod is smaller; tick the armour
+  group if you want it too. Setups you already have keep their parts.
+Fixed
+- Names missing from the lists (RadHog, Kaleidopore...) with an old translation mod installed, even
+  after removing it.
+- The 3D preview didn't change when you ticked a recipe's ingredient, the same item in another
+  category or the box in the list's header, or pasted a look - only after picking another item.
+
 2.14
 New
 - The Pip-Boy map has its own name, apart from the ESP mod: Build & save has a name box on each

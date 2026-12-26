@@ -301,6 +301,7 @@ static class Program
         if (args.Length is 1 or 2 && args[0] == "--stress") { Environment.Exit(SelfTest.Stress(args.Length == 2 ? args[1] : null)); return; }
         if (args.Length is 1 or 2 && args[0] == "--previewall") { Environment.Exit(SelfTest.PreviewAll(args.Length == 2 ? args[1] : null)); return; }
         if (args.Length == 3 && args[0] == "--gameterms") { Environment.Exit(SelfTest.GameTerms(args[1], args[2])); return; }
+        if (args.Length == 2 && args[0] == "--stringstest") { Environment.Exit(SelfTest.StringsTest(args[1])); return; }
         if (args.Length == 2 && args[0] == "--uikeys") { Environment.Exit(SelfTest.UiKeys(args[1])); return; }
         if (args.Length == 2 && args[0] == "--installtest") { Environment.Exit(SelfTest.InstallTest(args[1])); return; }
         if (args.Length == 3 && args[0] == "--setuptest")

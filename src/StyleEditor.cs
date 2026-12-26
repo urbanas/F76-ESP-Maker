@@ -1227,6 +1227,8 @@ public sealed class StyleEditor : UserControl
     internal IEnumerable<Control> PresetControls => new Control[] { addBar }; // (the presets are gone: the add bar)
     internal Control LayersBox => layersSection;
     internal void DevPreset(int i) => ApplyPreset(i);
+    /// <summary>Dev (--uitest): a click on the item look's button (0 Outline, 1 Fill, 2 Scanlines, 3 Bright, 4 Off).</summary>
+    internal void DevItemLook(int i) => itemSeg.DevPick(i);
 
     /// <summary>The sections' rows changed (a part switched on / off): the height changed.</summary>
     public event EventHandler? HeightChanged;

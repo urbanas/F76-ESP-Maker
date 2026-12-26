@@ -1513,5 +1513,9 @@
 "What the list shows: your picks, or any section or category - to put items you didn't pick on the map": "Что показывает список: ваш выбор или любой раздел или категорию — чтобы добавить на карту невыбранные предметы",
 "Your picks: {0}": "Ваш выбор: {0}",
 "{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.": "{0} добавляет на карту Пип-Боя предметов: {1}. Сейчас на вашей карте: {2}.",
-"{0}: {1} item(s) on the map.": "{0}: предметов на карте: {1}."
+"{0}: {1} item(s) on the map.": "{0}: предметов на карте: {1}.",
+"Body": "Тело",
+"Armour & clothing": "Броня и одежда",
+"worn over the body, which glows without it": "надето поверх тела, которое светится и без этого",
+"about {0:0.0} MB": "около {0:0.0} МБ"
 }

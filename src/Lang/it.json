@@ -1510,5 +1510,9 @@
 "What the list shows: your picks, or any section or category - to put items you didn't pick on the map": "Cosa mostra l'elenco: le tue scelte, o una sezione o categoria qualsiasi – per mettere sulla mappa oggetti non scelti",
 "Your picks: {0}": "Le tue scelte: {0}",
 "{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.": "{0} mette {1} oggetto/i sulla mappa del Pip-Boy. Ora ne hai {2} sulla tua mappa.",
-"{0}: {1} item(s) on the map.": "{0}: {1} oggetto/i sulla mappa."
+"{0}: {1} item(s) on the map.": "{0}: {1} oggetto/i sulla mappa.",
+"Body": "Corpo",
+"Armour & clothing": "Armature e vestiti",
+"worn over the body, which glows without it": "indossati sopra il corpo, che si illumina anche senza",
+"about {0:0.0} MB": "circa {0:0.0} MB"
 }

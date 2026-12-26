@@ -1510,5 +1510,9 @@
 "What the list shows: your picks, or any section or category - to put items you didn't pick on the map": "リストに表示するもの: あなたの選択、または任意のセクションやカテゴリ – 選んでいないアイテムをマップに載せるため",
 "Your picks: {0}": "あなたの選択: {0}",
 "{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.": "{0} は Pip-Boy マップに {1} 個のアイテムを載せます。現在マイマップには {2} 個あります。",
-"{0}: {1} item(s) on the map.": "{0}: マップ上のアイテム {1} 個。"
+"{0}: {1} item(s) on the map.": "{0}: マップ上のアイテム {1} 個。",
+"Body": "体",
+"Armour & clothing": "アーマーと衣服",
+"worn over the body, which glows without it": "体の上に着用(なくても体は光ります)",
+"about {0:0.0} MB": "約 {0:0.0} MB"
 }

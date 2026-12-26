@@ -11,7 +11,7 @@ namespace ItemFinder;
 public sealed class WorldSpots
 {
     public const uint Appalachia = 0x25DA15;
-    const int CacheVersion = 8; // 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic; 8: interiors placed by name
+    const int CacheVersion = 9; // 9: names from the game's own strings file; 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic; 8: interiors placed by name
     /// <summary>A creature spawn counts for its races only when it gives at most this many (else a generic spawn).</summary>
     const int MaxKinds = 20; // (2: Mothman 33, Super Mutant 73; 20: 460, 75; 40: Super Mutant 990, Deathclaw 939 - "random enemy" points)
     /// <summary>World units at the edges of the Pip-Boy paper map texture (papermap_city_d.dds, 4096 px). Not in the

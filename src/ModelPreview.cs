@@ -1822,6 +1822,18 @@ sealed class ModelView : UserControl
     bool Overlays => isBig && !mini;
 #if DEVTOOLS
     internal Control DevCanvas => canvas;
+    /// <summary>Dev (--uitest): a reload is waiting or running; the picture as it is on screen now (a stale one stays stale).</summary>
+    internal bool DevBusy => reload.Enabled || version != loadedVersion;
+    int loadedVersion;
+    internal Bitmap DevShot()
+    {
+        var b = new Bitmap(Math.Max(1, canvas.Width), Math.Max(1, canvas.Height));
+        using var g = Graphics.FromImage(b);
+        PaintCanvas(canvas, new PaintEventArgs(g, canvas.ClientRectangle));
+        return b;
+    }
+    internal string DevState => $"{entry?.Name} ticked {ticked} glow {shown.Glow} fill {shown.GlowFill} bright {shown.Brighten}, " +
+        string.Join(" ", (scene?.Parts ?? new()).GroupBy(p => p.Kind).Select(k => $"{k.Key}:{k.Count()}")) + " | " + message;
 #endif
     /// <summary>Things to put in the picture: a person, a house (sizes) and a shed around the item (through walls) -
     /// the toolbar's "Scene" menu.</summary>
@@ -2362,7 +2374,7 @@ sealed class ModelView : UserControl
             {
                 ticked = value;
                 filling = true;
-                foreach (var i in Items()) i.Checked = value; // ticking the entry ticks all its parts
+                foreach (var i in Items()) i.Checked = value && entry?.Gear?.Contains((string)i.Tag!) != true; // ticking the entry ticks all its parts (not armour over a body)
                 filling = false;
             }
             partsNote.Text = CountText();
@@ -2646,6 +2658,9 @@ sealed class ModelView : UserControl
         // an arrow or an icon sits close above the item: always in the picture. Only a tall beam would shrink the item
         // to a dot - that one is in view on request
         frameAll = !st.Beam;
+#if DEVTOOLS
+        loadedVersion = v;
+#endif
         BeamCheck();
         MakeGuide();
         Animate();

@@ -1511,5 +1511,9 @@
 "What the list shows: your picks, or any section or category - to put items you didn't pick on the map": "列表顯示的內容：我的選擇，或任意分區或類別——用來把未選擇的物品放上地圖",
 "Your picks: {0}": "我的選擇：{0}",
 "{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.": "{0} 會在 Pip-Boy 地圖上放 {1} 個物品。你的地圖上現在有 {2} 個。",
-"{0}: {1} item(s) on the map.": "{0}：地圖上有 {1} 個物品。"
+"{0}: {1} item(s) on the map.": "{0}：地圖上有 {1} 個物品。",
+"Body": "身體",
+"Armour & clothing": "護甲和服裝",
+"worn over the body, which glows without it": "穿在身體外面,沒有它身體也會發光",
+"about {0:0.0} MB": "約 {0:0.0} MB"
 }

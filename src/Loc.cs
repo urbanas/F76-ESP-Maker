@@ -178,12 +178,23 @@ public static class Loc
     /// <summary>Whether the game has this exact English text translated.</summary>
     public static bool Has(string english) => English || names.ContainsKey(english);
 
-    /// <summary>A strings file (id -> text). The files are UTF-8; one that isn't is read in its language's old code page.</summary>
+    /// <summary>The game's texts (id -> text). English names are the app's keys (entry ids, rules, the cached index), so
+    /// they come from the game's own file only: a translation mod's older one lacks newer names, and things without a
+    /// name are left out of the lists. In other languages a mod's texts win, the game's fill what it lacks.</summary>
     public static Dictionary<uint, string> ReadStrings(GameData game, string lang)
     {
+        var path = $@"strings\seventysix_{lang}.strings";
+        var own = game.FindOriginal(path);
         var map = new Dictionary<uint, string>();
-        var e = game.Find($@"strings\seventysix_{lang}.strings");
-        if (e == null) return map;
+        if (own != null) ReadStrings(own, lang, map);
+        if ((lang != "en" || own == null) && game.Find(path) is { } mod && mod != own)
+            try { ReadStrings(mod, lang, map); } catch when (own != null) { } // a broken mod file: the game's texts
+        return map;
+    }
+
+    /// <summary>Adds a strings file's texts. The files are UTF-8; one that isn't is read in its language's old code page.</summary>
+    static void ReadStrings(Ba2Entry e, string lang, Dictionary<uint, string> map)
+    {
         var d = e.Archive.ReadFile(e);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var utf8 = new UTF8Encoding(false, true);
@@ -203,6 +214,5 @@ public static class Loc
             catch (DecoderFallbackException) { s = legacy.GetString(d, off, end - off); }
             map[id] = s;
         }
-        return map;
     }
 }

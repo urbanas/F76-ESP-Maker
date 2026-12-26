@@ -28,6 +28,8 @@ public sealed class GameData
 #if DEVTOOLS
     /// <summary>Dev (--installtest): an ini outside My Documents, so the test never touches the real one.</summary>
     public static string? TestIni;
+    /// <summary>Dev (--stringstest): a made-up mod list on the real game folder must not change its UniMap book.</summary>
+    public static bool TestNoSync;
     public string IniPath => TestIni ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Fallout 76", IniName);
 #else
     public string IniPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Fallout 76", IniName);
@@ -135,6 +137,9 @@ public sealed class GameData
             }
             catch (Exception ex) { status(Tf("Skipped {0}: {1}", name, ex.Message)); }
         }
+#if DEVTOOLS
+        if (!TestNoSync)
+#endif
         UniMap.Sync(g, status); // the UniMap book matches what is on now (a Vortex deploy or a UniMap update since last time)
         status(Tf("Ready - {0:N0} game files indexed.", g.index.Count));
         return g;

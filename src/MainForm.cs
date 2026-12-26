@@ -36,7 +36,11 @@ public sealed partial class MainForm : Form
     /// <summary>Partly ticked: a recipe with only some ingredients ticked, an entry with some parts left out.</summary>
     bool IsPartial(Entry e) => e.Group != null
         ? IsTicked(e) && !Full(e)
-        : project.Selected.Contains(e.Id) && project.OffParts.TryGetValue(e.Id, out var off) && off.Count > 0 && e.Models.Any(m => !off.Contains(m));
+        : project.Selected.Contains(e.Id) && project.OffParts.TryGetValue(e.Id, out var off) && e.Models.Any(m => !off.Contains(m))
+          && off.Any(m => e.Gear?.Contains(m) != true); // the body without its armour is a whole tick (a click unticks it)
+
+    /// <summary>Drawn with the mixed box: partly ticked, or a creature without (some of) its armour.</summary>
+    bool MixedBox(Entry e) => IsPartial(e) || e.Gear != null && IsTicked(e) && project.OffParts.GetValueOrDefault(e.Id) is { Count: > 0 };
 
     /// <summary>Ticked: a group (recipe) counts as ticked while any of its members is.</summary>
     /// <summary>Rows unchecked while looking at Your picks or "Checked only": they stay listed (and open in the look
@@ -303,6 +307,7 @@ public sealed partial class MainForm : Form
         {
             doubleClick = false;
             if (list.FocusedItem?.Tag is Entry en && Expandable(en)) ToggleRows(en); // open / close its parts or ingredients
+            else if (list.FocusedItem?.Tag is GroupRow gr) ToggleGroup(gr);
         };
         list.MouseDown += (_, e) => doubleClick = e.Clicks > 1;
         list.ItemCheck += (_, e) => { if (doubleClick && !filling || list.Items[e.Index].Tag is Category) e.NewValue = e.CurrentValue; };
@@ -416,7 +421,7 @@ public sealed partial class MainForm : Form
             var cell = new Rectangle(row.Left, row.Top, list.Columns[0].Width, row.Height);
             using (var bg = new SolidBrush(selected ? (list.Focused ? SystemColors.Highlight : Ui.Sel) : list.BackColor)) e.Graphics.FillRectangle(bg, cell);
             // the box drawn by hand: partly ticked rows get a mixed one (Windows list boxes only know ticked / unticked)
-            var state = en != null && IsPartial(en) ? System.Windows.Forms.VisualStyles.CheckBoxState.MixedNormal
+            var state = en != null && MixedBox(en) || e.Item.Tag is GroupRow gr0 && GroupState(gr0) == CheckState.Indeterminate ? System.Windows.Forms.VisualStyles.CheckBoxState.MixedNormal
                       : e.Item.Checked ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal;
             var box = CheckBoxRenderer.GetGlyphSize(e.Graphics, state);
             var label = e.Item.GetBounds(ItemBoundsPortion.Label);
@@ -506,6 +511,14 @@ public sealed partial class MainForm : Form
             }
             // (a plain click on a row or part row only picks it now - user, 2026-11-20: the editor kept popping up while
             //  arrowing through the list; the docked panel / open pop-up follows the picked row)
+            if (e.Button == MouseButtons.Left && hitItem?.Tag is GroupRow gr)
+            {
+                // the arrow in front of "Body" / "Armour & clothing" (indented like the part rows)
+                var gl = hitItem.GetBounds(ItemBoundsPortion.Label);
+                int arrow = gl.Left + TextRenderer.MeasureText(GroupIndent, list.Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                if (e.X >= arrow - Ui.S(4) && e.X < arrow + Ui.S(20)) ToggleGroup(gr);
+                return;
+            }
             if (e.Button != MouseButtons.Left || hitItem?.Tag is not Entry en) return;
             // "8 parts ›": open / close the parts under the row
             if (LinkAt(hitItem, 0) is Rectangle badge && badge.Contains(e.Location)) { ToggleRows(en); return; }
@@ -515,6 +528,11 @@ public sealed partial class MainForm : Form
         list.KeyDown += (_, e) =>
         {
             if (list.FocusedItem?.Tag is Category kc && e.KeyCode == Keys.Enter) { e.Handled = true; BeginInvoke(() => OpenCategory(kc)); return; }
+            if (list.FocusedItem?.Tag is GroupRow gr)
+            {
+                if (e.KeyCode == Keys.Right && !GroupOpen(gr) || e.KeyCode == Keys.Left && GroupOpen(gr) || e.KeyCode == Keys.Enter) { ToggleGroup(gr); e.Handled = true; }
+                return;
+            }
             if (list.FocusedItem?.Tag is not Entry en || !Expandable(en)) return;
             bool open = expanded.Contains(en.Id);
             if (e.KeyCode == Keys.Right && !open || e.KeyCode == Keys.Left && open || e.KeyCode == Keys.Enter) { ToggleRows(en); e.Handled = true; }
@@ -874,19 +892,30 @@ public sealed partial class MainForm : Form
                 BeginInvoke(() => { FillList(keepScroll: true); ShowInspector(); });
                 return;
             }
+            if (e.Item.Tag is GroupRow gr)
+            {
+                SetGroupOn(gr, e.Item.Checked);
+                Save();
+                RefreshCategoryCounts();
+                BeginInvoke(() => { FillList(keepScroll: true); ShowInspector(); });
+                return;
+            }
             if (e.Item.Tag is not Entry en) return;
+            var shownBefore = ShownTicks();
             TickWithTwins(en, e.Item.Checked);
             // ticking a partly ticked thing (after an untick) ticks all of it: all ingredients, all parts
-            if (e.Item.Checked && project.OffParts.Remove(en.Id)) BeginInvoke(() => FillList(keepScroll: true));
+            if (e.Item.Checked && (AllParts(en) || en.Gear != null)) BeginInvoke(() => FillList(keepScroll: true));
             else if (!e.Item.Checked && project.OffParts.ContainsKey(en.Id)) BeginInvoke(() => FillList(keepScroll: true)); // its "k/N parts" goes
             SyncParts(en);
             // recipes on screen show whether any ingredient is ticked, parts rows follow their item: refresh them
-            if (!IsPicks && list.Items.Cast<ListViewItem>().Any(li => li.Tag is PartRow || li.Tag is Entry x && x.Group != null)) BeginInvoke(() => FillList(keepScroll: true)); // (Your picks refills below)
+            if (!IsPicks && list.Items.Cast<ListViewItem>().Any(li => li.Tag is PartRow or GroupRow || li.Tag is Entry x && x.Group != null)) BeginInvoke(() => FillList(keepScroll: true)); // (Your picks refills below)
             Save();
             RefreshCategoryCounts();
             // other rows on screen (search results) may show a linked twin: update their boxes after this event
             BeginInvoke(SyncChecks);
-            if (inspItems.Contains(en)) BeginInvoke(ShowInspector);
+            // what the panel shows may be ticked through another row: a recipe's ingredient, the same item in another category
+            // (user, 2026-12-26: Brain Fungus ticked under Brain Fungus Soup - the 3D preview stayed as it was)
+            if (ShownTicks() != shownBefore) BeginInvoke(ShowInspector);
             // the overview drops what was unticked and updates its breakdown
             if (IsPicks) BeginInvoke(() => { ShowCategory(); FillList(keepScroll: true); });
         };
@@ -2991,11 +3020,28 @@ public sealed partial class MainForm : Form
             // (people: by name only, so an outfit's pieces - both eyes - stay together)
             var main = Enemies.IsHuman(e.Category) ? null : e.BeamModels?.FirstOrDefault(e.Models.Contains);
             var looks = project.PartLooks.GetValueOrDefault(e.Id);
-            foreach (var m in e.Models.OrderByDescending(m => looks?.ContainsKey(m) == true).ThenByDescending(m => m == main)
-                                      .ThenBy(m => e.PartNames?.GetValueOrDefault(m) ?? m, StringComparer.OrdinalIgnoreCase))
+            var order = e.Models.OrderByDescending(m => looks?.ContainsKey(m) == true).ThenByDescending(m => m == main)
+                                .ThenBy(m => e.PartNames?.GetValueOrDefault(m) ?? m, StringComparer.OrdinalIgnoreCase).ToList();
+            if (e.Gear == null) { AddParts(order, "          "); continue; }
+            // a creature with armour over its body: two groups, each with its own box
+            foreach (var gr in new[] { new GroupRow(e, false), new GroupRow(e, true) })
+            {
+                var state = GroupState(gr);
+                var gli = new ListViewItem(GroupIndent + (GroupOpen(gr) ? "▼ " : "► ") + $"{(gr.Gear ? Tr("Armour & clothing") : Tr("Body"))} ({GroupParts(gr).Count})")
+                    { Tag = gr, Checked = state != CheckState.Unchecked, UseItemStyleForSubItems = false };
+                gli.SubItems.Add("");
+                gli.SubItems.Add("");
+                gli.SubItems.Add(string.Join(" · ", new[] { GroupSize(gr), gr.Gear ? Tr("worn over the body, which glows without it") : "" }.Where(x => x.Length > 0)));
+                SetColourCell(gli);
+                list.Items.Add(gli);
+                if (GroupOpen(gr)) AddParts(order.Where(m => e.Gear.Contains(m) == gr.Gear), GroupIndent + "          ");
+            }
+            void AddParts(IEnumerable<string> models, string indent)
+            {
+            foreach (var m in models)
             {
                 var pr = new PartRow(e, m);
-                var pli = new ListViewItem("          " + (looks?.ContainsKey(m) == true ? "◆ " : "") + PartLabel(pr)) { Tag = pr, Checked = PartOn(pr), UseItemStyleForSubItems = false };
+                var pli = new ListViewItem(indent + (looks?.ContainsKey(m) == true ? "◆ " : "") + PartLabel(pr)) { Tag = pr, Checked = PartOn(pr), UseItemStyleForSubItems = false };
                 pli.SubItems.Add("");
                 pli.SubItems.Add("");
                 var others = SharedWith(e)(m);
@@ -3003,6 +3049,7 @@ public sealed partial class MainForm : Form
                 pli.ToolTipText = PartLabel(pr) + "\n" + m;
                 SetColourCell(pli);
                 list.Items.Add(pli);
+            }
             }
         }
         foreach (ListViewItem li in list.Items) if (picked.Contains(li.Tag)) li.Selected = true;
@@ -3122,6 +3169,11 @@ public sealed partial class MainForm : Form
             if (own != null) { (pc.Text, pc.ForeColor) = LookText(own, pr.Entry, true); pc.Tag = new LookIcons.Cell(new() { new(own, pr.Entry, true) }); }
             else { pc.Text = Tr("as the item"); pc.ForeColor = SystemColors.GrayText; pc.Tag = null; }
             li.ForeColor = PartOn(pr) ? list.ForeColor : SystemColors.GrayText;
+            return;
+        }
+        if (li.Tag is GroupRow gr)
+        {
+            li.ForeColor = GroupState(gr) != CheckState.Unchecked ? list.ForeColor : SystemColors.GrayText;
             return;
         }
         if (li.Tag is not Entry e) return;
@@ -3656,12 +3708,19 @@ public sealed partial class MainForm : Form
             EditLookOfSelection();
             return;
         }
+        // "tick:entry id": ticked (as its box does) and opened
+        if (open?.StartsWith("tick:") == true)
+        {
+            open = open[5..];
+            if (cats.SelectMany(c => c.Entries).FirstOrDefault(e => e.Id == open) is Entry te) { TickWithTwins(te, true); SyncParts(te); RefreshCategoryCounts(); }
+        }
         // "entry id|model": that part picked (its item opened)
         string? part = open?.Contains('|') == true ? open[(open.IndexOf('|') + 1)..] : null;
         if (part != null) open = open![..open.IndexOf('|')];
         if (open != null && cats.SelectMany(c => c.Entries).FirstOrDefault(e => e.Id == open) is Entry pe && part != null)
         {
             if (!expanded.Contains(pe.Id)) ToggleRows(pe);
+            if (pe.Gear != null && new GroupRow(pe, pe.Gear.Contains(part)) is var pg && !GroupOpen(pg)) ToggleGroup(pg);
             list.SelectedItems.Clear();
             foreach (ListViewItem li in list.Items) if (li.Tag is PartRow pr && pr.Entry == pe && pr.Model == part) { li.Selected = li.Focused = true; li.EnsureVisible(); }
             ShowInspector();
@@ -3683,6 +3742,77 @@ public sealed partial class MainForm : Form
             if (li.Tag == e) { li.Selected = true; li.Focused = true; break; }
     }
 
+    /// <summary>One of the two groups in the parts list of a creature with <see cref="Entry.Gear"/>.</summary>
+    sealed record GroupRow(Entry Entry, bool Gear);
+
+    const string GroupIndent = "          ";
+
+    static List<string> GroupParts(GroupRow g) => g.Entry.Models.Where(m => g.Entry.Gear!.Contains(m) == g.Gear).ToList();
+
+    /// <summary>The body starts open, the (long) armour list closed; <see cref="expanded"/> holds the ones switched since.</summary>
+    static string GroupKey(GroupRow g) => g.Entry.Id + (g.Gear ? "|gear" : "|body");
+    bool GroupOpen(GroupRow g) => expanded.Contains(GroupKey(g)) == g.Gear;
+
+    void ToggleGroup(GroupRow g)
+    {
+        if (!expanded.Add(GroupKey(g))) expanded.Remove(GroupKey(g));
+        FillList(keepScroll: true);
+    }
+
+    CheckState GroupState(GroupRow g)
+    {
+        var parts = GroupParts(g);
+        int on = parts.Count(m => PartOn(new PartRow(g.Entry, m)));
+        return on == 0 ? CheckState.Unchecked : on == parts.Count ? CheckState.Checked : CheckState.Indeterminate;
+    }
+
+    /// <summary>A group's box: all its parts in or out (the item follows, as with single parts).</summary>
+    void SetGroupOn(GroupRow g, bool on)
+    {
+        foreach (var m in GroupParts(g)) SetPart(g.Entry, m, on, TickWithTwins);
+        SyncParts(g.Entry);
+    }
+
+    /// <summary>"about 5.0 MB": what the group adds to the .ba2, by the same estimate as the build's.</summary>
+    string GroupSize(GroupRow g)
+    {
+        if (game == null) return "";
+        var one = new Project { KeepOtherMods = project.KeepOtherMods };
+        one.Selected.Add(g.Entry.Id);
+        one.Overrides[g.Entry.Id] = project.StyleOf(g.Entry, CatOf(g.Entry));
+        one.OffParts[g.Entry.Id] = g.Entry.Models.Except(GroupParts(g)).ToHashSet();
+        long bytes = Builder.Estimate(one, new() { CatOf(g.Entry) }, game).Bytes;
+        return bytes == 0 ? "" : Tf("about {0:0.0} MB", bytes / 1e6);
+    }
+
+    /// <summary>Ticking a partly ticked thing ticks all of it - but armour over a body stays as it was (left out, unless
+    /// it was put in by hand). True when something changed.</summary>
+    bool AllParts(Entry e)
+    {
+        if (!project.OffParts.TryGetValue(e.Id, out var off)) return false;
+        int before = off.Count;
+        off.RemoveWhere(m => e.Gear?.Contains(m) != true);
+        if (off.Count == 0) project.OffParts.Remove(e.Id);
+        return off.Count != before;
+    }
+
+    /// <summary>Ticks one entry (no twins). Newly ticked, its armour is left out; an entry that is ticked already keeps its
+    /// parts, so setups from before the split build as they did.</summary>
+    void AddTick(Entry e)
+    {
+        if (!project.Selected.Add(e.Id) || e.Gear == null) return;
+        if (!project.OffParts.TryGetValue(e.Id, out var off)) project.OffParts[e.Id] = off = new(e.Gear);
+        // a piece that is on in another list already (the Lost wear the ghouls' burnt vault suit) glows anyway: on here too,
+        // or keeping the lists in step would switch it off there
+        off.RemoveWhere(m => e.Gear.Contains(m) && twins.GetValueOrDefault(e.Id, new()).Any(t => t.Models.Contains(m) && PartLit(t, m)));
+        if (off.Count == 0) project.OffParts.Remove(e.Id);
+    }
+
+    /// <summary>The entries ticked / unticked together with e: all that share a model - for a creature with armour left out,
+    /// only those sharing a part that is on (the ghoul's body alone doesn't bring in the Lost).</summary>
+    List<Entry> TwinsNow(Entry e) =>
+        twins.GetValueOrDefault(e.Id, new()).Where(t => e.Gear == null || e.Models.Any(m => t.Models.Contains(m) && PartLit(e, m))).ToList();
+
     /// <summary>Ticks / unticks an entry and the entries sharing its models, and says so in the log.</summary>
     void TickWithTwins(Entry en, bool on)
     {
@@ -3695,8 +3825,10 @@ public sealed partial class MainForm : Form
             return;
         }
         if (!on) SetRecipeLook(en, false); // unticked anywhere: the recipe look goes with it
+        var tw = TwinsNow(en);
         SetTicked(en, on);
-        if (twins.GetValueOrDefault(en.Id) is { Count: > 0 } tw)
+        if (on) tw = TwinsNow(en);
+        if (tw.Count > 0)
         {
             Status(Tf("{0}: also {1} {2}{3} (same 3D model).", en.Name, (on ? Tr("selected") : Tr("unselected")), string.Join(", ", tw.Take(3).Select(t => t.Name)), (tw.Count > 3 ? Tf(" and {0} more", tw.Count - 3) : "")));
             Log(Tf("{0}: also {1} {2} - ", en.Name, (on ? Tr("selected") : Tr("unselected")), string.Join(", ", tw.Select(t => $"{t.Name} ({t.Category})"))) +
@@ -3721,20 +3853,27 @@ public sealed partial class MainForm : Form
     void SetTicked(Entry e, bool on)
     {
         if (e.Group != null) { foreach (var g in e.Group) if (!TickOnlyParts(e, g, on, SetTicked)) SetTicked(g, on); return; } // never saved itself
-        foreach (var x in twins.GetValueOrDefault(e.Id, new()).Prepend(e))
-            if (on) project.Selected.Add(x.Id); else project.Selected.Remove(x.Id);
+        if (on) AddTick(e); // first: which of its parts are on decides its twins
+        foreach (var x in TwinsNow(e).Prepend(e))
+            if (on) AddTick(x); else project.Selected.Remove(x.Id);
     }
 
     void SyncChecks()
     {
         filling = true;
         foreach (ListViewItem li in list.Items)
-            if (li.Tag is Entry e && li.Checked != IsTicked(e) || li.Tag is PartRow p && li.Checked != PartOn(p)) li.Checked = !li.Checked;
+            if (li.Tag is Entry e && li.Checked != IsTicked(e) || li.Tag is PartRow p && li.Checked != PartOn(p)
+                || li.Tag is GroupRow g && li.Checked != (GroupState(g) != CheckState.Unchecked)) li.Checked = !li.Checked;
         filling = false;
     }
 
+    /// <summary>The ticks (and recipe looks) of what the look panel shows: changed = the panel and its preview need a refresh.</summary>
+    string ShownTicks() => string.Join("|", (inspPart is PartRow p ? new List<Entry> { p.Entry } : inspItems)
+        .Select(e => $"{IsTicked(e)} {project.RecipeLooks.Contains(e.Id)} {string.Join(",", (project.OffParts.GetValueOrDefault(e.Id) ?? new()).OrderBy(m => m))}"));
+
     void TickShown(bool on)
     {
+        var shownBefore = ShownTicks();
         filling = true;
         foreach (ListViewItem li in list.Items)
             if (li.Tag is Entry e)
@@ -3752,6 +3891,7 @@ public sealed partial class MainForm : Form
         if (expanded.Count > 0) BeginInvoke(() => FillList(keepScroll: true)); // ingredient rows follow their recipes
         Save();
         RefreshCategoryCounts();
+        if (ShownTicks() != shownBefore) BeginInvoke(ShowInspector);
     }
 
     List<Entry> Picked()
@@ -3975,7 +4115,7 @@ public sealed partial class MainForm : Form
         }
         // a part row picked with other rows: its item joins (part rows were left out, so a part with its own look -
         // the irradiated Sugar Bombs box - kept its look through a several-items change; user 2026-12-07)
-        var items = tags.OfType<Entry>().SelectMany(Leaves).Concat(tags.OfType<PartRow>().Select(p => p.Entry)).Distinct().ToList();
+        var items = tags.OfType<Entry>().SelectMany(Leaves).Concat(tags.OfType<PartRow>().Select(p => p.Entry)).Concat(tags.OfType<GroupRow>().Select(g => g.Entry)).Distinct().ToList();
         if (items.Count > 0)
         {
             inspItems = items;
@@ -4190,7 +4330,7 @@ public sealed partial class MainForm : Form
             foreach (var e in inspItems)
             {
                 TickWithTwins(e, on);
-                if (on) project.OffParts.Remove(e.Id); // ticking a partly ticked thing ticks all of it
+                if (on) AllParts(e); // ticking a partly ticked thing ticks all of it
                 SyncParts(e);
             }
         else return;
@@ -4490,6 +4630,7 @@ public sealed partial class MainForm : Form
         MirrorLooks(picked);
         Save();
         RefreshColours();
+        ShowInspector(); // the panel and its 3D view still had the old look (user, 2026-12-26)
         Log(Tf("Pasted the look of {0} onto {1}.", copiedFrom, (picked.Count == 1 ? picked[0].Name : Tf("{0} items", picked.Count))));
     }
 
@@ -5029,6 +5170,136 @@ public sealed partial class MainForm : Form
     }
 #endif
 
+#if DEVTOOLS
+    /// <summary>The 3D preview shows a look change by itself: the picture after the change = the one after picking the item
+    /// anew (user, 2026-12-26: a glow only showed after switching to another item and back).</summary>
+    void PreviewFollowsTest(Action<bool, string> check)
+    {
+        void Pick(object tag)
+        {
+            list.SelectedItems.Clear();
+            foreach (ListViewItem li in list.Items) if (li.Tag == tag || tag is PartRow a && li.Tag is PartRow b && a == b) li.Selected = true;
+            ShowInspector();
+        }
+        string Settled()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            do { Application.DoEvents(); Thread.Sleep(15); } while (inspector.View.DevBusy && clock.ElapsedMilliseconds < 20000);
+            return inspector.View.DevBusy ? "still loading" : inspector.View.DevState;
+        }
+        string Pixels() { using var b = inspector.View.DevShot(); using var ms = new MemoryStream(); b.Save(ms, System.Drawing.Imaging.ImageFormat.Bmp); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(ms.ToArray())); }
+        string[] names = { "Outline", "Fill", "Scanlines", "Bright", "Off" };
+        void Run(string cat, string item, bool ticked, int from, int to, bool part = false)
+        {
+            string what = $"{item}{(part ? " (a part)" : "")}{(ticked ? "" : ", not selected")}: {names[from]} -> {names[to]}";
+            project = Project.Fresh();
+            var c = cats.First(k => k.Name == cat);
+            foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == c) SelectNode(n);
+            var e = c.Entries.FirstOrDefault(x => x.Name.StartsWith(item));
+            if (e == null) { check(false, what + ": item not found"); return; }
+            var st = project.StyleOf(e, c).Clone();
+            (st.Glow, st.GlowFill, st.GlowScan, st.Brighten) = (from < 3, from == 1, from == 2, from == 3);
+            project.Overrides[e.Id] = st;
+            if (ticked) TickWithTwins(e, true);
+            object row = e;
+            expanded.Clear();
+            if (part) { expanded.Add(e.Id); row = new PartRow(e, e.Models[0]); }
+            FillList();
+            var other = c.Entries.First(x => x != e && x.Group == null);
+            Pick(row);
+            string start = Settled(), startPix = Pixels();
+            inspector.Editor.DevItemLook(to);
+            string after = Settled(), afterPix = Pixels();
+            Pick(other); Settled();
+            Pick(row);
+            string again = Settled(), againPix = Pixels();
+            check(after == again && afterPix == againPix && afterPix != startPix, what + (after == again && afterPix == againPix && afterPix != startPix ? "" : $"\n         before: {start}\n         after:  {after}{(afterPix == startPix ? " (same picture as before)" : "")}\n         anew:   {again}{(afterPix == againPix ? "" : " (other picture)")}"));
+        }
+        var saved = project;
+        try
+        {
+            foreach (var (cat, item) in new[] { ("Plants (all)", "Brain Fungus"), ("Bosses", "Guardian") })
+                foreach (bool ticked in new[] { true, false })
+                    foreach (var (from, to) in new[] { (4, 0), (0, 3) })
+                        Run(cat, item, ticked, from, to);
+            Run("Bosses", "Guardian", true, 4, 0, part: true);
+            Run("Plants (all)", "Brain Fungus", true, 4, 0, part: true);
+            // the other ways to give a look: pasted, to several, to the category, and a look that moves (its own redraws)
+            void Same(string what, Action pick, Action change)
+            {
+                pick(); string start = Settled(), startPix = Pixels();
+                change(); string after = Settled(), afterPix = Pixels();
+                list.SelectedItems.Clear(); ShowInspector(); Settled();
+                pick(); string again = Settled(), againPix = Pixels();
+                bool moves = inspector.Editor.Value.Moves;
+                bool ok = after == again && after != start && (moves || afterPix == againPix && afterPix != startPix);
+                check(ok, what + (ok ? "" : $"\n         before: {start}\n         after:  {after}\n         anew:   {again}"));
+            }
+            var plants = cats.First(k => k.Name == "Plants (all)");
+            var fungus = plants.Entries.First(x => x.Name.StartsWith("Brain Fungus"));
+            var second = plants.Entries.First(x => x != fungus && x.Group == null && x.Models.Count > 0);
+            void Fresh(bool glow, Action<Style>? set = null)
+            {
+                project = Project.Fresh();
+                foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag == plants) SelectNode(n);
+                foreach (var x in new[] { fungus, second })
+                {
+                    var st = new Style { Glow = glow, Beam = false, Brighten = false, Icon = "" };
+                    set?.Invoke(st);
+                    project.Overrides[x.Id] = st;
+                    TickWithTwins(x, true);
+                }
+                FillList();
+            }
+            Fresh(false);
+            Same("a pasted glow", () => Pick(fungus), () =>
+            {
+                copiedLook = new Style { Glow = true, Beam = false, Icon = "" }; copiedFrom = "test";
+                PasteLook();
+                check(inspector.Editor.Value.Glow, "a pasted glow: the settings show it too");
+            });
+            Fresh(true, st => st.GlowFill = true);
+            Same("back to the category's look", () => Pick(fungus), () => { ResetColours(); ShowInspector(); });
+            void PickBoth() { list.SelectedItems.Clear(); foreach (ListViewItem li in list.Items) if (li.Tag == fungus || li.Tag == second) li.Selected = true; ShowInspector(); }
+            Fresh(false);
+            Same("several items", PickBoth, () => inspector.Editor.DevItemLook(0));
+            Fresh(false, st => { st.Beam = true; st.BeamFx.Rainbow = true; });
+            Same("a look that moves", () => Pick(fungus), () => inspector.Editor.DevItemLook(0));
+            // user, 2026-12-26: search "fungus", open Brain Fungus Soup, tick its Brain Fungus - the preview stayed. The row
+            // is the recipe's ingredient, not the item the panel shows
+            project = Project.Fresh();
+            search.Text = "fungus"; FillList();
+            var soup = list.Items.Cast<ListViewItem>().Select(li => li.Tag).OfType<Entry>().First(x => x.Id.StartsWith("recipe:") && x.Name.Contains("Brain Fungus Soup"));
+            expanded.Clear();
+            ToggleRows(soup); // opens it and picks its row, as the click does
+            ListViewItem Row(object tag) => list.Items.Cast<ListViewItem>().First(li => li.Tag == tag);
+            var ing = soup.Group!.First(g => g.Name.Contains("Brain Fungus"));
+            var twin = Leaves(ing).First();
+            foreach (var (picked, what) in new[] { (soup, "the soup picked"), (ing, "its Brain Fungus picked"), (twin, "the plain Brain Fungus row picked") })
+                foreach (bool on in new[] { true, false })
+                {
+                    Pick(picked); string start = Settled();
+                    Row(ing).Checked = on;
+                    string after = Settled(), afterPix = Pixels();
+                    list.SelectedItems.Clear(); ShowInspector(); Settled();
+                    Pick(picked); string again = Settled(), againPix = Pixels();
+                    bool ok = Leaves(ing).All(x => IsTicked(x) == on) && after == again && after != start && afterPix == againPix;
+                    check(ok, $"recipe opened, {what}: ingredient {(on ? "ticked" : "unticked")}" + (ok ? "" : $"\n         before: {start}\n         after:  {after}\n         anew:   {again}"));
+                }
+            // the other way round, and every shown row at once (the header's box)
+            Pick(ing); Settled();
+            Row(twin).Checked = true;
+            check(Settled().Contains("ticked True"), "an ingredient shown: its plain row ticked");
+            TickShown(false);
+            check(Settled().Contains("ticked False"), "header box: all shown rows unticked");
+            search.Text = ""; expanded.Clear();
+            project = Project.Fresh(); FillList();
+            Same("the category", () => { list.SelectedItems.Clear(); ShowInspector(); }, () => inspector.Editor.DevItemLook(inspector.Editor.Value.Glow && !inspector.Editor.Value.GlowFill ? 1 : 0));
+        }
+        finally { project = saved; expanded.Clear(); FillList(); }
+    }
+#endif
+
     internal void RunUiTest(string logPath)
     {
         var log = new List<string>();
@@ -5046,6 +5317,11 @@ public sealed partial class MainForm : Form
         {
             project = Project.Fresh();
             Save();
+#if DEVTOOLS
+            log.Add("3D preview follows a look change");
+            PreviewFollowsTest(Check);
+#endif
+            project = Project.Fresh(); Save();
             {
                 // several rows picked: a part with its own look gets the change too, and a picked part row counts
                 // (the irradiated Sugar Bombs box kept its look through a several-items change - user 2026-12-07)
@@ -5133,6 +5409,59 @@ public sealed partial class MainForm : Form
             OwnSwitched(false);
             Check(!project.PartLooks.ContainsKey(guardian.Id), "part back to the item's look");
 
+            log.Add("body / armour groups");
+            var split = cats.SelectMany(c => c.Entries).Where(e => e.Gear != null).ToList();
+            Check(split.Select(e => e.Name).Order().SequenceEqual(new[] { "Attack Dog", "Deathclaw", "Feral Ghoul", "Super Mutant" }), $"split: {string.Join(", ", split.Select(e => $"{e.Name} {e.Models.Count - e.Gear!.Count}+{e.Gear.Count}"))}");
+            if (split.FirstOrDefault(e => e.Name == "Super Mutant") is Entry mutant)
+            {
+                var (body, gear) = (new GroupRow(mutant, false), new GroupRow(mutant, true));
+                bool BodyOnly() => IsTicked(mutant) && GroupState(body) == CheckState.Checked && GroupState(gear) == CheckState.Unchecked;
+                SelectNode(roots.SelectMany(CatNodes).First(n => n.Tag is Category mc && mc.Name == mutant.Category));
+                project.Selected.Remove(mutant.Id); project.OffParts.Remove(mutant.Id);
+                FillList();
+                ListViewItem Row(object tag) => list.Items.Cast<ListViewItem>().First(li => Equals(li.Tag, tag));
+                Row(mutant).Checked = true;
+                Check(BodyOnly() && !IsPartial(mutant) && MixedBox(mutant), "box: only the body, counted as a whole tick, mixed box");
+                if (!expanded.Contains(mutant.Id)) ToggleRows(mutant);
+                Check(GroupOpen(body) && !GroupOpen(gear) && list.Items.Cast<ListViewItem>().Count(li => li.Tag is PartRow) == GroupParts(body).Count, "opened: body parts shown, armour closed");
+                Pick(mutant); TickSwitched(false);
+                Check(!IsTicked(mutant), "panel box unticks it");
+                TickSwitched(true);
+                Check(BodyOnly(), "panel box ticks the body only");
+                FillList(); Row(gear).Checked = true;
+                Check(IsTicked(mutant) && !project.OffParts.ContainsKey(mutant.Id) && !MixedBox(mutant), "armour box: everything on");
+                Row(body).Checked = false;
+                Check(IsPartial(mutant) && GroupState(gear) == CheckState.Checked, "body box off: armour only, partly ticked");
+                Row(gear).Checked = false;
+                Check(!IsTicked(mutant) && !project.OffParts.ContainsKey(mutant.Id), "both boxes off: unticked");
+                Row(gear).Checked = true;
+                Check(IsTicked(mutant) && GroupState(body) == CheckState.Unchecked, "armour box on an unticked item: armour only");
+                SetTicked(mutant, false); project.OffParts.Remove(mutant.Id);
+                TickShown(true);
+                Check(BodyOnly() && HeaderTick() == CheckState.Checked, "header box: body only, and it reads as all ticked");
+                project.OffParts.Remove(mutant.Id); // a setup from before the split: everything on
+                TickTwins(cats.SelectMany(c => c.Entries).ToList()); TickWithTwins(mutant, true);
+                Check(!project.OffParts.ContainsKey(mutant.Id), "an older setup keeps its armour");
+                TickShown(false);
+                expanded.Clear();
+                // the Lost wear a ghoul outfit
+                var ghoul = split.First(e => e.Name == "Feral Ghoul");
+                if (twins.GetValueOrDefault(ghoul.Id, new()).FirstOrDefault(e => e.Category == Enemies.Lost) is Entry lost)
+                {
+                    var suit = lost.Models.First(ghoul.Models.Contains);
+                    foreach (var x in new[] { ghoul, lost }) { project.Selected.Remove(x.Id); project.OffParts.Remove(x.Id); }
+                    TickWithTwins(ghoul, true); SyncParts(ghoul);
+                    Check(IsTicked(ghoul) && !IsTicked(lost), "ghoul body: the Lost stay unticked");
+                    TickWithTwins(ghoul, false); SyncParts(ghoul); project.OffParts.Remove(ghoul.Id);
+                    project.Selected.Add(lost.Id);
+                    TickWithTwins(ghoul, true); SyncParts(ghoul);
+                    Check(PartLit(lost, suit) && PartLit(ghoul, suit) && lost.Models.All(m => PartLit(lost, m)) && ghoul.Gear!.Count(m => PartLit(ghoul, m)) == 1, "Lost ticked first: they keep the shared suit");
+                    foreach (var x in new[] { ghoul, lost }) { project.Selected.Remove(x.Id); project.OffParts.Remove(x.Id); }
+                }
+                SelectNode(roots.SelectMany(CatNodes).First(n => n.Tag is Category bc && bc.Name == "Bosses"));
+                FillList();
+            }
+
             log.Add("shared parts");
             var sentry = E("enemy:robots:sentry bot");
             var robobrain = E("enemy:robots:robobrain");
@@ -5199,7 +5528,7 @@ public sealed partial class MainForm : Form
                 {
                     // the item's box
                     Reset(); SetTicked(e, true); SyncParts(e);
-                    foreach (var m in e.Models) Expect("item ticked", e, m, true);
+                    foreach (var m in e.Models) Expect("item ticked", e, m, PartLit(e, m)); // (armour over a body stays out)
                     SetTicked(e, false); SyncParts(e);
                     foreach (var m in e.Models) Expect("item unticked", e, m, false);
                     if (e.Models.Count < 2) continue;

@@ -812,6 +812,7 @@ sealed class Seg : Control, Ui.ISelfSized
     public int Off { get => off; set { if (off != value) { off = value; Invalidate(); } } }
     int off = -1;
     void Pick(int i) { if (i < 0 || i >= options.Length || i == off) return; Selected = i; Picked?.Invoke(i); }
+    internal void DevPick(int i) => Pick(i);
     protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseClick(MouseEventArgs e) { Focus(); Pick(At(e.Location)); base.OnMouseClick(e); }

@@ -201,6 +201,7 @@ public static class Enemies
             var e = new Entry { Id = $"enemy:{cat.ToLowerInvariant()}:{name.ToLowerInvariant()}", Category = cat, Name = name, Models = models, ItemNames = new() { name } };
             e.BeamModels = body.Count > 0 ? body : new HashSet<string> { models[0] };
             e.Detail = models.Count == 1 ? Tr("1 model") : Tf("{0} models (body and outfits)", models.Count);
+            if (GearSplit.Contains(name)) e.Gear = GearOf(models, arma, skins);
             cats[cat].Entries.Add(e);
             // everyday clothes made to fit them too (a Scorched in coveralls): human clothing, so players wearing it glow
             // too - a separate entry, off unless ticked
@@ -382,6 +383,25 @@ public static class Enemies
         if (lost.Entries.Count > 0) result.Add(lost);
         result.AddRange(cats.Values.Where(c => c.Entries.Count > 0));
         return result;
+    }
+
+    /// <summary>Species whose armour / clothes go over a body that stays (their parts list has two groups). Not the
+    /// Scorched: their outfits take the body slot, so without them a dressed Scorched would have only its head lit.</summary>
+    static readonly HashSet<string> GearSplit = new() { "Super Mutant", "Feral Ghoul", "Deathclaw", "Attack Dog" };
+
+    /// <summary>The models worn over the body: no part of the race's skin, and every armour record using them leaves the
+    /// head, body and hand slots (32-35) alone. Helmets always. Models without a record (head parts) are the body.</summary>
+    static HashSet<string>? GearOf(List<string> models, List<EsmRecord> arma, HashSet<uint> skins)
+    {
+        const uint bodySlots = 0x3C;
+        var gear = new HashSet<string>();
+        foreach (var m in models)
+        {
+            var uses = arma.Where(a => a.Models!.Any(x => Catalog.NormalizeModel(x) == m)).ToList();
+            if (uses.Count == 0 || uses.Any(a => skins.Contains(a.FormId))) continue;
+            if (uses.All(a => (a.Slots & bodySlots) == 0) || Path.GetFileName(m).Contains("helmet")) gear.Add(m);
+        }
+        return gear.Count > 0 && gear.Count < models.Count ? gear : null;
     }
 
     /// <summary>People: humans, ghouls, the player - their clothes must never glow.</summary>

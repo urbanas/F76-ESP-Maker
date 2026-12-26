@@ -1510,5 +1510,9 @@
 "What the list shows: your picks, or any section or category - to put items you didn't pick on the map": "목록에 표시할 것: 내 선택, 또는 아무 섹션이나 카테고리 – 선택하지 않은 아이템을 지도에 올리려면",
 "Your picks: {0}": "내 선택: {0}",
 "{0} puts {1} item(s) on the Pip-Boy map. You have {2} on your map now.": "{0}은(는) Pip-Boy 지도에 아이템 {1}개를 올립니다. 지금 내 지도에는 {2}개가 있습니다.",
-"{0}: {1} item(s) on the map.": "{0}: 지도에 아이템 {1}개."
+"{0}: {1} item(s) on the map.": "{0}: 지도에 아이템 {1}개.",
+"Body": "몸체",
+"Armour & clothing": "방어구 및 의류",
+"worn over the body, which glows without it": "몸 위에 착용하며, 없어도 몸은 빛납니다",
+"about {0:0.0} MB": "약 {0:0.0} MB"
 }

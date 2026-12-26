@@ -264,6 +264,19 @@ public static class NifPatch
     /// on crop plants and dig mounds). Not in the game normally, but one showed on a patched wood pile.</summary>
     public static bool IsEditorOnly(string part) => part.StartsWith("EditorMarker", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Bounds of a glow copy seen through walls: 30 m, in game units. The game skips a part whose bounds are hidden
+    /// behind a roof or wall, whatever its material says (Brain Fungus under a roof, 2026-12-26: the glow vanished with a
+    /// small camera turn, a 30 m beam on the same model stayed).</summary>
+    public const float XrayBounds = 2100;
+
+    /// <summary>Grows a shape's bound sphere and box to at least this radius round their centres (in place); the mesh stays.</summary>
+    static void GrowBounds(byte[] b, float radius)
+    {
+        int o = NifFile.AvObjectEnd(b);
+        foreach (int at in new[] { o + 12, o + 28, o + 32, o + 36 }) // sphere radius, box half extents
+            BitConverter.TryWriteBytes(b.AsSpan(at), Math.Max(radius, BitConverter.ToSingle(b, at)));
+    }
+
     /// <summary>Moves every vertex out along its normal (in place): a depth-tested glow copy lying exactly on the item
     /// z-fights with it. 0.6 % of the shape's size, at least 0.1 units (1.4 mm): enough at distance, invisible up close.
     /// Positions are 3 halfs or 3 floats at the vertex start, normals 3 unsigned bytes at nibble 4 (flag 0x8).</summary>
@@ -549,6 +562,7 @@ public static class NifPatch
                 if (glowMat.Outline || glowMat.NoVertexColors || glowMat.Scan) copy = WithoutVertexColors(copy, r);
                 if (glowMat.Scan && HeightUvs(copy, r, Materials.ScanTile) && glowMat.ScanMoves) scanShaders.Add(glowShader);
                 if (glowMat.Lift && skin < 0) LiftAlongNormals(copy, r);
+                if (!firstMat.Lift && skin < 0) GrowBounds(copy, XrayBounds);
                 int shape = f.Add(f.TypeOf(s), copy);
                 if (!glowAdded.TryGetValue(attachTo, out var list)) glowAdded[attachTo] = list = new();
                 list.Add(shape);

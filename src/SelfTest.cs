@@ -668,6 +668,67 @@ public static class SelfTest
         return fail;
     }
 
+#if DEVTOOLS
+    /// <summary>--stringstest &lt;log&gt;: a translation mod with an outdated strings file (no RadHog, no Kaleidopore, tagged
+    /// names) hides nothing, with the mod on or taken off again (user report, 2.14).</summary>
+    public static int StringsTest(string logFile)
+    {
+        var sb = new StringBuilder();
+        int fail = 0;
+        void Check(bool ok, string what) { sb.AppendLine((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fail++; }
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(logFile))!, "stringstest")).FullName;
+        try
+        {
+            var folder = GameData.FindGameFolder(Settings.Load().GameFolder) ?? throw new DirectoryNotFoundException("game not found");
+            string mod = Path.Combine(dir, "OldTranslation.ba2"), cache = Path.Combine(dir, "game-index.json");
+            File.Delete(cache);
+            GameData.TestNoSync = true; // the real game folder: its UniMap book stays as it is
+            var ini = GameData.TestIni = Path.Combine(dir, "Fallout76Custom.ini");
+            void Mods(string list) => File.WriteAllLines(ini, new[] { "[Archive]", "sResourceArchive2List=" + list });
+            GameData Game() => GameData.Load(folder, new List<string>(), _ => { });
+
+            Mods("");
+            var plain = Game();
+            var files = new List<(string, byte[])>();
+            foreach (var lang in new[] { "en", "zhhans" })
+            {
+                var missing = Loc.ReadStrings(plain, "en").Where(kv => kv.Value is "RadHog" or "Kaleidopore").Select(kv => kv.Key).ToHashSet();
+                var old = Loc.ReadStrings(plain, lang).Where(kv => !missing.Contains(kv.Key))
+                             .Select(kv => (kv.Key, Text: kv.Value is "Floater" or "漂浮者" ? "[Tag] " + kv.Value : kv.Value)).ToList();
+                var heads = new MemoryStream(); var texts = new MemoryStream();
+                var w = new BinaryWriter(heads);
+                foreach (var (id, text) in old) { w.Write(id); w.Write((int)texts.Position); texts.Write(Encoding.UTF8.GetBytes(text + "\0")); }
+                files.Add(($@"strings\seventysix_{lang}.strings",
+                    BitConverter.GetBytes(old.Count).Concat(BitConverter.GetBytes((int)texts.Length)).Concat(heads.ToArray()).Concat(texts.ToArray()).ToArray()));
+            }
+            Ba2Writer.WriteGeneral(mod, files);
+
+            void Look(string when, bool modOn)
+            {
+                var game = Game();
+                var idx = GameIndex.Load(game, _ => { }, cache);
+                var cats = EventCatalog.BuildAll(idx, m => game.Find(@"meshes\" + m) != null, game.AllPaths);
+                var creatures = cats.FirstOrDefault(c => c.Name == "Other creatures")?.Entries.Select(e => e.Name).ToList() ?? new();
+                Check(creatures.Contains("RadHog") && creatures.Contains("Floater"), $"{when}: Other creatures = {string.Join(", ", creatures)}");
+                Check(cats.Any(c => c.Name == Catalog.PlantsAll && c.Entries.Any(e => e.Name == "Kaleidopore")), $"{when}: Kaleidopore in {Catalog.PlantsAll}");
+                Loc.LoadNames(game, idx, "zhhans");
+                Check(Loc.GameName("RadHog") == "辐射猪", $"{when}: RadHog in Chinese = {Loc.GameName("RadHog")}");
+                Check(Loc.GameName("Floater") == (modOn ? "[Tag] 漂浮者" : "漂浮者"), $"{when}: Floater in Chinese = {Loc.GameName("Floater")}");
+                Loc.LoadNames(game, idx, "en");
+            }
+            Mods(mod); // a full path works: Path.Combine keeps it
+            Look("mod on", true);
+            Mods("");
+            Look("mod taken off", false);
+        }
+        catch (Exception ex) { sb.AppendLine("ERROR " + ex); fail++; }
+        finally { GameData.TestIni = null; GameData.TestNoSync = false; }
+        sb.AppendLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
+        File.WriteAllText(logFile, sb.ToString());
+        return fail;
+    }
+#endif
+
     /// <summary>--uikeys &lt;file&gt;: the catalog's own texts (names, groups, sections, details, part names) that the game's
     /// strings don't translate - the keys the Lang tables need besides the Tr/Tf texts in the code.</summary>
     public static int UiKeys(string file)
@@ -1063,6 +1124,36 @@ public static class SelfTest
             }
             else Check(false, "Fuel Canister entry found");
             Check(!Ours(Build(bob, _ => { }).Names), "other models: no reveal");
+            lines.Add("bounds of glow copies (seen through walls: 30 m, or the game drops them behind a roof)");
+            foreach (var fungus in cats.First(c => c.Name == "Plants (all)").Entries.Where(e => e.Name.StartsWith("Brain Fungus", StringComparison.OrdinalIgnoreCase)).Append(bob))
+            {
+                List<(float Sphere, float Half, bool Skinned)> Bounds(Action<Style> look)
+                {
+                    Build(fungus, look);
+                    var arch = Ba2Archive.Open(outFile);
+                    var found = new List<(float, float, bool)>();
+                    foreach (var f in arch.Entries.Where(f => f.Name.EndsWith(".nif")))
+                    {
+                        var nif = NifFile.Parse(arch.ReadFile(f));
+                        for (int i = 0; i < nif.Blocks.Count; i++)
+                            if (nif.IsShape(i) && nif.Blocks[i].Data is var d && nif.Strings.ElementAtOrDefault(BitConverter.ToInt32(d, 0))?.EndsWith("_IFGlow") == true)
+                            {
+                                var bx = NifFile.Box(d);
+                                found.Add((BitConverter.ToSingle(d, NifFile.AvObjectEnd(d) + 12), Math.Min(bx.HX, Math.Min(bx.HY, bx.HZ)), BitConverter.ToInt32(d, NifFile.ShapeRefs(d)) >= 0));
+                            }
+                    }
+                    return found;
+                }
+                bool Big((float Sphere, float Half, bool Skinned) x) => !x.Skinned && x.Sphere >= NifPatch.XrayBounds && x.Half >= NifPatch.XrayBounds;
+                foreach (var (what, look) in new (string, Action<Style>)[] { ("outline", _ => { }), ("fill", s => s.GlowFill = true),
+                    ("Bright + X-ray", s => { s.Glow = false; s.Brighten = true; }), ("Off + X-ray", s => { s.Glow = false; s.OwnXray = true; }) })
+                {
+                    var on = Bounds(look);
+                    Check(on.Count > 0 && on.All(Big), $"{fungus.Name}, {what}: {on.Count(Big)} of {on.Count} copies big");
+                }
+                var off = Bounds(s => s.GlowFx.Walls = false);
+                Check(off.Count > 0 && !off.Any(Big), $"{fungus.Name}, X-ray off: bounds as the item's");
+            }
             File.Delete(outFile);
         }
         catch (Exception ex) { lines.Add("  FAIL " + ex.Message); failed++; }

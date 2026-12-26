@@ -311,6 +311,10 @@ public sealed class Entry
     public bool Scenery;
     /// <summary>Names for the parts list (model -> "Carrot (plant)"); file names otherwise.</summary>
     public Dictionary<string, string>? PartNames;
+    /// <summary>Armour and clothing worn over the body, which stays in place under it (Super Mutant, Feral Ghoul...): its own
+    /// group in the parts list, and left out when the entry is newly ticked - the body alone makes the enemy glow, and
+    /// these are most of the .ba2 (Nexus request 2026-12-25). Null = no such split.</summary>
+    public HashSet<string>? Gear;
     /// <summary>A group of other entries (an XP recipe: its ingredients as they are listed in Plants, Aid &amp; food...).
     /// Ticking it ticks them; it has no models of its own and is never saved as ticked.</summary>
     public List<Entry>? Group;
