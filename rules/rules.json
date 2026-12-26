@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 40,
+  "version": 41,
   "minApp": "2.5",
-  "latestApp": "2.14.1",
+  "latestApp": "2.14.2",
   "updated": "2026-12-26",
   "changes": [
+    { "version": 41, "text": [ "ESP Maker 2.14.2 is out: Enhance glow through walls is now a setting (Settings > Building) - on by default, turn it off if your FPS drops" ] },
     { "version": 40, "text": [ "ESP Maker 2.14.1 is out: X-ray glow no longer comes and goes with the camera angle (might impact performance), enemy body and armour as separate groups, missing names and 3D preview fixed" ] },
     { "version": 39, "text": [ "ESP Maker 2.14 is out: the Pip-Boy map gets its own name and Build map..., map and 3D view side by side in the look editor, a Show list on the Map page, xScal and its plugins in the mod manager" ] },
     { "version": 38, "text": [ "Pick-up zone can now be turned on for Caps stashes and Ammo boxes (Loot spots & event objects)" ] },
