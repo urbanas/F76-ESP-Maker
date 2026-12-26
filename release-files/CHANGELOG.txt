@@ -1,6 +1,13 @@
 ESP Maker - changes
 ===================
 
+2.14.2
+New
+- File -> Settings -> Building: "Enhance glow through walls" - keeps the X-ray glow of items hidden behind
+  a wall or roof visible from every camera angle (what 2.14.1 changed). It is on by default; if your FPS
+  drops or you notice other issues, turn it off, then build and install your mod again. Not for enemies.
+  A short intro shows the switch once.
+
 2.14.1
 Changed
 - Item glow distance: a glow seen through walls (X-ray) no longer comes and goes as you turn the camera

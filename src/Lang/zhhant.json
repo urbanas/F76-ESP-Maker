@@ -1515,5 +1515,12 @@
 "Body": "身體",
 "Armour & clothing": "護甲和服裝",
 "worn over the body, which glows without it": "穿在身體外面,沒有它身體也會發光",
-"about {0:0.0} MB": "約 {0:0.0} MB"
+"about {0:0.0} MB": "約 {0:0.0} MB",
+"Enhance glow through walls": "增強透牆發光",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "遊戲會略過被牆壁或屋頂擋住的物品，因此它們的透視發光在某些鏡頭角度下可能消失。開啟：物品保持可見，但可能降低幀數。不影響敵人。下次生成並安裝時生效。",
+"New setting": "新設定",
+"Glow through walls": "透牆發光",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "遊戲會略過被牆壁或屋頂擋住的物品，因此它們的透視發光在某些鏡頭角度下可能消失。此設定可讓它們保持可見。不影響敵人。",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "此設定預設開啟。如果幀數下降或出現其他問題，請將其關閉。",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "變更後請重新生成並安裝你的模組。之後可在「檔案 > 設定 > 生成」中找到它。"
 }

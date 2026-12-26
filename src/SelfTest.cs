@@ -1051,7 +1051,7 @@ public static class SelfTest
             var outFile = Path.Combine(Dir, "layertest.ba2");
 
             // builds the entry with this look; what the entry's built models hold: block names and block types, and the archive's files
-            (HashSet<string> Names, HashSet<string> Types, List<(string Name, string Type)> Named, HashSet<string> Files) Build(Entry e, Action<Style> look)
+            (HashSet<string> Names, HashSet<string> Types, List<(string Name, string Type)> Named, HashSet<string> Files) Build(Entry e, Action<Style> look, bool everyAngle = false)
             {
                 var style = new Style { Glow = true, Beam = false, Icon = "" };
                 look(style);
@@ -1059,7 +1059,7 @@ public static class SelfTest
                 p.Upgrade();
                 p.Selected.Add(e.Id);
                 p.CategoryStyles[e.Category] = style;
-                var r = Builder.Build(p, cats, game, outFile, _ => { });
+                var r = Builder.Build(p, cats, game, outFile, _ => { }, everyAngle: everyAngle);
                 if (r.Failed > 0 || r.Models == 0) throw new Exception($"{e.Name}: built {r.Models}, {r.Failed} failed");
                 var arch = Ba2Archive.Open(outFile);
                 var names = new HashSet<string>(StringComparer.Ordinal);
@@ -1124,12 +1124,12 @@ public static class SelfTest
             }
             else Check(false, "Fuel Canister entry found");
             Check(!Ours(Build(bob, _ => { }).Names), "other models: no reveal");
-            lines.Add("bounds of glow copies (seen through walls: 30 m, or the game drops them behind a roof)");
+            lines.Add("bounds of glow copies (every angle on: 30 m, or the game drops them behind a roof; off: the item's)");
             foreach (var fungus in cats.First(c => c.Name == "Plants (all)").Entries.Where(e => e.Name.StartsWith("Brain Fungus", StringComparison.OrdinalIgnoreCase)).Append(bob))
             {
-                List<(float Sphere, float Half, bool Skinned)> Bounds(Action<Style> look)
+                List<(float Sphere, float Half, bool Skinned)> Bounds(Action<Style> look, bool everyAngle = true)
                 {
-                    Build(fungus, look);
+                    Build(fungus, look, everyAngle);
                     var arch = Ba2Archive.Open(outFile);
                     var found = new List<(float, float, bool)>();
                     foreach (var f in arch.Entries.Where(f => f.Name.EndsWith(".nif")))
@@ -1151,6 +1151,8 @@ public static class SelfTest
                     var on = Bounds(look);
                     Check(on.Count > 0 && on.All(Big), $"{fungus.Name}, {what}: {on.Count(Big)} of {on.Count} copies big");
                 }
+                var normal = Bounds(_ => { }, false);
+                Check(normal.Count > 0 && !normal.Any(Big), $"{fungus.Name}, every angle off: bounds as the item's");
                 var off = Bounds(s => s.GlowFx.Walls = false);
                 Check(off.Count > 0 && !off.Any(Big), $"{fungus.Name}, X-ray off: bounds as the item's");
             }

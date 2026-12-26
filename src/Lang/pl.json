@@ -1514,5 +1514,12 @@
 "Body": "Ciało",
 "Armour & clothing": "Pancerz i ubrania",
 "worn over the body, which glows without it": "noszone na ciele, które świeci też bez nich",
-"about {0:0.0} MB": "około {0:0.0} MB"
+"about {0:0.0} MB": "około {0:0.0} MB",
+"Enhance glow through walls": "Ulepsz poświatę przez ściany",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "Gra pomija przedmioty ukryte za ścianą lub dachem, więc ich poświata rentgenowska może znikać pod niektórymi kątami kamery. Włączone: pozostają widoczne, ale FPS może spaść. Nie dotyczy wrogów. Działa od następnego utworzenia i zainstalowania moda.",
+"New setting": "Nowe ustawienie",
+"Glow through walls": "Poświata przez ściany",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "Gra pomija przedmioty ukryte za ścianą lub dachem, więc ich poświata rentgenowska może znikać pod niektórymi kątami kamery. To ustawienie sprawia, że pozostają widoczne. Nie dotyczy wrogów.",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "Domyślnie jest włączone. Jeśli FPS spadnie lub zauważysz inne problemy, wyłącz je.",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "Po zmianie utwórz i zainstaluj mod ponownie. Później znajdziesz to w Plik > Ustawienia > Tworzenie."
 }

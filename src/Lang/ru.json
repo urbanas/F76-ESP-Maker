@@ -1517,5 +1517,12 @@
 "Body": "Тело",
 "Armour & clothing": "Броня и одежда",
 "worn over the body, which glows without it": "надето поверх тела, которое светится и без этого",
-"about {0:0.0} MB": "около {0:0.0} МБ"
+"about {0:0.0} MB": "около {0:0.0} МБ",
+"Enhance glow through walls": "Улучшить свечение сквозь стены",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "Игра не рисует предметы, скрытые за стеной или крышей, поэтому их рентген-свечение может пропадать под некоторыми углами камеры. Вкл.: они остаются видны, но FPS может снизиться. На врагов не влияет. Применится при следующей сборке и установке.",
+"New setting": "Новая настройка",
+"Glow through walls": "Свечение сквозь стены",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "Игра не рисует предметы, скрытые за стеной или крышей, поэтому их рентген-свечение может пропадать под некоторыми углами камеры. С этой настройкой они остаются видны. На врагов не влияет.",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "По умолчанию она включена. Если FPS снизится или появятся другие проблемы, выключите её.",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "После изменения соберите и установите мод заново. Позже её можно найти в меню Файл > Настройки > Сборка."
 }

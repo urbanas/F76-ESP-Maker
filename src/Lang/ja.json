@@ -1514,5 +1514,12 @@
 "Body": "体",
 "Armour & clothing": "アーマーと衣服",
 "worn over the body, which glows without it": "体の上に着用(なくても体は光ります)",
-"about {0:0.0} MB": "約 {0:0.0} MB"
+"about {0:0.0} MB": "約 {0:0.0} MB",
+"Enhance glow through walls": "壁越しの発光を強化",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "ゲームは壁や屋根に隠れたアイテムの描画を省くため、カメラの角度によって透視の発光が消えることがあります。オン: 見えたままになりますが、FPSが下がる場合があります。敵には影響しません。次に作成してインストールしたときに反映されます。",
+"New setting": "新しい設定",
+"Glow through walls": "壁越しの発光",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "ゲームは壁や屋根に隠れたアイテムの描画を省くため、カメラの角度によって透視の発光が消えることがあります。この設定をオンにすると見えたままになります。敵には影響しません。",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "最初からオンになっています。FPSが下がったり、ほかの問題が出たりした場合はオフにしてください。",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "変更したら、Modをもう一度作成してインストールしてください。あとから「ファイル > 設定 > 作成」で変更できます。"
 }

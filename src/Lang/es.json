@@ -1514,5 +1514,12 @@
 "Body": "Cuerpo",
 "Armour & clothing": "Armadura y ropa",
 "worn over the body, which glows without it": "se lleva sobre el cuerpo, que brilla sin ella",
-"about {0:0.0} MB": "unos {0:0.0} MB"
+"about {0:0.0} MB": "unos {0:0.0} MB",
+"Enhance glow through walls": "Mejorar el brillo a través de las paredes",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "El juego omite los objetos ocultos tras una pared o un techo, por lo que su brillo de rayos X puede desaparecer desde algunos ángulos de cámara. Activado: siguen visibles, pero puede bajar tus FPS. No afecta a los enemigos. Se aplica la próxima vez que crees e instales el mod.",
+"New setting": "Nuevo ajuste",
+"Glow through walls": "Brillo a través de las paredes",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "El juego omite los objetos ocultos tras una pared o un techo, por lo que su brillo de rayos X puede desaparecer desde algunos ángulos de cámara. Este ajuste los mantiene visibles. No afecta a los enemigos.",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "Está activado de forma predeterminada. Si bajan tus FPS o notas otros problemas, desactívalo.",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "Vuelve a crear e instalar tu mod después de cambiarlo. Lo encontrarás más tarde en Archivo > Configuración > Creación."
 }

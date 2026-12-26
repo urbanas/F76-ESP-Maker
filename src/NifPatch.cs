@@ -209,7 +209,8 @@ public sealed record PatchOptions(Func<GlowPart, GlowMat?>? GlowFor, string? Bea
                                   bool PickMat = false, string? PickShowMaterial = null, bool PickCycle = false, bool PickRimOnly = false, float PickHeight = Pickup.MatTop,
                                   int PingRange = 0, string? PingMaterial = null,
                                   Hitbox.Pole? HitPole = null, string? HitShowMaterial = null, Func<string, string?>? MaterialFor = null,
-                                  bool Reveal = false, Hitbox.Box? HitBox = null, string? HitBoxNode = null);
+                                  bool Reveal = false, Hitbox.Box? HitBox = null, string? HitBoxNode = null, bool EveryAngle = false);
+// EveryAngle: X-ray copies get big bounds (GrowBounds), so the game never skips them as hidden (Settings.XrayAngles)
 // Reveal (dev test 2026-12-09): glow + pick-up zone start hidden and the autoplay graph shows them after 1 s - the game
 // runs behaviour graphs on activators / items, not on statics (raid deposit dummy canisters share the real ones' nif)
 // HitPole: the model's weak spot (a bone's hit capsule) becomes this pole (Hitbox); HitShowMaterial: draw it in game
@@ -562,7 +563,7 @@ public static class NifPatch
                 if (glowMat.Outline || glowMat.NoVertexColors || glowMat.Scan) copy = WithoutVertexColors(copy, r);
                 if (glowMat.Scan && HeightUvs(copy, r, Materials.ScanTile) && glowMat.ScanMoves) scanShaders.Add(glowShader);
                 if (glowMat.Lift && skin < 0) LiftAlongNormals(copy, r);
-                if (!firstMat.Lift && skin < 0) GrowBounds(copy, XrayBounds);
+                if (o.EveryAngle && !firstMat.Lift && skin < 0) GrowBounds(copy, XrayBounds);
                 int shape = f.Add(f.TypeOf(s), copy);
                 if (!glowAdded.TryGetValue(attachTo, out var list)) glowAdded[attachTo] = list = new();
                 list.Add(shape);

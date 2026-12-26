@@ -14,7 +14,8 @@ public sealed record BuildResult(string Archive, int Models, int Failed, List<st
 public static class Builder
 {
     /// <param name="mapFile">Where the Pip-Boy map goes (its own name, MapArchiveFor); null = next to the mod with the setup's map name.</param>
-    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log, string? mapFile = null)
+    /// <param name="everyAngle">Settings.XrayAngles: X-ray glow stays when the game would skip the item as hidden.</param>
+    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log, string? mapFile = null, bool everyAngle = false)
     {
         mapFile ??= MapArchiveFor(outFile, project);
         project = Json.Clone(project); // the UI stays usable while building; never read a set that is being changed
@@ -145,7 +146,7 @@ public static class Builder
                                             PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null,
                                             HitPole: HitPoleOf(s, model),
                                             HitShowMaterial: HitPoleOf(s, model) != null && s.HitShow ? Icon3DMaterial(s.GlowColor, true, 30, template, materials) : null,
-                                            Reveal: Reveal(model));
+                                            Reveal: Reveal(model), EveryAngle: everyAngle);
                 }
                 // invisible enemies: their shimmer's gradient in the glow colour (a game texture: into the texture archive)
                 if (e.Gradients != null && st.Glow)

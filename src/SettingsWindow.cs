@@ -9,7 +9,50 @@ namespace ItemFinder;
 /// that item, so its handler stays the one place a change is applied.</summary>
 public sealed partial class MainForm
 {
-    void OpenSettings()
+    /// <summary>Once, for someone with a setup: what "Enhance glow through walls" does, with its switch (on by default).</summary>
+    void ShowXrayIntro()
+    {
+        const int Wide = 420;
+        using var f = Ui.Dialog(new Form
+        {
+            Text = Tr("New setting"), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimizeBox = false, MaximizeBox = false, ShowIcon = false, ShowInTaskbar = false, Font = Font,
+        });
+        using var bold = new Font(Font, FontStyle.Bold);
+        using var big = new Font(Font.FontFamily, Font.Size + 3, FontStyle.Bold);
+        Label Text_(string text, Font font, int below, Color? colour = null) => new()
+        {
+            Text = text, Font = font, AutoSize = true, MaximumSize = new Size(Wide, 0), UseMnemonic = false, Margin = new Padding(0, 0, 0, below), ForeColor = colour ?? Color.Empty,
+        };
+        var on = new Toggle { Checked = settings.XrayAngles, Margin = new Padding(0, 1, 10, 0), AccessibleName = Tr("Enhance glow through walls") };
+        on.Toggled += () => { settings.XrayAngles = on.Checked; settings.Save(); };
+        var pick = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0, 0, 0, 14) };
+        var name = Text_(Tr("Enhance glow through walls"), bold, 0);
+        name.MaximumSize = new Size(Wide - 50, 0);
+        pick.Controls.AddRange(new Control[] { on, name });
+        var ok = new Button { Text = Tr("OK"), DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(100, 30), Anchor = AnchorStyles.Right, Margin = Padding.Empty };
+        var body = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(22, 18, 22, 18) };
+        body.Controls.AddRange(new Control[]
+        {
+            Text_(Tr("Glow through walls"), big, 10),
+            Text_(Tr("The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected."), Font, 10),
+            Text_(Tr("It is on by default. If your FPS drops or you notice other issues, turn it off."), Font, 16),
+            pick,
+            Text_(Tr("Build and install your mod again after changing it. You can find it later in File > Settings > Building."), Font, 16, Ui.Muted),
+            ok,
+        });
+        f.Controls.Add(body);
+        f.AcceptButton = f.CancelButton = ok;
+        f.Shown += (_, _) => ok.Focus();
+        f.ShowDialog(this);
+        settings.XrayAnglesSeen = true;
+        settings.Save();
+    }
+
+    void OpenSettings() => OpenSettings(null);
+
+    /// <param name="find">Dev (--mainshot): text for the search box.</param>
+    void OpenSettings(string? find)
     {
         using var f = Ui.Dialog(new Form
         {
@@ -104,6 +147,8 @@ public sealed partial class MainForm
         Section(Tr("Building"));
         Row(Tr("Install in the game when building"), Tr("Off: Build & save only writes the .ba2 file where you choose."),
             Switch(settings.InstallOnBuild, on => { settings.InstallOnBuild = on; settings.Save(); }));
+        Row(Tr("Enhance glow through walls"), Tr("The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install."),
+            Switch(settings.XrayAngles, on => { settings.XrayAngles = on; settings.Save(); }));
         if (ItemFinder.Vortex.ManagesGame)
             Row(Tr("Install through Vortex"), Tr("Vortex keeps the mod in the game's mod list."), Switch(settings.UseVortex, on => { settings.UseVortex = on; settings.Save(); }));
         RowOf(Tr("Keep other mods' changes"), Tr("On: if another mod already changed an item's model, keep its changes and add the glow on top. Off: start from the game's original model."),
@@ -160,7 +205,7 @@ public sealed partial class MainForm
         f.Controls.Add(nav);
         f.Controls.Add(bottom);
         f.CancelButton = close;
-        f.Shown += (_, _) => { search.Focus(); Ui.ScrollBars(page); };
+        f.Shown += (_, _) => { search.Focus(); Ui.ScrollBars(page); if (find != null) search.Text = find; };
         f.ShowDialog(this);
         bold.Dispose();
         big.Dispose();

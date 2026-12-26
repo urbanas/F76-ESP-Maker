@@ -1515,5 +1515,12 @@
 "Body": "Körper",
 "Armour & clothing": "Rüstung & Kleidung",
 "worn over the body, which glows without it": "über dem Körper getragen, der auch ohne sie leuchtet",
-"about {0:0.0} MB": "etwa {0:0.0} MB"
+"about {0:0.0} MB": "etwa {0:0.0} MB",
+"Enhance glow through walls": "Leuchten durch Wände verbessern",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "Das Spiel lässt Gegenstände hinter einer Wand oder einem Dach weg, daher kann ihr Röntgen-Leuchten aus manchen Kamerawinkeln verschwinden. An: Sie bleiben sichtbar, das kann aber FPS kosten. Gegner sind nicht betroffen. Gilt ab dem nächsten Erstellen und Installieren.",
+"New setting": "Neue Einstellung",
+"Glow through walls": "Leuchten durch Wände",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "Das Spiel lässt Gegenstände hinter einer Wand oder einem Dach weg, daher kann ihr Röntgen-Leuchten aus manchen Kamerawinkeln verschwinden. Mit dieser Einstellung bleiben sie sichtbar. Gegner sind nicht betroffen.",
+"It is on by default. If your FPS drops or you notice other issues, turn it off.": "Standardmäßig ist es an. Wenn deine FPS sinken oder andere Probleme auftreten, schalte es aus.",
+"Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "Erstelle und installiere deinen Mod nach dem Ändern neu. Du findest es später unter Datei > Einstellungen > Erstellen."
 }

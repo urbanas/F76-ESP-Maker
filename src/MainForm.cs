@@ -1237,6 +1237,8 @@ public sealed partial class MainForm : Form
                 settings.Save();
                 BeginInvoke(() => { using (var t = new Tutorial(Font)) t.ShowDialog(this); RunPresets(); }); // then the presets to start from
             }
+            // not for a new user (the tour and presets are enough): they get it at a later start, once something is ticked
+            if (!settings.XrayAnglesSeen && project.Selected.Count > 0 && Environment.GetCommandLineArgs().Length == 1) BeginInvoke(ShowXrayIntro);
             BeginInvoke(StartRulesCheck); // after the tour: the online question (once), then the check if allowed
         }
         catch (Exception ex) { Status(Tr("Error: ") + ex.Message); Log(ex.ToString()); }
@@ -3695,7 +3697,8 @@ public sealed partial class MainForm : Form
         // "mods": the Mod manager (--mainshot saves it as the pop-up picture)
         if (category == "mods") { BeginInvoke(OpenModManager); return; }
         // "settings": the Settings window (--mainshot saves it as <name>-popup.png); open = text for its search box
-        if (category == "settings") { BeginInvoke(OpenSettings); return; }
+        if (category == "settings") { BeginInvoke(() => OpenSettings(open)); return; }
+        if (category == "xrayintro") { BeginInvoke(ShowXrayIntro); return; }
         foreach (TreeNode sec in roots.ToList())
             foreach (TreeNode n in CatNodes(sec))
                 if (n.Tag is Category c && c.Name == category) SelectNode(n);
@@ -4694,7 +4697,7 @@ public sealed partial class MainForm : Form
                 if (m.MapArchive != null) Log(Tf("Done: the Pip-Boy map. File: {0}", m.MapArchive));
                 return m;
             }
-            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log, mapFile));
+            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log, mapFile, settings.XrayAngles));
             foreach (var c in r.Conflicts) Log(Tr("Note: ") + c);
             Log(Tf("Done: {0} model(s) changed{1}{2}. File: {3}", r.Models, (r.Brightened > 0 ? Tf(", {0} material(s) brightened", r.Brightened) : ""), (r.Failed > 0 ? Tf(", {0} could not be changed", r.Failed) : ""), outFile));
             if (r.Failed > 0)

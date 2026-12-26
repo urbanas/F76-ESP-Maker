@@ -50,6 +50,12 @@ public sealed class Settings
     public bool UseVortex { get; set; } = true;
     /// <summary>Build &amp; save's "Install in the game" box as the user last left it (some install the .ba2 by hand).</summary>
     public bool InstallOnBuild { get; set; } = true;
+    /// <summary>Settings > Building: X-ray glow stays in view when the game would skip an item hidden by a wall or roof (big
+    /// bounds, NifPatch.GrowBounds). On by default; the game draws more, so who loses FPS can turn it off (user 2026-12-26). Of the
+    /// app, not the project: it depends on the PC.</summary>
+    public bool XrayAngles { get; set; } = true;
+    /// <summary>The intro to XrayAngles was shown (once).</summary>
+    public bool XrayAnglesSeen { get; set; }
     /// <summary>Options > Output folder: where built archives and saved projects go (null = "output" in the data folder).
     /// Nexus request 2026-12-05: some keep all their modding outside AppData.</summary>
     public string? OutputFolder { get; set; }
