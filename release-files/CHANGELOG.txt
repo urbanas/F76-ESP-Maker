@@ -1,6 +1,18 @@
 ESP Maker - changes
 ===================
 
+2.14.4
+New
+- "Enhance glow through walls" now works for enemies too, with a switch of its own: File -> Settings ->
+  Building has "Enhance item glow through walls" and "Enhance enemy glow through walls". Both are on by
+  default (off, if you had turned the old one off). Enemies can cost more FPS than items, most of all in
+  crowded events: if your FPS drops, turn that switch off. Build and install your mod again to get it.
+- Events -> The Pitt expeditions: Poison gas tanks, Chemical contaminants, Sealing agents and Union dead
+  drops (Union Dues). Did you select the tanks or dead drops under Other? They move here with their look.
+Fixed
+- The bar on the left: on a small screen or in a low window the bottom buttons covered Enemies and Other.
+  Now all buttons get smaller to fit; in a very low window only the icons stay (hover one for its name).
+
 2.14.3
 Fixed
 - Names missing from the lists (RadHog, Kaleidopore...) with a translation mod that replaces the game's

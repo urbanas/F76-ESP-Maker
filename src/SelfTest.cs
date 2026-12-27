@@ -1115,7 +1115,7 @@ public static class SelfTest
             var outFile = Path.Combine(Dir, "layertest.ba2");
 
             // builds the entry with this look; what the entry's built models hold: block names and block types, and the archive's files
-            (HashSet<string> Names, HashSet<string> Types, List<(string Name, string Type)> Named, HashSet<string> Files) Build(Entry e, Action<Style> look, bool everyAngle = false)
+            (HashSet<string> Names, HashSet<string> Types, List<(string Name, string Type)> Named, HashSet<string> Files) Build(Entry e, Action<Style> look, bool everyAngle = false, bool everyAngleEnemies = false)
             {
                 var style = new Style { Glow = true, Beam = false, Icon = "" };
                 look(style);
@@ -1123,7 +1123,7 @@ public static class SelfTest
                 p.Upgrade();
                 p.Selected.Add(e.Id);
                 p.CategoryStyles[e.Category] = style;
-                var r = Builder.Build(p, cats, game, outFile, _ => { }, everyAngle: everyAngle);
+                var r = Builder.Build(p, cats, game, outFile, _ => { }, everyAngle: everyAngle, everyAngleEnemies: everyAngleEnemies);
                 if (r.Failed > 0 || r.Models == 0) throw new Exception($"{e.Name}: built {r.Models}, {r.Failed} failed");
                 var arch = Ba2Archive.Open(outFile);
                 var names = new HashSet<string>(StringComparer.Ordinal);
@@ -1193,7 +1193,7 @@ public static class SelfTest
             {
                 List<(float Sphere, float Half, bool Skinned)> Bounds(Action<Style> look, bool everyAngle = true)
                 {
-                    Build(fungus, look, everyAngle);
+                    Build(fungus, look, everyAngle, !everyAngle); // the enemy switch the other way: it must not matter
                     var arch = Ba2Archive.Open(outFile);
                     var found = new List<(float, float, bool)>();
                     foreach (var f in arch.Entries.Where(f => f.Name.EndsWith(".nif")))
@@ -1219,6 +1219,41 @@ public static class SelfTest
                 Check(normal.Count > 0 && !normal.Any(Big), $"{fungus.Name}, every angle off: bounds as the item's");
                 var off = Bounds(s => s.GlowFx.Walls = false);
                 Check(off.Count > 0 && !off.Any(Big), $"{fungus.Name}, X-ray off: bounds as the item's");
+            }
+            lines.Add("bone bounds of animated glow copies (creatures: every angle on: 30 m; the body itself and off: as the game's)");
+            foreach (var creature in new[] { scorched }.Concat(cats.Where(c => c.Section == "ENEMIES").SelectMany(c => c.Entries).Where(e => e.Name is "Super Mutant" or "Mole Rat" or "Protectron").Take(3)))
+            {
+                // smallest and biggest bone radius of every animated part: the glow copies, and the game's own parts
+                (List<(float Min, float Max)> Glow, List<(float Min, float Max)> Body) Bones(Action<Style> look, bool everyAngle)
+                {
+                    Build(creature, look, !everyAngle, everyAngle); // the item switch the other way: it must not matter
+                    var arch = Ba2Archive.Open(outFile);
+                    var glow = new List<(float, float)>(); var body = new List<(float, float)>();
+                    foreach (var f in arch.Entries.Where(f => f.Name.EndsWith(".nif")))
+                    {
+                        var nif = NifFile.Parse(arch.ReadFile(f));
+                        for (int i = 0; i < nif.Blocks.Count; i++)
+                        {
+                            if (!nif.IsShape(i)) continue;
+                            var d = nif.Blocks[i].Data;
+                            int skin = BitConverter.ToInt32(d, NifFile.ShapeRefs(d));
+                            if (nif.TypeOf(skin) != "BSSkin::Instance") continue;
+                            var bd = nif.Blocks[BitConverter.ToInt32(nif.Blocks[skin].Data, 4)].Data;
+                            var radii = Enumerable.Range(0, BitConverter.ToInt32(bd, 0)).Select(k => BitConverter.ToSingle(bd, 4 + 68 * k + 12)).ToList();
+                            if (radii.Count == 0) continue;
+                            bool ours = nif.Strings.ElementAtOrDefault(BitConverter.ToInt32(d, 0))?.EndsWith("_IFGlow") == true;
+                            (ours ? glow : body).Add((radii.Min(), radii.Max()));
+                        }
+                    }
+                    return (glow, body);
+                }
+                var on = Bones(_ => { }, true);
+                var no = Bones(_ => { }, false);
+                var walls = Bones(s => s.GlowFx.Walls = false, true);
+                Check(on.Glow.Count > 0 && on.Glow.All(x => x.Min >= NifPatch.XrayBounds), $"{creature.Name}: {on.Glow.Count(x => x.Min >= NifPatch.XrayBounds)} of {on.Glow.Count} glow copies big");
+                Check(on.Body.Count > 0 && on.Body.SequenceEqual(no.Body), $"{creature.Name}: {on.Body.Count} body parts keep their bounds");
+                Check(no.Glow.Count == on.Glow.Count && no.Glow.All(x => x.Min < NifPatch.XrayBounds), $"{creature.Name}, every angle off: bounds as the game's");
+                Check(walls.Glow.Count > 0 && walls.Glow.All(x => x.Min < NifPatch.XrayBounds), $"{creature.Name}, X-ray off: bounds as the game's");
             }
             File.Delete(outFile);
         }

@@ -210,7 +210,7 @@ public sealed record PatchOptions(Func<GlowPart, GlowMat?>? GlowFor, string? Bea
                                   int PingRange = 0, string? PingMaterial = null,
                                   Hitbox.Pole? HitPole = null, string? HitShowMaterial = null, Func<string, string?>? MaterialFor = null,
                                   bool Reveal = false, Hitbox.Box? HitBox = null, string? HitBoxNode = null, bool EveryAngle = false);
-// EveryAngle: X-ray copies get big bounds (GrowBounds), so the game never skips them as hidden (Settings.XrayAngles)
+// EveryAngle: X-ray copies get big bounds (GrowBounds), so the game never skips them as hidden (Settings.XrayAngles, XrayEnemies)
 // Reveal (dev test 2026-12-09): glow + pick-up zone start hidden and the autoplay graph shows them after 1 s - the game
 // runs behaviour graphs on activators / items, not on statics (raid deposit dummy canisters share the real ones' nif)
 // HitPole: the model's weak spot (a bone's hit capsule) becomes this pole (Hitbox); HitShowMaterial: draw it in game
@@ -276,6 +276,17 @@ public static class NifPatch
         int o = NifFile.AvObjectEnd(b);
         foreach (int at in new[] { o + 12, o + 28, o + 32, o + 36 }) // sphere radius, box half extents
             BitConverter.TryWriteBytes(b.AsSpan(at), Math.Max(radius, BitConverter.ToSingle(b, at)));
+    }
+
+    /// <summary>The same for an animated part (creatures): its own bounds are unset (sphere 0, box FLT_MAX), the game has only
+    /// the bound sphere of each bone (68 bytes a bone: sphere centre + radius, rotation, translation, scale). In place, so
+    /// only on the glow's own copy of the bone data.</summary>
+    static void GrowBoneBounds(byte[] bd, float radius)
+    {
+        int count = BitConverter.ToInt32(bd, 0);
+        if (count <= 0 || 4 + 68L * count > bd.Length) return;
+        for (int at = 4 + 12; at < 4 + 68 * count; at += 68)
+            BitConverter.TryWriteBytes(bd.AsSpan(at), Math.Max(radius, BitConverter.ToSingle(bd, at)));
     }
 
     /// <summary>Moves every vertex out along its normal (in place): a depth-tested glow copy lying exactly on the item
@@ -551,7 +562,9 @@ public static class NifPatch
                     var sk = (byte[])f.Blocks[skin].Data.Clone();
                     int bone = BitConverter.ToInt32(sk, 4);
                     if (f.TypeOf(bone) != "BSSkin::BoneData") continue;
-                    int newBone = f.Add("BSSkin::BoneData", f.Blocks[bone].Data);
+                    var boneData = (byte[])f.Blocks[bone].Data.Clone();
+                    if (o.EveryAngle && !firstMat.Lift) GrowBoneBounds(boneData, XrayBounds);
+                    int newBone = f.Add("BSSkin::BoneData", boneData);
                     Put(sk, 4, newBone);
                     Put(copy, r, f.Add("BSSkin::Instance", sk));
                     attachTo = 0; // skinned shapes follow their bones wherever they hang (as tested on bodies)

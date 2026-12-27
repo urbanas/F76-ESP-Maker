@@ -1517,11 +1517,13 @@
 "Armour & clothing": "Armures et vêtements",
 "worn over the body, which glows without it": "porté par-dessus le corps, qui brille sans",
 "about {0:0.0} MB": "environ {0:0.0} Mo",
-"Enhance glow through walls": "Améliorer la lueur à travers les murs",
-"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install.": "Le jeu ignore les objets cachés derrière un mur ou un toit : leur lueur rayons X peut donc disparaître sous certains angles de caméra. Activé : ils restent visibles, mais vos FPS peuvent baisser. Les ennemis ne sont pas concernés. S'applique à la prochaine création et installation.",
+"Enhance item glow through walls": "Améliorer la lueur des objets à travers les murs",
+"Enhance enemy glow through walls": "Améliorer la lueur des ennemis à travers les murs",
+"The same for enemies. It may cost more FPS than items, most of all in crowded events. Applies the next time you build and install.": "La même chose pour les ennemis. Cela peut coûter plus de FPS que pour les objets, surtout dans les événements très peuplés. S'applique à la prochaine création et installation.",
+"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Applies the next time you build and install.": "Le jeu ignore les objets cachés derrière un mur ou un toit : leur lueur rayons X peut donc disparaître sous certains angles de caméra. Activé : ils restent visibles, mais vos FPS peuvent baisser. S'applique à la prochaine création et installation.",
 "New setting": "Nouveau paramètre",
 "Glow through walls": "Lueur à travers les murs",
-"The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected.": "Le jeu ignore les objets cachés derrière un mur ou un toit : leur lueur rayons X peut donc disparaître sous certains angles de caméra. Ce paramètre les garde visibles. Les ennemis ne sont pas concernés.",
-"It is on by default. If your FPS drops or you notice other issues, turn it off.": "C'est activé par défaut. Si vos FPS baissent ou si vous remarquez d'autres problèmes, désactivez-le.",
+"The game skips items and enemies hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. These settings keep them visible.": "Le jeu ignore les objets et les ennemis cachés derrière un mur ou un toit : leur lueur rayons X peut donc disparaître sous certains angles de caméra. Ces paramètres les gardent visibles.",
+"Both are on by default. If your FPS drops or you notice other issues, turn off one or both.": "Les deux sont activés par défaut. Si vos FPS baissent ou si vous remarquez d'autres problèmes, désactivez l'un ou les deux.",
 "Build and install your mod again after changing it. You can find it later in File > Settings > Building.": "Recréez et réinstallez votre mod après l'avoir changé. Vous le retrouverez dans Fichier > Paramètres > Création."
 }

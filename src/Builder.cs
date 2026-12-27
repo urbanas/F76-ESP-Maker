@@ -15,13 +15,15 @@ public static class Builder
 {
     /// <param name="mapFile">Where the Pip-Boy map goes (its own name, MapArchiveFor); null = next to the mod with the setup's map name.</param>
     /// <param name="everyAngle">Settings.XrayAngles: X-ray glow stays when the game would skip the item as hidden.</param>
-    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log, string? mapFile = null, bool everyAngle = false)
+    /// <param name="everyAngleEnemies">Settings.XrayEnemies: the same for the models listed under ENEMIES, wherever they were ticked.</param>
+    public static BuildResult Build(Project project, List<Category> cats, GameData game, string outFile, Action<string> log, string? mapFile = null, bool everyAngle = false, bool everyAngleEnemies = false)
     {
         mapFile ??= MapArchiveFor(outFile, project);
         project = Json.Clone(project); // the UI stays usable while building; never read a set that is being changed
         var tplEntry = game.Find(Materials.Template) ?? throw new FileNotFoundException("The game's AmbDefaultFX.bgem was not found");
         var template = tplEntry.Archive.ReadFile(tplEntry);
 
+        var enemyModels = cats.Where(c => c.Section == "ENEMIES").SelectMany(c => c.Entries).SelectMany(e => e.Models).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = new List<(string Path, byte[] Data)>();
         var replaced = new List<TextureOut>(); // the game's own textures, replaced
         var materials = new Dictionary<string, byte[]>();
@@ -146,7 +148,7 @@ public static class Builder
                                             PingMaterial: main && s.PingRange > 0 ? PingMaterial(s.GlowColor, template, materials, files) : null,
                                             HitPole: HitPoleOf(s, model),
                                             HitShowMaterial: HitPoleOf(s, model) != null && s.HitShow ? Icon3DMaterial(s.GlowColor, true, 30, template, materials) : null,
-                                            Reveal: Reveal(model), EveryAngle: everyAngle);
+                                            Reveal: Reveal(model), EveryAngle: enemyModels.Contains(model) ? everyAngleEnemies : everyAngle);
                 }
                 // invisible enemies: their shimmer's gradient in the glow colour (a game texture: into the texture archive)
                 if (e.Gradients != null && st.Glow)

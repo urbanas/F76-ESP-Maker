@@ -9,7 +9,7 @@ namespace ItemFinder;
 /// that item, so its handler stays the one place a change is applied.</summary>
 public sealed partial class MainForm
 {
-    /// <summary>Once, for someone with a setup: what "Enhance glow through walls" does, with its switch (on by default).</summary>
+    /// <summary>Once, for someone with a setup: what "Enhance item / enemy glow through walls" do, with their switches (on by default).</summary>
     void ShowXrayIntro()
     {
         const int Wide = 420;
@@ -24,20 +24,25 @@ public sealed partial class MainForm
         {
             Text = text, Font = font, AutoSize = true, MaximumSize = new Size(Wide, 0), UseMnemonic = false, Margin = new Padding(0, 0, 0, below), ForeColor = colour ?? Color.Empty,
         };
-        var on = new Toggle { Checked = settings.XrayAngles, Margin = new Padding(0, 1, 10, 0), AccessibleName = Tr("Enhance glow through walls") };
-        on.Toggled += () => { settings.XrayAngles = on.Checked; settings.Save(); };
-        var pick = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0, 0, 0, 14) };
-        var name = Text_(Tr("Enhance glow through walls"), bold, 0);
-        name.MaximumSize = new Size(Wide - 50, 0);
-        pick.Controls.AddRange(new Control[] { on, name });
+        Control Pick(string title, bool value, int below, Action<bool> set)
+        {
+            var on = new Toggle { Checked = value, Margin = new Padding(0, 1, 10, 0), AccessibleName = title };
+            on.Toggled += () => { set(on.Checked); settings.Save(); };
+            var pick = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0, 0, 0, below) };
+            var name = Text_(title, bold, 0);
+            name.MaximumSize = new Size(Wide - 50, 0);
+            pick.Controls.AddRange(new Control[] { on, name });
+            return pick;
+        }
         var ok = new Button { Text = Tr("OK"), DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(100, 30), Anchor = AnchorStyles.Right, Margin = Padding.Empty };
         var body = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(22, 18, 22, 18) };
         body.Controls.AddRange(new Control[]
         {
             Text_(Tr("Glow through walls"), big, 10),
-            Text_(Tr("The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. This setting keeps them visible. Enemies aren't affected."), Font, 10),
-            Text_(Tr("It is on by default. If your FPS drops or you notice other issues, turn it off."), Font, 16),
-            pick,
+            Text_(Tr("The game skips items and enemies hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. These settings keep them visible."), Font, 10),
+            Text_(Tr("Both are on by default. If your FPS drops or you notice other issues, turn off one or both."), Font, 16),
+            Pick(Tr("Enhance item glow through walls"), settings.XrayAngles, 8, on => settings.XrayAngles = on),
+            Pick(Tr("Enhance enemy glow through walls"), settings.XrayEnemies ?? settings.XrayAngles, 14, on => settings.XrayEnemies = on),
             Text_(Tr("Build and install your mod again after changing it. You can find it later in File > Settings > Building."), Font, 16, Ui.Muted),
             ok,
         });
@@ -147,8 +152,10 @@ public sealed partial class MainForm
         Section(Tr("Building"));
         Row(Tr("Install in the game when building"), Tr("Off: Build & save only writes the .ba2 file where you choose."),
             Switch(settings.InstallOnBuild, on => { settings.InstallOnBuild = on; settings.Save(); }));
-        Row(Tr("Enhance glow through walls"), Tr("The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Enemies aren't affected. Applies the next time you build and install."),
+        Row(Tr("Enhance item glow through walls"), Tr("The game skips items hidden behind a wall or roof, so their X-ray glow can vanish at some camera angles. On: they stay visible, but it may lower your FPS. Applies the next time you build and install."),
             Switch(settings.XrayAngles, on => { settings.XrayAngles = on; settings.Save(); }));
+        Row(Tr("Enhance enemy glow through walls"), Tr("The same for enemies. It may cost more FPS than items, most of all in crowded events. Applies the next time you build and install."),
+            Switch(settings.XrayEnemies ?? settings.XrayAngles, on => { settings.XrayEnemies = on; settings.Save(); }));
         if (ItemFinder.Vortex.ManagesGame)
             Row(Tr("Install through Vortex"), Tr("Vortex keeps the mod in the game's mod list."), Switch(settings.UseVortex, on => { settings.UseVortex = on; settings.Save(); }));
         RowOf(Tr("Keep other mods' changes"), Tr("On: if another mod already changed an item's model, keep its changes and add the glow on top. Off: start from the game's original model."),

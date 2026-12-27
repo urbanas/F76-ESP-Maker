@@ -313,7 +313,14 @@ sealed class RailButton : Control
     /// <summary>The badge is a notification (red, like a phone app's) rather than an amber count.</summary>
     public bool Alert;
     public bool On;
+    /// <summary>A shorter name for a low button (one line only); empty = the same name.</summary>
+    public string ShortText = "";
     bool hover;
+
+    /// <summary>Lower than its full size (a low window, MainForm.FitRail): a smaller icon, the name on one line.</summary>
+    bool Low => Height < Ui.S(62);
+    /// <summary>There is room for the name; without it only the icon is drawn.</summary>
+    public bool NamesFit => Height >= Ui.S(36);
 
     public RailButton()
     {
@@ -351,7 +358,7 @@ sealed class RailButton : Control
         {
             // an amber bar on the left: the grey-green fill alone did not show what was picked (user 2026-12-05)
             using var bar = new SolidBrush(Ui.Accent);
-            using var path = Ui.Round(new RectangleF(Ui.S(2), Ui.S(8), Ui.S(4), Height - Ui.S(16)), Ui.S(2f));
+            using var path = Ui.Round(new RectangleF(Ui.S(2), Ui.S(Low ? 4 : 8), Ui.S(4), Height - Ui.S(Low ? 8 : 16)), Ui.S(2f));
             g.FillPath(bar, path);
         }
         if (Focused && ShowFocusCues)
@@ -361,16 +368,41 @@ sealed class RailButton : Control
             g.DrawPath(pen, path);
         }
         var colour = On ? Ui.Fg : Ui.Muted;
-        DrawIcon(g, Icon, new RectangleF(Width / 2f - Ui.S(11f), Ui.S(9f), Ui.S(22f), Ui.S(22f)), colour);
+        // full size: as designed; low: icon + one line centred together, or the icon alone
+        float line = Ui.S(16f), icon = !Low ? Ui.S(22f) : Math.Clamp(NamesFit ? Height - line - Ui.S(5f) : Height - Ui.S(4f), Ui.S(10f), Ui.S(22f));
+        float iconTop = !Low ? Ui.S(9f) : (Height - icon - (NamesFit ? line : 0)) / 2;
+        DrawIcon(g, Icon, new RectangleF((Width - icon) / 2f, iconTop, icon, icon), colour);
+        if (Low) { if (NamesFit) DrawLowName(g, (int)(iconTop + icon), (int)line, colour); DrawBadge(g, 1f); return; }
         using var font = new Font(Loc.UiFont, 8.5f, On ? FontStyle.Bold : FontStyle.Regular);
         TextRenderer.DrawText(g, Text, font, new Rectangle(0, Ui.S(34), Width, Height - Ui.S(36)), colour,
                               TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+        DrawBadge(g, 4f);
+    }
+
+    /// <summary>The name on one line; a long one (some languages) in a smaller font, then cut with "...".</summary>
+    void DrawLowName(Graphics g, int top, int height, Color colour)
+    {
+        const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+                                      | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        string name = ShortText.Length > 0 ? ShortText : Text;
+        for (float size = 8.5f; ; size -= 0.5f)
+        {
+            using var font = new Font(Loc.UiFont, size, On ? FontStyle.Bold : FontStyle.Regular);
+            bool last = size <= 6.5f;
+            if (!last && TextRenderer.MeasureText(g, name, font, Size.Empty, flags).Width > Width) continue;
+            TextRenderer.DrawText(g, name, font, new Rectangle(0, top, Width, height), colour, last ? flags | TextFormatFlags.EndEllipsis : flags);
+            return;
+        }
+    }
+
+    void DrawBadge(Graphics g, float top)
+    {
         if (Count > 0)
         {
             var s = Count.ToString("N0");
             using var bf = new Font(Loc.UiFont, 7.5f, FontStyle.Bold);
             var sz = TextRenderer.MeasureText(g, s, bf, Size.Empty, TextFormatFlags.NoPadding);
-            var badge = new RectangleF(Width / 2f + Ui.S(4f), Ui.S(4f), sz.Width + Ui.S(9f), sz.Height + Ui.S(2f));
+            var badge = new RectangleF(Width / 2f + Ui.S(4f), Ui.S(top), sz.Width + Ui.S(9f), sz.Height + Ui.S(2f));
             using var bb = new SolidBrush(Alert ? Color.FromArgb(220, 53, 69) : Ui.Accent);
             using var bp = Ui.Round(badge, badge.Height / 2);
             g.FillPath(bb, bp);

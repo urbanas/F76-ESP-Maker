@@ -265,6 +265,7 @@ public sealed partial class MainForm : Form
         var railBox = new Panel { Dock = DockStyle.Left, Width = rail.Width, BackColor = Ui.Panel };
         rail.Dock = DockStyle.Fill;
         modsButton.Set(Tr("Mod Manager"), 0, false);
+        modsButton.ShortText = Tr("Mods");
         modsButton.Click += (_, _) => OpenModManager();
         new ToolTip().SetToolTip(modsButton, Tr("Mod manager: turn the game's mods on / off and set their load order"));
         settingsButton.Set(Tr("Settings"), 0, false);
@@ -292,6 +293,14 @@ public sealed partial class MainForm : Form
         var settingsHolder = new Panel { Dock = DockStyle.Bottom, Height = 68, Padding = new Padding(4, 0, 4, 8), BackColor = Ui.Panel };
         settingsHolder.Controls.Add(settingsButton);
         railBox.Controls.Add(settingsHolder); // added last: docks at the very bottom
+        railTools = new[] { raidsHolder, mapHolder, modsHolder, settingsHolder };
+        raidsHolder.Paint += (_, e) =>
+        {
+            if (!railShort) return; // squeezed together: a line keeps the sections and the tools apart
+            using var pen = new Pen(Ui.Line);
+            e.Graphics.DrawLine(pen, Ui.S(8), 0, raidsHolder.Width - Ui.S(8), 0);
+        };
+        railBox.Resize += (_, _) => FitRail();
         left.Controls.Add(railBox);
         left.Resize += (_, _) => FitInfo();
 
@@ -1468,7 +1477,45 @@ public sealed partial class MainForm : Form
             rail.Controls.Add(b);
         }
         rail.ResumeLayout();
+        FitRail();
         UpdateRail();
+    }
+
+    /// <summary>The rail's bottom buttons (Raid helpers, Map, Mod Manager, Settings), each in its docked holder.</summary>
+    Panel[] railTools = Array.Empty<Panel>();
+    /// <summary>The window is too low for full-size rail buttons: they are all shrunk to fit.</summary>
+    bool railShort;
+    readonly ToolTip railTip = new();
+
+    /// <summary>Every rail button stays in sight at any window height: too low for the full sizes, all of them share the
+    /// height evenly (user 2026-12-27, option A of tools/mockups/rail-short-window - the bottom buttons used to cover
+    /// Enemies and Other on small screens).</summary>
+    void FitRail()
+    {
+        int n = rail.Controls.Count;
+        if (n == 0 || railTools.Length == 0 || rail.Parent is not { ClientSize.Height: > 0 } box) return; // (minimized: 0)
+        int height = box.ClientSize.Height, gap = Ui.S(2);
+        int[] full = { 68, 68, 82, 68 };
+        bool low = height < Ui.S(8) + n * (Ui.S(64) + gap) + full.Sum(Ui.S);
+        if (!low && !railShort) return;
+        int each = Math.Max(Ui.S(16), (height - Ui.S(8)) / (n + railTools.Length));
+        railShort = low;
+        box.SuspendLayout();
+        rail.SuspendLayout();
+        rail.Padding = new Padding(Ui.S(4), Ui.S(low ? 2 : 8), Ui.S(4), 0);
+        foreach (RailButton b in rail.Controls)
+        {
+            b.Height = low ? each - gap : Ui.S(64);
+            railTip.SetToolTip(b, b.NamesFit ? null : b.Text); // the name, when the button only has room for its icon
+        }
+        for (int i = 0; i < railTools.Length; i++)
+        {
+            railTools[i].Height = low ? each : Ui.S(full[i]);
+            railTools[i].Padding = new Padding(Ui.S(4), low ? gap : 0, Ui.S(4), low ? 0 : Ui.S(i == 2 ? 4 : i == 3 ? 8 : 0));
+        }
+        rail.ResumeLayout();
+        box.ResumeLayout();
+        railTools[0].Invalidate();
     }
 
     void UpdateRail()
@@ -1483,6 +1530,7 @@ public sealed partial class MainForm : Form
             int n = root.Tag is Picks ? ticked.Count : TickedInSection((string)root.Tag!).Count;
             // on the Map page only Map is lit (a section click leaves the map; its "Show" list says what is listed)
             b.Set(name, n, root == shownRoot && !mapShown);
+            railTip.SetToolTip(b, b.NamesFit ? null : name);
         }
         mapButton.Set(Tr("Map"), MapCount(), mapShown); // a badge: how many items are on your map
         UpdateTray(ticked);
@@ -3350,7 +3398,12 @@ public sealed partial class MainForm : Form
         // placed): an old "name:<category>:<name>" moves to the entry of that category that still lists the name
         string? Renamed(string id)
         {
-            if (known.Contains(id) || !id.StartsWith("name:")) return null;
+            if (known.Contains(id)) return null;
+            // an "Other" entry (all:<model>) goes away when a category of its own lists that model (the Pitt's Poison Gas
+            // Tank, item list 43): its tick and look move there
+            if (id.StartsWith("all:"))
+                return all.Where(e => e.Group == null && e.Models.Contains(id[4..])).OrderBy(e => e.Models.Count).FirstOrDefault()?.Id;
+            if (!id.StartsWith("name:")) return null;
             int at = id.IndexOf(':', 5);
             if (at < 0) return null;
             string cat = id[5..at], name = id[(at + 1)..];
@@ -4707,7 +4760,7 @@ public sealed partial class MainForm : Form
                 if (m.MapArchive != null) Log(Tf("Done: the Pip-Boy map. File: {0}", m.MapArchive));
                 return m;
             }
-            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log, mapFile, settings.XrayAngles));
+            var r = await Task.Run(() => Builder.Build(p, cats, g, outFile, Log, mapFile, settings.XrayAngles, settings.XrayEnemies ?? settings.XrayAngles));
             foreach (var c in r.Conflicts) Log(Tr("Note: ") + c);
             Log(Tf("Done: {0} model(s) changed{1}{2}. File: {3}", r.Models, (r.Brightened > 0 ? Tf(", {0} material(s) brightened", r.Brightened) : ""), (r.Failed > 0 ? Tf(", {0} could not be changed", r.Failed) : ""), outFile));
             if (r.Failed > 0)
