@@ -44,6 +44,8 @@ public static class RaidHelpers
         [Stalkers] = new[] { "event:gleaming depths (raid):ultragenetic mole miner stalker" },
         [DrillWeapons] = new[] { "name:Weapons:missile launcher", "name:Weapons:mole miner gauntlet" },
     };
+    /// <summary>The regular mole miners' entry: the Stalkers helper must leave it alone (user 2026-12-27).</summary>
+    public const string MoleMiner = "enemy:other creatures:mole miner";
     public const string Red = "#FF0000";
     /// <summary>A red-look helper's change to a look: the glow on and red; the Stalker's also through walls.</summary>
     public static void Paint(string id, Style st)
@@ -59,7 +61,7 @@ public static class RaidHelpers
     /// <summary>The Fuel canisters helper is the Fuel Canister item itself (user 2026-12-09): ticking it ticks that item and
     /// gives its look a pick-up mat (in its colour at the time); the decoration copies get no pick-up zone (rules revealModels).
     /// Not a build recipe (MainForm.SetFuelHelper).</summary>
-    public const int FuelRange = 30, FuelThickness = 50;
+    public const int FuelRange = 30, FuelThickness = 50, FuelStrength = 5;
     public const string FuelCategory = "Gleaming Depths (raid)", FuelModel = @"dlc03\setdressing\quest\fogcondensor\fogcondensorcanister01.nif";
     /// <summary>The colour hit / pick-up areas are drawn in when "show in game" is on.</summary>
     public const string ShowColour = "#40C0FF";

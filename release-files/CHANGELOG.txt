@@ -1,6 +1,19 @@
 ESP Maker - changes
 ===================
 
+2.14.3
+Fixed
+- Names missing from the lists (RadHog, Kaleidopore...) with a translation mod that replaces the game's
+  own "SeventySix - Localization.ba2". The game's names are still used; ESP Maker only fills in the ones
+  that are missing. No need to remove your translation mod or delete any files - the first start takes a
+  little longer because the game is read again.
+- Raid helper "Ultragenetic Stalkers": only the Stalkers glow red now, not every mole miner. Setups you
+  already have get the mole miners' own look back.
+Changed
+- Raid helper "Fuel canisters": the ring on the ground is much fainter (strength 5 %, was 25 %). Already
+  have the helper on? Turn it off and on again.
+Build and install your mod again to get the raid helper changes.
+
 2.14.2
 New
 - File -> Settings -> Building: "Enhance glow through walls" - keeps the X-ray glow of items hidden behind

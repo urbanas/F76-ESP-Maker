@@ -40,7 +40,7 @@ public sealed class EsmRecord
 /// SeventySix.esm changes (so it is rebuilt automatically after a game update).</summary>
 public sealed class GameIndex
 {
-    const int CacheVersion = 16; // 16: English names from the game's own file only (a mod's old one hid RadHog, also after it was removed) // 15: MSWP material swaps (Bright on colour variants) // 14: names read as UTF-8 + NameIds // 13: 13: ARMA slots (BOD2) + female model index // 5: ARMA additional races (Parts); 6: NPC_ (race, default outfit) and OTFT (items); 7: MISC components (MCQP) + CMPO; 8: WEAP first FULL; 9: WEAP default mods (Parts) + OMOD; 10: FURN; 11: ARMO ground models; 12: DOOR + MSTT (Everything else)
+    const int CacheVersion = 17; // 17: the app's own English names + NamesStamp (a mod can replace the game's Localization file) // 16: English names from the game's own file only (a mod's old one hid RadHog, also after it was removed) // 15: MSWP material swaps (Bright on colour variants) // 14: names read as UTF-8 + NameIds // 13: 13: ARMA slots (BOD2) + female model index // 5: ARMA additional races (Parts); 6: NPC_ (race, default outfit) and OTFT (items); 7: MISC components (MCQP) + CMPO; 8: WEAP first FULL; 9: WEAP default mods (Parts) + OMOD; 10: FURN; 11: ARMO ground models; 12: DOOR + MSTT (Everything else)
     /// <summary>Record types that are things lying or standing in the world.</summary>
     public static readonly HashSet<string> WorldTypes = new() { "MISC", "ALCH", "INGR", "BOOK", "NOTE", "FLOR", "AMMO", "KEYM", "WEAP", "CONT", "ACTI" };
     static readonly HashSet<string> OtherTypes = new() { "LVLI", "COBJ", "MGEF", "RACE", "ARMA", "ARMO", "KYWD", "NPC_", "OTFT", "CMPO", "OMOD", "FURN", "DOOR", "MSTT", "MSWP" };
@@ -48,6 +48,8 @@ public sealed class GameIndex
     public int Version { get; set; }
     public long EsmSize { get; set; }
     public long EsmTime { get; set; }
+    /// <summary><see cref="Loc.NamesStamp"/> of the names in here.</summary>
+    public string NamesStamp { get; set; } = "";
     public List<EsmRecord> Records { get; set; } = new();
     /// <summary>How many times each base object is placed in the world (REFR records), by form id.</summary>
     public Dictionary<uint, int> Placed { get; set; } = new();
@@ -88,18 +90,19 @@ public sealed class GameIndex
         var esm = new FileInfo(Path.Combine(game.DataFolder, "SeventySix.esm"));
         if (!esm.Exists) throw new FileNotFoundException("SeventySix.esm not found in " + game.DataFolder);
         GameIndex? idx = null;
-        string CachePath = cachePath ?? GameIndex.CachePath;
+        string CachePath = cachePath ?? GameIndex.CachePath, stamp = Loc.NamesStamp(game);
         if (File.Exists(CachePath))
             try
             {
                 var cached = JsonSerializer.Deserialize<GameIndex>(File.ReadAllText(CachePath));
-                if (cached != null && cached.Version == CacheVersion && cached.EsmSize == esm.Length && cached.EsmTime == esm.LastWriteTimeUtc.Ticks)
+                if (cached != null && cached.Version == CacheVersion && cached.EsmSize == esm.Length && cached.EsmTime == esm.LastWriteTimeUtc.Ticks && cached.NamesStamp == stamp)
                     idx = cached;
             }
             catch { }
         if (idx == null)
         {
             idx = Build(game, esm, status);
+            idx.NamesStamp = stamp;
             try { File.WriteAllText(CachePath, JsonSerializer.Serialize(idx)); } catch { }
         }
         return Finish(idx);
@@ -287,7 +290,7 @@ public sealed class GameIndex
         }
     }
 
-    /// <summary>English names from the game's own strings file (inside SeventySix - Localization.ba2).</summary>
+    /// <summary>English names: the game's own strings file (inside SeventySix - Localization.ba2) and the app's list.</summary>
     static Dictionary<uint, string> ReadStrings(GameData game)
     {
         var map = Loc.ReadStrings(game, "en");

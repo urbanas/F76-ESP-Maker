@@ -720,14 +720,78 @@ public static class SelfTest
             Look("mod on", true);
             Mods("");
             Look("mod taken off", false);
+
+            // a mod that replaces the game's own Localization file (Nexus mod 1919): the same old file in its place
+            (HashSet<string> Creatures, bool Kaleidopore, int Entries) Lists()
+            {
+                var game = Game();
+                var idx = GameIndex.Load(game, _ => { }, cache);
+                var cats = EventCatalog.BuildAll(idx, m => game.Find(@"meshes\" + m) != null, game.AllPaths);
+                return (cats.First(c => c.Name == "Other creatures").Entries.Select(e => e.Name).ToHashSet(),
+                    cats.Any(c => c.Name == Catalog.PlantsAll && c.Entries.Any(e => e.Name == "Kaleidopore")), cats.Sum(c => c.Entries.Count));
+            }
+            var app = Loc.Bundled;
+            var clean = Lists();
+            Check(app.Names.Count > 0, $"the app's name list: {app.Names.Count} names");
+            sb.AppendLine(app.EsmSize == new FileInfo(Path.Combine(folder, "Data", "SeventySix.esm")).Length
+                ? "  note the app's name list is from this game version" : "  note the app's name list is from another game version: run --makenames");
+
+            GameData.TestLocalization = mod;
+            Loc.Bundled = (0, new());
+            var x = Lists();
+            Check(!x.Creatures.Contains("RadHog") && !x.Kaleidopore, "replaced file, no name list: the bug shows (RadHog, Kaleidopore missing)");
+            Loc.Bundled = app;
+            x = Lists();
+            Check(x.Creatures.Contains("RadHog") && x.Kaleidopore, "replaced file: the list fills in RadHog and Kaleidopore");
+            Check(Loc.ReadStrings(Game(), "en").ContainsValue("[Tag] Floater"), "replaced file: the names it has are used as they are");
+            GameData.TestLocalization = null;
+            x = Lists();
+            Check(x.Creatures.SetEquals(clean.Creatures) && x.Kaleidopore && x.Entries == clean.Entries, $"the game's file back: names read again ({x.Entries} entries, {clean.Entries} before)");
+            // the game's names always win: a list with other names changes nothing
+            var own = Loc.ReadStrings(plain, "en", bundled: false);
+            Loc.Bundled = (app.EsmSize, app.Names.ToDictionary(kv => kv.Key, kv => "old " + kv.Value));
+            var both = Loc.ReadStrings(plain, "en");
+            Check(own.All(kv => kv.Value.Trim().Length == 0 || both[kv.Key] == kv.Value), "the game's own file: none of its names changed by the list");
+            Loc.Bundled = app;
+            both = Loc.ReadStrings(plain, "en");
+            sb.AppendLine($"  note names the list adds to the game's own file: {both.Count(kv => own.GetValueOrDefault(kv.Key) != kv.Value)}");
         }
         catch (Exception ex) { sb.AppendLine("ERROR " + ex); fail++; }
-        finally { GameData.TestIni = null; GameData.TestNoSync = false; }
+        finally { GameData.TestIni = GameData.TestLocalization = null; GameData.TestNoSync = false; }
         sb.AppendLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
         File.WriteAllText(logFile, sb.ToString());
         return fail;
     }
 #endif
+
+    /// <summary>--makenames &lt;file&gt;: the app's own list of English names (src\Names\names-en.gz, <see cref="Loc.Bundled"/>)
+    /// from the installed game: every record name (FULL) in SeventySix.esm. Only with the game's original Localization
+    /// file in place (Steam: verify the game files first).</summary>
+    public static int MakeNames(string file)
+    {
+        var folder = GameData.FindGameFolder(Settings.Load().GameFolder) ?? throw new DirectoryNotFoundException("game not found");
+        var game = GameData.Load(folder, new List<string>(), _ => { });
+        var en = Loc.ReadStrings(game, "en", bundled: false);
+        var names = new Dictionary<uint, string>();
+        using var fs = new FileStream(Path.Combine(game.DataFolder, "SeventySix.esm"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20);
+        var head = new byte[24];
+        while (fs.Position + 24 <= fs.Length)
+        {
+            fs.ReadExactly(head);
+            if (Encoding.ASCII.GetString(head, 0, 4) == "GRUP") continue;
+            var body = new byte[BitConverter.ToUInt32(head, 4)];
+            fs.ReadExactly(body);
+            try { if ((BitConverter.ToUInt32(head, 8) & 0x40000) != 0) body = Zlib.Decompress(body[4..], BitConverter.ToInt32(body, 0)); }
+            catch { continue; }
+            foreach (var (tag, val) in GameIndex.Subrecords(body))
+                if (tag == "FULL" && val.Length == 4 && en.TryGetValue(BitConverter.ToUInt32(val), out var t) && t.Trim().Length > 0)
+                    names[BitConverter.ToUInt32(val)] = t;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        Loc.WriteBundled(file, fs.Length, names);
+        Console.WriteLine($"{names.Count} names, {new FileInfo(file).Length / 1024} KB");
+        return 0;
+    }
 
     /// <summary>--uikeys &lt;file&gt;: the catalog's own texts (names, groups, sections, details, part names) that the game's
     /// strings don't translate - the keys the Lang tables need besides the Tr/Tf texts in the code.</summary>

@@ -11,7 +11,7 @@ namespace ItemFinder;
 public sealed class WorldSpots
 {
     public const uint Appalachia = 0x25DA15;
-    const int CacheVersion = 9; // 9: names from the game's own strings file; 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic; 8: interiors placed by name
+    const int CacheVersion = 10; // 10: Loc.NamesStamp; 9: names from the game's own strings file; 2: enemy spawn spots (ByRace); 3, 4: only spawns of up to MaxKinds races;  5, 6: event bosses; 7: Generic; 8: interiors placed by name
     /// <summary>A creature spawn counts for its races only when it gives at most this many (else a generic spawn).</summary>
     const int MaxKinds = 20; // (2: Mothman 33, Super Mutant 73; 20: 460, 75; 40: Super Mutant 990, Deathclaw 939 - "random enemy" points)
     /// <summary>World units at the edges of the Pip-Boy paper map texture (papermap_city_d.dds, 4096 px). Not in the
@@ -97,12 +97,12 @@ public sealed class WorldSpots
         if (File.Exists(CachePath))
             try
             {
-                var cached = Read(CachePath, esm);
+                var cached = Read(CachePath, esm, Loc.NamesStamp(game));
                 if (cached != null) return loaded = cached;
             }
             catch { }
         var built = Build(game, idx, esm, status);
-        try { built.Write(CachePath, esm); } catch { }
+        try { built.Write(CachePath, esm, Loc.NamesStamp(game)); } catch { }
         return loaded = built;
     }
 
@@ -582,10 +582,10 @@ public sealed class WorldSpots
         return d;
     }
 
-    void Write(string path, FileInfo esm)
+    void Write(string path, FileInfo esm, string stamp)
     {
         using var w = new BinaryWriter(File.Create(path));
-        w.Write(CacheVersion); w.Write(esm.Length); w.Write(esm.LastWriteTimeUtc.Ticks);
+        w.Write(CacheVersion); w.Write(esm.Length); w.Write(esm.LastWriteTimeUtc.Ticks); w.Write(stamp);
         w.Write(Insides.Count); foreach (var s in Insides) w.Write(s);
         w.Write(Markers.Count); foreach (var m in Markers) { w.Write(m.X); w.Write(m.Y); w.Write(m.Name); w.Write(m.Region); }
         w.Write(ByBase.Count);
@@ -612,10 +612,10 @@ public sealed class WorldSpots
         foreach (var (n, s) in EventPlaces) { w.Write(n); w.Write(s.X); w.Write(s.Y); w.Write(s.Inside); }
     }
 
-    static WorldSpots? Read(string path, FileInfo esm)
+    static WorldSpots? Read(string path, FileInfo esm, string stamp)
     {
         using var r = new BinaryReader(File.OpenRead(path));
-        if (r.ReadInt32() != CacheVersion || r.ReadInt64() != esm.Length || r.ReadInt64() != esm.LastWriteTimeUtc.Ticks) return null;
+        if (r.ReadInt32() != CacheVersion || r.ReadInt64() != esm.Length || r.ReadInt64() != esm.LastWriteTimeUtc.Ticks || r.ReadString() != stamp) return null;
         var ws = new WorldSpots();
         for (int i = r.ReadInt32(); i > 0; i--) ws.Insides.Add(r.ReadString());
         for (int i = r.ReadInt32(); i > 0; i--) ws.Markers.Add(new(r.ReadSingle(), r.ReadSingle(), r.ReadString(), r.ReadBoolean()));

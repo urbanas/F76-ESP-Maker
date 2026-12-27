@@ -180,16 +180,68 @@ public static class Loc
 
     /// <summary>The game's texts (id -> text). English names are the app's keys (entry ids, rules, the cached index), so
     /// they come from the game's own file only: a translation mod's older one lacks newer names, and things without a
-    /// name are left out of the lists. In other languages a mod's texts win, the game's fill what it lacks.</summary>
-    public static Dictionary<uint, string> ReadStrings(GameData game, string lang)
+    /// name are left out of the lists. Some mods replace the game's own file (SeventySix - Localization.ba2), so the
+    /// names the app brings (<see cref="Bundled"/>) fill what is missing there - only that: the game's names always win.
+    /// In other languages a mod's texts win, the game's fill what it lacks.</summary>
+    /// <param name="bundled">False = only what the files say (to make the app's own list).</param>
+    public static Dictionary<uint, string> ReadStrings(GameData game, string lang, bool bundled = true)
     {
         var path = $@"strings\seventysix_{lang}.strings";
         var own = game.FindOriginal(path);
         var map = new Dictionary<uint, string>();
-        if (own != null) ReadStrings(own, lang, map);
+        bundled &= lang == "en" && Bundled.Names.Count > 0;
+        if (own != null)
+            try { ReadStrings(own, lang, map); } catch when (bundled) { } // a broken replaced file: the app's names
         if ((lang != "en" || own == null) && game.Find(path) is { } mod && mod != own)
-            try { ReadStrings(mod, lang, map); } catch when (own != null) { } // a broken mod file: the game's texts
+            try { ReadStrings(mod, lang, map); } catch when (own != null || bundled) { } // a broken mod file: the game's texts
+        if (bundled) // (ids keep their text between game versions)
+            foreach (var (id, text) in Bundled.Names)
+                if (!map.TryGetValue(id, out var t) || t.Trim().Length == 0) map[id] = text;
         return map;
+    }
+
+    /// <summary>The English names of everything named in SeventySix.esm (string id -> name) and the size of the esm they
+    /// were made from. Made by --makenames (src\Names\names-en.gz); remake it after a game update.</summary>
+    public static (long EsmSize, Dictionary<uint, string> Names) Bundled
+    {
+        get => bundledNames ??= ReadBundled();
+#if DEVTOOLS
+        set => bundledNames = value; // --stringstest: no list, or one from another game version
+#endif
+    }
+    static (long, Dictionary<uint, string>)? bundledNames;
+
+    static (long, Dictionary<uint, string>) ReadBundled()
+    {
+        var map = new Dictionary<uint, string>();
+        try
+        {
+            using var s = typeof(Loc).Assembly.GetManifestResourceStream("ItemFinder.names-en.gz");
+            if (s == null) return (0, map);
+            using var r = new BinaryReader(new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress));
+            long size = r.ReadInt64();
+            for (int n = r.ReadInt32(); n > 0; n--) { uint id = r.ReadUInt32(); map[id] = r.ReadString(); }
+            return (size, map);
+        }
+        catch { return (0, new()); }
+    }
+
+    public static void WriteBundled(string file, long esmSize, Dictionary<uint, string> names)
+    {
+        using var w = new BinaryWriter(new System.IO.Compression.GZipStream(File.Create(file), System.IO.Compression.CompressionLevel.SmallestSize));
+        w.Write(esmSize); w.Write(names.Count);
+        foreach (var (id, text) in names.OrderBy(kv => kv.Key)) { w.Write(id); w.Write(text); }
+    }
+
+    /// <summary>What the English names were read from: caches holding names are remade when it changes (a mod replaced the
+    /// game's Localization file, or the game's own came back) or the app brings another list.</summary>
+    public static string NamesStamp(GameData game)
+    {
+        string list = $"{Bundled.EsmSize}:{Bundled.Names.Count}";
+        const string path = @"strings\seventysix_en.strings";
+        if ((game.FindOriginal(path) ?? game.Find(path)) is not { } e) return list;
+        var f = new FileInfo(e.Archive.FilePath);
+        return $"{list}|{f.Name}|{f.Length}|{f.LastWriteTimeUtc.Ticks}";
     }
 
     /// <summary>Adds a strings file's texts. The files are UTF-8; one that isn't is read in its language's old code page.</summary>

@@ -3413,6 +3413,16 @@ public sealed partial class MainForm : Form
         // look the user set goes there too, so ticked plants keep looking the same (11)
         if (project.Version < 11 && project.CategoryStyles.GetValueOrDefault(Catalog.PlantsAll) is Style plantsLook)
             project.CategoryStyles.TryAdd(Catalog.PlantsCommon, plantsLook.Clone());
+        // the raid Stalker's body was in the Mole Miner entry too: the Stalkers helper ticked and painted every mole miner.
+        // What it did there is taken back: the look they had, and the tick if the helper made it (12)
+        if (project.Version < 12)
+        {
+            const string miner = RaidHelpers.MoleMiner;
+            bool made = project.RaidAdded.Remove("look:" + miner), kept = project.RaidLooks.Remove(miner, out var minerLook);
+            if (made) project.Overrides.Remove(miner);
+            else if (kept) project.Overrides[miner] = minerLook!;
+            if ((made || kept) && RaidHelpers.LookEntries[RaidHelpers.Stalkers].Any(id => project.RaidAdded.Contains("tick:" + id))) project.Selected.Remove(miner);
+        }
         project.Version =Math.Max(project.Version, Project.CurrentVersion);
         project.RecipeLooks.RemoveWhere(id => !project.Overrides.ContainsKey(id) || !known.Contains(id));
         // parts lists: only entries and models that still exist

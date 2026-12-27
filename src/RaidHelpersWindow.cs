@@ -173,9 +173,28 @@ public sealed partial class MainForm
         check(st.GlowFx.Walls && st.Glow, "Stalkers: glow through walls");
         check(WithTwinLooks(stalker, stalkerCat).Count() > 1 && WithTwinLooks(stalker, stalkerCat).All(x => RaidHelpers.Painted(RaidHelpers.Stalkers, project.StyleOf(x.Entry, x.Cat))),
               "Stalkers: the Event enemies copy is red too");
+        var all = cats.SelectMany(c => c.Entries).ToList();
+        var miner = all.FirstOrDefault(e => e.Id == RaidHelpers.MoleMiner);
+        check(miner != null && !miner.Models.Any(stalker.Models.Contains) && !project.Selected.Contains(miner.Id) && !project.Overrides.ContainsKey(miner.Id),
+              "Stalkers on: regular mole miners not ticked, not painted");
         SetLookHelper(RaidHelpers.Stalkers, false);
         check(project.Selected.Count == 0 && project.Overrides.Count == 0 && project.RaidAdded.Count == 0 && project.RaidLooks.Count == 0 && project.RaidHelpers.Count == 0,
               "Stalkers off: nothing left behind");
+        // setups from before 12, where the helper took the mole miners along
+        var red0 = new Style(); RaidHelpers.Paint(RaidHelpers.Stalkers, red0);
+        foreach (bool hadOwn in new[] { false, true })
+        {
+            project = new Project { Version = 11 };
+            project.RaidHelpers.Add(RaidHelpers.Stalkers);
+            project.Selected.UnionWith(new[] { stalker.Id, RaidHelpers.MoleMiner });
+            project.Overrides[stalker.Id] = red0.Clone(); project.Overrides[RaidHelpers.MoleMiner] = red0.Clone();
+            if (hadOwn) project.RaidLooks[RaidHelpers.MoleMiner] = new Style { GlowColor = "#99C514" };
+            else project.RaidAdded.UnionWith(new[] { "tick:" + stalker.Id, "look:" + RaidHelpers.MoleMiner });
+            MigrateSetup(all);
+            check(project.Selected.Contains(RaidHelpers.MoleMiner) == hadOwn && project.Overrides.GetValueOrDefault(RaidHelpers.MoleMiner)?.GlowColor == (hadOwn ? "#99C514" : null)
+                  && LookHelperOn(RaidHelpers.Stalkers), "old setup, mole miners " + (hadOwn ? "ticked before: their own look is back" : "ticked by the helper: unticked again"));
+        }
+        project = Project.Fresh();
 
         var (ml, mlCat) = LookHelperEntries(RaidHelpers.DrillWeapons)[0];
         TickWithTwins(ml, true);
@@ -192,6 +211,12 @@ public sealed partial class MainForm
               "drill weapons off: the launcher ticked before keeps its tick and its own look");
         check(!project.Selected.Contains(LookHelperEntries(RaidHelpers.DrillWeapons)[1].Entry.Id) && project.RaidAdded.Count == 0 && project.RaidLooks.Count == 0,
               "drill weapons off: the gauntlet the helper ticked is unticked");
+        project = Project.Fresh();
+        SetFuelHelper(true);
+        var fuelLook = FuelEntry() is { } fuel ? project.StyleOf(fuel.Entry, fuel.Cat) : null;
+        check(FuelHelperOn() && fuelLook is { PickRange: 30, PickShow: true, PickRimOnly: true, PickStrength: 5 }, $"fuel canisters on: a 30 m ring at 5 % (now {fuelLook?.PickStrength} %)");
+        SetFuelHelper(false);
+        check(!FuelHelperOn() && project.Selected.Count == 0 && project.Overrides.Count == 0, "fuel canisters off: nothing left behind");
         project = Project.Fresh();
         Save();
     }
@@ -228,6 +253,7 @@ public sealed partial class MainForm
                 // a ring on the ground shows how far the zone reaches (user 2026-12-11: the window says so)
                 st.PickShow = true;
                 st.PickRimOnly = true;
+                st.PickStrength = RaidHelpers.FuelStrength; // faint (user 2026-12-27; a zone's own default is 25)
             }
             project.Overrides[e.Id] = st;
             project.RecipeLooks.Remove(e.Id);

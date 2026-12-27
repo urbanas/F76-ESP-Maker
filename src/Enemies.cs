@@ -16,7 +16,8 @@ public static class Enemies
 
     // the lists live in rules.json (Rules.cs: EnemyRules says what each one is for). Notes kept from the code:
     // NotBody - the Wendigo scout outfit is an unused skin (user, 2026-11-11); creature hats are left out (user, 2026-11-15:
-    //   Brahmin listed 5 hats besides its 2 bodies). "Harmless animals" has no keyword: filled from Hostile animals
+    //   Brahmin listed 5 hats besides its 2 bodies); body_mesh_cultist = the raid Stalker's body, worn by nothing else (user,
+    //   2026-12-27: in the Mole Miner entry it made the two twins, so the Stalkers helper painted every mole miner red). "Harmless animals" has no keyword: filled from Hostile animals
     //   (docile / livestock). Guardian (EN06) = every part of RD01_Enc01_GuardianBot plus its base; most parts are shared
     //   with other robots (SharedRobotParts, from their NPC records) and selected together (Entry.LinkParts).
     //   Cultists: the Cult Outfit = the robes most cultist enemies wear; pastor outfit, wood armour and the sack hood come

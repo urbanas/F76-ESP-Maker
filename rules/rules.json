@@ -132,7 +132,7 @@
       }
     ],
     "skipRace": "^(CAMPPets_|CUT_|DEL_|zz|Dev|DLC05ArmorRack|PowerArmor|Human|Main_Human|Ghoul|GHL_|Lost(Healer)?Race|Fisherman|P62_|ATX_COMP_|Dummy|RedRocketRobot|DogCollectron|MechTest|SQ_|DogmeatRace|CatRace|CatPetRace|GhoulChild|SCORE_|DLC01WorkshopWallLight|TurretWorkshop)",
-    "notBody": "(characterassets\\\\hats\\\\|wendigoscoutoutfit|dummyfxskin|skeleton|\\\\_rig\\\\|fx|explosion|projectile|hazard|muzzle|morphs\\\\|replace|dest\\.nif|dest\\d|lite\\.nif|light(?!ninggun)|overheat|particles|attack|despawn|intro|landingeffects|standin|dummyweapon|chargeao|chargestealth|dest(chest|[lr]arm|head)|legdest|headdest|mps|encryptedfire)",
+    "notBody": "(characterassets\\\\hats\\\\|body_mesh_cultist|wendigoscoutoutfit|dummyfxskin|skeleton|\\\\_rig\\\\|fx|explosion|projectile|hazard|muzzle|morphs\\\\|replace|dest\\.nif|dest\\d|lite\\.nif|light(?!ninggun)|overheat|particles|attack|despawn|intro|landingeffects|standin|dummyweapon|chargeao|chargestealth|dest(chest|[lr]arm|head)|legdest|headdest|mps|encryptedfire)",
     "skinExtra": "(glass|hair|sores|nosering|mohawk|fur[._]|flower|vine|spikes|corpse|cordycep|collar)",
     "noBeam": "(hand|head|hat|glasses|backpack|glove|helmet|mask|eye|crown|mouth|horns|tie|bowtie|ascot|smock|chains|headband|arm|leg|decal|armor|armour|plate|eggs)",
     "robotParts": [

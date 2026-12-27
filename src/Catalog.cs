@@ -442,7 +442,7 @@ public sealed class Project
     /// Missing in older files (0).</summary>
     public int Version { get; set; }
     /// <summary>The newest setup format (MainForm.MigrateSetup brings older ones up to it).</summary>
-    public const int CurrentVersion = 11; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime; 10: The Lost; 11: Plants (Common)
+    public const int CurrentVersion = 12; // 6: ESP Maker's own enemy colours; 7: junk split by component; 8, 9: Style.OneAtATime; 10: The Lost; 11: Plants (Common); 12: Stalkers helper off the mole miners
     /// <summary>A new, empty setup - already in the newest format (a plain new Project() reads as a very old one).</summary>
     public static Project Fresh() => new() { Version = CurrentVersion };
     /// <summary>Entries whose own look came from ticking an XP recipe (and follows the XP recipes look); unticking them

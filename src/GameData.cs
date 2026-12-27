@@ -30,6 +30,8 @@ public sealed class GameData
     public static string? TestIni;
     /// <summary>Dev (--stringstest): a made-up mod list on the real game folder must not change its UniMap book.</summary>
     public static bool TestNoSync;
+    /// <summary>Dev (--stringstest): read instead of the game's Localization file, as if a mod had replaced it.</summary>
+    public static string? TestLocalization;
     public string IniPath => TestIni ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Fallout 76", IniName);
 #else
     public string IniPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Fallout 76", IniName);
@@ -118,6 +120,9 @@ public sealed class GameData
         foreach (var name in order)
         {
             var path = Path.Combine(g.DataFolder, name);
+#if DEVTOOLS
+            if (TestLocalization != null && name == "SeventySix - Localization.ba2") path = TestLocalization;
+#endif
             if (!File.Exists(path)) continue;
             status(Tf("Reading {0}...", name));
             try
