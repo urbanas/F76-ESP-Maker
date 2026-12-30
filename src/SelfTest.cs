@@ -632,6 +632,32 @@ public static class SelfTest
         return 0;
     }
 
+    /// <summary>--enemynames &lt;file&gt;: every species / boss entry against the names of the game's characters of its races (what
+    /// the player sees over the health bar). "DIFFERS" = no character carries the entry's name (RadTurkey is a Thrasher in game).</summary>
+    public static int EnemyNames(string path)
+    {
+        var (_, idx, cats) = Load(_ => { });
+        static string Key(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        var npcs = idx.Records.Where(r => r.Type == "NPC_" && r.Name.Trim().Length > 0).ToList();
+        var races = idx.Records.Where(r => r.Type == "RACE").ToList();
+        var sb = new StringBuilder();
+        int differs = 0, all = 0;
+        foreach (var e in cats.SelectMany(c => c.Entries).Where(e => e.Group == null && (e.Id.StartsWith("enemy:") || e.Id.StartsWith("boss:")) && !e.Id.EndsWith(" clothes")).DistinctBy(e => e.Id))
+        {
+            all++;
+            string race = e.Id[(e.Id.LastIndexOf(':') + 1)..];
+            var mine = races.Where(r => r.Name.Trim().Equals(race, StringComparison.OrdinalIgnoreCase)).Select(r => r.FormId).ToHashSet();
+            var names = npcs.Where(n => mine.Contains(n.Link)).GroupBy(n => n.Name.Trim()).OrderByDescending(g => g.Count()).ToList();
+            var words = Key((e.InGame ?? e.Name).Split(" (")[0]);
+            bool same = names.Count > 0 ? names.Any(g => Key(g.Key).Contains(words)) : npcs.Any(n => Key(n.Name).Contains(words));
+            if (!same) differs++;
+            sb.AppendLine($"{(same ? "ok     " : "DIFFERS")} {e.Category} / {e.Name}  <{e.Id}>  races {mine.Count}: {string.Join(" | ", names.Take(12).Select(g => $"{g.Key} x{g.Count()} [{g.First().EditorId}]"))}");
+        }
+        sb.Insert(0, $"{all} enemies / bosses, {differs} named unlike any character of theirs{Environment.NewLine}");
+        File.WriteAllText(path, sb.ToString());
+        return 0;
+    }
+
     /// <summary>--names &lt;lang|all&gt;: how well entry names translate (per category: untranslated count + samples) and
     /// broken characters; exit code = languages that failed to load or have broken text.</summary>
     public static int Names(string which)
@@ -973,7 +999,7 @@ public static class SelfTest
             if (added.Count + gone.Count > 0)
                 Say($"~ {e.Category}: {e.Name}: {o.Models.Count} -> {e.Models.Count} models" +
                     string.Concat(added.Take(5).Select(m => $"{Environment.NewLine}      + {m}")) + string.Concat(gone.Take(5).Select(m => $"{Environment.NewLine}      - {m}")));
-            else if (o.Name != e.Name || o.Detail != e.Detail || !(o.BeamModels ?? new()).SetEquals(e.BeamModels ?? new())
+            else if (o.Name != e.Name || o.InGame != e.InGame || o.Detail != e.Detail || !(o.BeamModels ?? new()).SetEquals(e.BeamModels ?? new())
                      || string.Join("|", (o.PartNames ?? new()).OrderBy(p => p.Key)) != string.Join("|", (e.PartNames ?? new()).OrderBy(p => p.Key)))
                 Say($"~ {e.Category}: {e.Name}: name, detail, beam or part names");
         }

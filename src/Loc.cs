@@ -78,7 +78,14 @@ public static class Loc
     }
 
     /// <summary>The window's text in its language (English when the table has no entry).</summary>
-    public static string Tr(string english) => ui.TryGetValue(english, out var t) && t.Length > 0 ? t : english;
+    public static string Tr(string english)
+    {
+        if (ui.TryGetValue(english, out var t) && t.Length > 0) return t;
+        if (UiLang != "en") MissingUi?.TryAdd(english, 0);
+        return english;
+    }
+    /// <summary>Dev (--untranslated): collects the texts <see cref="Tr"/> found no translation for.</summary>
+    public static System.Collections.Concurrent.ConcurrentDictionary<string, byte>? MissingUi;
 
     /// <summary>Tr with string.Format arguments; a broken translation falls back to the English pattern.</summary>
     public static string Tf(string english, params object?[] args)
@@ -153,7 +160,14 @@ public static class Loc
         // "Notes (paper, small)": the bracket first, so its commas stay inside it
         if (english.EndsWith(')') && english.LastIndexOf(" (", StringComparison.Ordinal) is int q and > 0 && english.IndexOf(')') == english.Length - 1)
             return Name(english[..q]) + " (" + Name(english[(q + 2)..^1]) + ")";
-        foreach (var sep in new[] { " · ", ": ", " - ", " / ", ", ", " & " })
+        // "57 magazines": by its pattern "{0} magazines"; "Live & Love ×4": the count apart
+        int sp = english.IndexOf(' ');
+        if (sp > 0 && char.IsDigit(english[0]) && english[..sp].All(ch => char.IsDigit(ch) || ch == ',') && ui.ContainsKey("{0}" + english[sp..]))
+            return Tf("{0}" + english[sp..], english[..sp]);
+        int times = english.LastIndexOf(" ×", StringComparison.Ordinal);
+        if (times > 0 && english[(times + 2)..].All(char.IsDigit)) return Name(english[..times]) + english[times..];
+        // ("： ": a detail that starts with an already translated "harvest gives: " in Chinese)
+        foreach (var sep in new[] { " · ", "： ", ": ", " - ", " / ", ", ", " & " })
         {
             int c = english.IndexOf(sep, StringComparison.Ordinal);
             if (c > 0 && c + sep.Length < english.Length)
@@ -165,8 +179,47 @@ public static class Loc
         }
         if (english.EndsWith(')') && english.LastIndexOf(" (", StringComparison.Ordinal) is int p and > 0)
             return Name(english[..p]) + " (" + Name(english[(p + 2)..^1]) + ")";
+        // a numbered part ("leg left 2")
+        int nr = english.LastIndexOf(' ');
+        if (nr > 0 && nr < english.Length - 1 && english[(nr + 1)..].All(char.IsDigit) && (ui.TryGetValue(english[..nr], out t) && t.Length > 0 || names.TryGetValue(english[..nr], out t)))
+            return t + english[nr..];
+        if (PartWords(english) is string part) return part;
         Missing?.Add(english);
         return english;
+    }
+
+    static readonly Dictionary<string, string> PartKinds = new()
+    {
+        ["lite"] = "light", ["light"] = "light", ["mid"] = "medium", ["med"] = "medium", ["medium"] = "medium", ["heavy"] = "heavy", ["pocketed"] = "pocketed",
+        ["brawling"] = "brawling", ["upper"] = "upper", ["low"] = "lower", ["lower"] = "lower", ["armor"] = "armor", ["armour"] = "armor", ["rusty"] = "rusty",
+        ["prewar"] = "prewar", ["postwar"] = "postwar",
+    };
+
+    /// <summary>A part named after its file ("arm heavy pocketed left", "Leg Left Armor Protectron Upper 1") in the window's language:
+    /// "left arm (heavy, pocketed)". Null when a word isn't known - then the name stays as the file has it.</summary>
+    static string? PartWords(string english)
+    {
+        if (UiLang == "en") return null;
+        var words = english.ToLowerInvariant().Replace("armleft", "arm left ").Replace("armright", "arm right ").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        string nr = words.Count > 1 && words[^1].All(char.IsDigit) ? " " + words[^1] : "";
+        if (nr != "") words.RemoveAt(words.Count - 1);
+        string? limb = null, side = null, robot = null;
+        var kinds = new List<string>();
+        foreach (var w in words)
+        {
+            if (w is ("left" or "right") && side == null) side = w;
+            else if (w is ("arm" or "arms" or "leg" or "legs" or "hand" or "torso" or "chest" or "head" or "helmet" or "gloves") && limb == null) limb = w;
+            else if (w is ("protectron" or "assaultron") && robot == null) robot = char.ToUpperInvariant(w[0]) + w[1..];
+            else if (PartKinds.TryGetValue(w, out var k)) { if (!kinds.Contains(k)) kinds.Add(k); }
+            else return null;
+        }
+        if (limb == null) return null;
+        if (side != null && limb is ("arms" or "legs")) limb = limb[..^1];
+        if (side != null ? limb is not ("arm" or "leg" or "hand") : limb is "arm" or "leg" or "hand") return null; // "arm" alone: which one isn't said
+        var key = side == null ? limb : side + " " + limb;
+        if (!ui.TryGetValue(key, out var text)) return null;
+        var more = kinds.Select(k => Tr("(part) " + k)).ToList();
+        return (robot != null ? Name(robot) + " · " : "") + text + (more.Count > 0 ? " (" + string.Join(", ", more) + ")" : "") + nr;
     }
 
     /// <summary>Dev (--uikeys): collects the pieces <see cref="Name"/> found no translation for.</summary>

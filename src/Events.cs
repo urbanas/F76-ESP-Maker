@@ -44,6 +44,7 @@ public static class EventCatalog
         Catalog.AddCommonPlants(cats);
         PartNames.NameAll(idx, cats);
         Rules.Current.RenameParts(cats);
+        Rules.Current.NameInGame(cats);
         cats.AddRange(Catalog.Rest(idx, exists, cats));
         Entry.MarkLoose(cats);
         return cats;

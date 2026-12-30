@@ -129,7 +129,7 @@ public static class Builder
                     float labelRatio = 0;
                     if (main && s.Label)
                     {
-                        string text = s.LabelText.Trim().Length > 0 ? s.LabelText.Trim() : Icons.LabelText(e.Name);
+                        string text = s.LabelText.Trim().Length > 0 ? s.LabelText.Trim() : Icons.LabelText(e.LabelName);
                         if (s.LabelCategory) text = Icons.LabelText(cat.Name) + " · " + text;
                         (labelMat, labelRatio) = LabelMaterial(s, text, template, materials, files, labels);
                     }
@@ -280,7 +280,7 @@ public static class Builder
                 log(Tf("  Raid helper: {0} could not be changed ({1}) - skipped", model, ex.Message));
             }
         }
-        if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException("Nothing to build - select at least one item that has glow or beam on.");
+        if (files.Count == 0 && replaced.Count == 0 && brightened.Count == 0) throw new InvalidOperationException(Tr("Nothing to build - select at least one item that has glow or beam on."));
         var mapTexture = MapTexture(project, cats, game, mapFile, log);
         files.AddRange(materials.Select(kv => (kv.Key, kv.Value)));
         files.AddRange(brightened.Select(kv => (kv.Key, kv.Value)));

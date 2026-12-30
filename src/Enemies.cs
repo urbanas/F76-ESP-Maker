@@ -369,7 +369,7 @@ public static class Enemies
                 Id = "human:" + name.ToLowerInvariant(), Category = into.Name, Name = name, Models = files, ItemNames = new() { name },
                 BeamModels = body.Count > 0 ? body : new HashSet<string> { files[0] },
                 PartNames = files.ToDictionary(f => f, HumanPartName),
-                Detail = Tf("{0} models - {1}", files.Count, note),
+                Detail = Tf("{0} models - {1}", files.Count, Loc.Name(note)), // (here: a language's own dash hides the note from Loc.Name later)
             });
         }
 

@@ -177,6 +177,20 @@ static class Program
             Application.Run(form);
             return;
         }
+        if (args.Length == 2 && args[0] == "--untranslated")
+        {
+            // dev: every text still in English with the app in another language (ESPMAKER_LANG=zhhans): lists, details, windows
+            ApplicationConfiguration.Initialize();
+            MainForm.NoTour = true;
+            Loc.MissingUi = new();
+            var form = new MainForm { StartPosition = FormStartPosition.CenterScreen, Size = Ui.S(new Size(1500, 930)) };
+            var wait = new System.Windows.Forms.Timer { Interval = 300 };
+            wait.Tick += (_, _) => { if (!form.Ready) return; wait.Stop(); form.RunUntranslated(args[1]); Environment.Exit(0); };
+            form.Shown += (_, _) => wait.Start();
+            DevHide(form);
+            Application.Run(form);
+            return;
+        }
         if (args.Length == 2 && args[0] == "--explore")
         {
             // dev: the look panel's map card, the Map page's Show list and the map import, pictures and a log in a folder
@@ -296,6 +310,7 @@ static class Program
         }
         if (args.Length == 2 && args[0] == "--mapspots") { Environment.Exit(SelfTest.MapSpots(args[1])); return; }
         if (args.Length == 2 && args[0] == "--names"){ Environment.Exit(SelfTest.Names(args[1])); return; }
+        if (args.Length == 2 && args[0] == "--enemynames") { Environment.Exit(SelfTest.EnemyNames(args[1])); return; }
         if (args.Length == 3 && args[0] == "--indexdiff") { Environment.Exit(SelfTest.IndexDiff(args[1], args[2])); return; }
         if (args.Length is 2 or 3 && args[0] == "--rules-test") { Environment.Exit(SelfTest.RulesTest(args[1], args.Length == 3 ? args[2] : null)); return; }
         if (args.Length == 1 && args[0] == "--list"){ Environment.Exit(SelfTest.List()); return; }

@@ -197,6 +197,15 @@
     "bossEvents": [
       {"boss": "Scorchbeast Queen", "event": "Scorched Earth", "at": ""}
     ],
+    "inGameNames": {
+      "enemy:hostile animals:radturkey": "Thrasher (RadTurkey)",
+      "enemy:hostile animals:fev hound": "Mutant Hound (FEV Hound)",
+      "enemy:robots:zetan drone": "Alien Drone (Zetan Drone)",
+      "enemy:cryptids:zetan invader": "Alien Invader (Zetan Invader)",
+      "enemy:insects & bugs:radant": "Ant (Radant)",
+      "enemy:cryptids:megasloth": "Mega Sloth (Megasloth)",
+      "boss:overgrown tank": "Overgrown Elder (Overgrown Tank)"
+    },
     "speciesModels": [
       {
         "name": "Super Mutant",

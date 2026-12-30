@@ -1,6 +1,16 @@
 ESP Maker - changes
 ===================
 
+2.14.5
+New
+- Enemies are listed by the name you see in the game: Thrasher (was RadTurkey), Mutant Hound, Mega Sloth, Ant,
+  Alien Invader, Alien Drone and Overgrown Elder. The search finds them by the old name too.
+Fixed
+- Missing translations in all 12 languages (reported for Chinese): the "Preview on" list, the Mod manager's
+  columns, EN06's hit area settings and parts, plant and scrap details, many names, notes and messages. Many
+  part names in the lists are translated now; those made from the game's file names stay English.
+  The wording is not checked by native speakers: tell us if something reads wrong.
+
 2.14.4
 New
 - "Enhance glow through walls" now works for enemies too, with a switch of its own: File -> Settings ->

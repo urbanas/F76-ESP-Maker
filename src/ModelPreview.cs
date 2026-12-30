@@ -73,8 +73,8 @@ static class ModelPreview
     public static PreviewScene LoadAs(GameData game, Entry e, string model, Style st, bool beamHere, bool keepOtherMods)
     {
         var mini = Models3D.MiniSource(game, e, model);
-        if (e.HideAs(model, st) is not string bare) return Load(game, model, st, e.NoIcon, e.Harvestable, beamHere, keepOtherMods, e.Name, mini);
-        var s = Load(game, bare.Length > 0 ? bare : model, st, e.NoIcon, e.Harvestable, beamHere, keepOtherMods, e.Name, mini);
+        if (e.HideAs(model, st) is not string bare) return Load(game, model, st, e.NoIcon, e.Harvestable, beamHere, keepOtherMods, e.LabelName, mini);
+        var s = Load(game, bare.Length > 0 ? bare : model, st, e.NoIcon, e.Harvestable, beamHere, keepOtherMods, e.LabelName, mini);
         s.Bare = true;
         return s;
     }
@@ -156,7 +156,7 @@ static class ModelPreview
             using (var lb = Icons.DrawLabel(st.LabelText.Trim().Length > 0 ? st.LabelText.Trim() : Icons.LabelText(name))) { labelTex = Bitmaps.ToRgba(lb); labelRatio = lb.Width / (float)lb.Height; }
         var path = @"meshes\" + model;
         var winner = game.Find(path);
-        var src = (keepOtherMods ? winner : game.FindOriginal(path) ?? winner) ?? throw new FileNotFoundException("this model isn't in the game files");
+        var src = (keepOtherMods ? winner : game.FindOriginal(path) ?? winner) ?? throw new FileNotFoundException(Tr("this model isn't in the game files"));
         var data = src.Archive.ReadFile(src);
         var chosen = st.Has("icon") ? Icons.Get(st.Icon) : null;
         bool use3D = noIcon || st.Icon3D;
@@ -277,8 +277,8 @@ static class ModelPreview
         var item = scene.Parts.Where(p => p.Kind is PartKind.Solid or PartKind.Blend).ToList();
         if (item.Count == 0) item = scene.Parts.Where(p => p.Kind != PartKind.Beam && !p.Billboard).ToList();
         if (item.Count == 0 && src != (game.FindOriginal(path) ?? src))
-            throw new InvalidDataException($"{src.Archive.FileName} removes this model (empty in that mod) - nothing to show");
-        if (item.Count == 0) throw new InvalidDataException("this model has nothing that can be drawn");
+            throw new InvalidDataException(Tf("{0} removes this model (empty in that mod) - nothing to show", src.Archive.FileName));
+        if (item.Count == 0) throw new InvalidDataException(Tr("this model has nothing that can be drawn"));
         (scene.Min, scene.Max) = Bounds(item);
         (scene.AllMin, scene.AllMax) = Bounds(scene.Parts);
         WithPole(scene, st);
@@ -2105,7 +2105,7 @@ sealed class ModelView : UserControl
         tips.SetToolTip(lookSwitchText, Tr("On: the item with your look (glow, beam, icon). Off: the original game model, to compare (preview only - the mod doesn't change)"));
         tips.SetToolTip(lookOff, Tr("Show the original game model, to compare (preview only - the mod doesn't change)"));
         Controls.Add(previewRow);
-        parts.Columns.Add("Part", Ui.S(220));
+        parts.Columns.Add(Tr("Part"), Ui.S(220));
         var header = new Label { Dock = DockStyle.Top, Height = 20, Text = Tr("Parts - deselect to leave out") };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 32, WrapContents = false };
         Button B(string t, bool on) { var b = new Button { Text = t, AutoSize = true }; b.Click += (_, _) => SetAll(on); return b; }
@@ -3019,6 +3019,8 @@ sealed class ModelView : UserControl
         });
         var search = new TextBox { PlaceholderText = Tr("Search"), Width = 200, Margin = new Padding(3, 5, 3, 3) };
         var cat = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, Margin = new Padding(3, 5, 3, 3) };
+        cat.FormattingEnabled = true; // compared by the English name
+        cat.Format += (_, e) => e.Value = Loc.Name((string)e.ListItem!);
         cat.Items.Add("All categories");
         cat.Items.AddRange(all.Select(c => c.Category).Distinct().OrderBy(c => c).Cast<object>().ToArray());
         cat.SelectedIndex = 0;
@@ -3026,8 +3028,8 @@ sealed class ModelView : UserControl
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4) };
         top.Controls.AddRange(new Control[] { search, cat, oneEach });
         var list = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable };
-        list.Columns.Add("Item", Ui.S(300));
-        list.Columns.Add("Category", Ui.S(220));
+        list.Columns.Add(Tr("Item"), Ui.S(300));
+        list.Columns.Add(Tr("Category"), Ui.S(220));
         var dots = new ImageList { ImageSize = new Size(14, 14), ColorDepth = ColorDepth.Depth32Bit };
         list.SmallImageList = dots;
         static string Colour(Style s) => s.Glow ? s.GlowColor : s.Beam ? s.BeamColor : s.GlowColor;

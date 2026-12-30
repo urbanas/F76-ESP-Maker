@@ -100,11 +100,11 @@ sealed class ModManager : Form
                    Tr("Ctrl / Shift + click picks several; right-click for more."),
         };
         list.Columns.Add("#", Ui.S(54)); // the tick box and up to 3 digits
-        list.Columns.Add("Mod", Ui.S(290));
-        list.Columns.Add("Size", Ui.S(80), HorizontalAlignment.Right);
-        list.Columns.Add("Changed", Ui.S(100));
+        list.Columns.Add(Tr("Mod"), Ui.S(290));
+        list.Columns.Add(Tr("Size"), Ui.S(80), HorizontalAlignment.Right);
+        list.Columns.Add(Tr("Changed"), Ui.S(100));
         list.Columns.Add(Tr("Version"), Ui.S(120));
-        list.Columns.Add("Shares files with", Ui.S(380));
+        list.Columns.Add(Tr("Shares files with"), Ui.S(380));
         // rows drawn here: Windows paints a picked row's text in its own highlight colour, which hid the row's
         // meaning (orange = update on Nexus, grey = off, red = missing); a soft highlight keeps those colours
         list.OwnerDraw = true;
@@ -728,7 +728,7 @@ sealed class ModManager : Form
             Check(Cell("B.ba2", 0) == "1" && Cell("A.ba2", 0) == "2" && Cell("C.ba2", 0) == "" && Row("B.ba2").Checked && !Row("C.ba2").Checked, "numbers and ticks follow the ini");
             Check(Cell("Gone.ba2", 5).Contains("not found"), "a listed mod missing from Data says so");
             Check(Cell("Lost.ba2", 5).Contains(@"Data\Sub"), "a missing mod found in a subfolder says where");
-            Check(Cell("A.ba2", 5).Contains("wins over B.ba2 (1)") && Cell("B.ba2", 5).Contains("loses to A.ba2 (1)"), "shared files: the lower mod wins");
+            Check(Cell("A.ba2", 5).Contains(Tf("wins over {0}", "B.ba2 (1)")) && Cell("B.ba2", 5).Contains(Tf("loses to {0}", "A.ba2 (1)")), "shared files: the lower mod wins");
             Check(Cell("Mine.ba2", 1).Contains("(ESP Maker)"), "a mod ESP Maker built is marked");
             Check(IsMap(new[] { WorldSpots.MapTexture }) && IsMap(new[] { UniMap.TexturePath("X") }) && !IsMap(new[] { @"meshes\a.nif" }) && !M("A.ba2").Map,
                 "a map mod (Pip-Boy map texture) is marked, others not");
@@ -1522,8 +1522,8 @@ sealed class ModManager : Form
             else (mods.IndexOf(o) < me ? wins : loses).Add(t);
         }
         var parts = new List<string>();
-        if (loses.Count > 0) parts.Add("loses to " + string.Join(", ", loses));
-        if (wins.Count > 0) parts.Add("wins over " + string.Join(", ", wins));
+        if (loses.Count > 0) parts.Add(Tf("loses to {0}", string.Join(", ", loses)));
+        if (wins.Count > 0) parts.Add(Tf("wins over {0}", string.Join(", ", wins)));
         if (off.Count > 0) parts.Add((parts.Count > 0 ? Tr("also ") : "") + string.Join(", ", off) + (m.On ? Tr(" (off)") : ""));
         return string.Join("; ", parts);
     }
@@ -1531,7 +1531,7 @@ sealed class ModManager : Form
     void ShowNote()
     {
         var lines = new List<string>();
-        if (GameData.GameRunning) lines.Add("Fallout 76 is running: a saved list is used the next time the game starts.");
+        if (GameData.GameRunning) lines.Add(Tr("Fallout 76 is running: a saved list is used the next time the game starts."));
         if (vortexHere && mods.Any(m => m.Link)) lines.Add(Tr("Vortex manages some of these mods - when it deploys, it keeps only its own mods in the list. Use Hand to Vortex for the others."));
         if (nexusNote != null) lines.Add(nexusNote);
         else if (ModUpdates.LastChecked is DateTime at && ModUpdates.Linked(mods.Select(m => m.Name).Concat(xkeys)).Count > 0)

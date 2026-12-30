@@ -1090,7 +1090,7 @@ public sealed partial class MainForm : Form
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         if (GameData.GameFolderIn(dlg.SelectedPath) is not string picked)
         {
-            Box("That folder has no Fallout76.exe or Project76_GamePass.exe.", Text);
+            Box(Tr("That folder has no Fallout76.exe or Project76_GamePass.exe."), Text);
             return;
         }
         if (game != null && string.Equals(picked, game.GameFolder, StringComparison.OrdinalIgnoreCase)) return;
@@ -2904,8 +2904,8 @@ public sealed partial class MainForm : Form
                     found.Add((((Category)n.Tag).Name, Tr("Category · ") + Title(((Category)n.Tag).Section), n, null, null));
                 found.AddRange(actions.Where(a => Has(a.Item1)));
                 foreach (var n in catNodes)
-                    foreach (var en in ((Category)n.Tag).Entries.Where(x => Has(x.Name)))
-                        if (found.Count < 60) found.Add((en.Name, en.Category, n, en, null));
+                    foreach (var en in ((Category)n.Tag).Entries.Where(x => Has(x.Name) || x.InGame != null && (Has(x.InGame) || Has(x.Shown))))
+                        if (found.Count < 60) found.Add((en.InGame ?? en.Name, en.Category, n, en, null));
                 // names that start with what was typed first
                 found = found.OrderBy(f => f.Item != null).ThenBy(f => !f.Name.StartsWith(words[0], StringComparison.OrdinalIgnoreCase)).ToList();
             }
@@ -3765,6 +3765,8 @@ public sealed partial class MainForm : Form
         foreach (TreeNode sec in roots.ToList())
             foreach (TreeNode n in CatNodes(sec))
                 if (n.Tag is Category c && c.Name == category) SelectNode(n);
+        // "find:text": typed into the list's search
+        if (open?.StartsWith("find:") == true) { search.Text = open[5..]; return; }
         // "jump:text": the Ctrl+K pop-up with that typed
         if (open?.StartsWith("jump:") == true) { QuickJump(open[5..]); return; }
         // "popup": the first item's look in the pop-up (--mainshot saves it next to the picture)
@@ -4032,6 +4034,8 @@ public sealed partial class MainForm : Form
         var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4, 0, 0, 0) };
         var view = new ModelView { Dock = DockStyle.Fill, ShowParts = false, Settings = side };
         var pick = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
+        pick.FormattingEnabled = true; // (Entry.ToString is the English key)
+        pick.Format += (_, e) => { if (e.ListItem is Entry x) e.Value = x.Shown; };
         foreach (var e in entries) pick.Items.Add(e);
         right.Controls.Add(view);
         right.Controls.Add(pick);
@@ -5058,8 +5062,7 @@ public sealed partial class MainForm : Form
         catch (UnauthorizedAccessException ex) when (game.Microsoft)
         {
             Log(Tr("Install failed: ") + ex.Message);
-            Box("Windows didn't allow writing to the game's Data folder.\n\nIn the Xbox app open Fallout 76, click \"...\" next to Play " +
-                                  "and turn on \"Enable mods\" (if it's not there, the game may need to be reinstalled to a normal folder such as C:\\XboxGames), then try again.", Text);
+            Box(Tr("Windows didn't allow writing to the game's Data folder.\n\nIn the Xbox app open Fallout 76, click \"...\" next to Play and turn on \"Enable mods\" (if it's not there, the game may need to be reinstalled to a normal folder such as C:\\XboxGames), then try again."), Text);
         }
         catch (Exception ex) { Log(Tr("Install failed: ") + ex.Message); Box(Tr("Install failed: ") + ex.Message, Text); }
     }
@@ -5176,6 +5179,103 @@ public sealed partial class MainForm : Form
 
     /// <summary>Dev (--uitest): drives the window like a user would - category, items, parts, own looks, ticks, copy /
     /// paste, search - on a fresh setup and checks what gets stored. Writes the results to <paramref name="logPath"/>.</summary>
+    /// <summary>--untranslated: with the app in another language, every text still in English: the lists (names, details, parts,
+    /// descriptions), then what each window shows, then the Tr texts without a translation. Reads and opens only, saves nothing.
+    /// Names the game itself leaves in English show up too (marked "game: same").</summary>
+#if DEVTOOLS
+    internal void RunUntranslated(string logPath)
+    {
+        var latin = new System.Text.RegularExpressions.Regex("[A-Za-z]{3}");
+        bool Left(string s) => Loc.Cjk ? latin.IsMatch(s) : false;
+        var o = new List<string> { $"window {Loc.UiLang}, names {Loc.Lang}" };
+        void Part(string title, IEnumerable<(string Where, string English, string Shown)> texts)
+        {
+            var bad = texts.Where(t => t.English.Length > 0 && (Left(t.Shown) || t.Shown == t.English && latin.IsMatch(t.English))).GroupBy(t => t.English).ToList();
+            o.Add($"== {title}: {bad.Count} with English left");
+            foreach (var g in bad) o.Add($"  [{g.First().Where}{(g.Count() > 1 ? $" +{g.Count() - 1}" : "")}] {g.Key.Replace("\n", "\\n")}  =>  {(g.First().Shown == g.Key ? (Loc.GameName(g.Key) != null ? "(game: same)" : "(same)") : g.First().Shown.Replace("\n", "\\n"))}");
+        }
+        var real = cats.Where(c => c.Section != Catalog.AllSection).ToList();
+        var entries = real.SelectMany(c => c.Entries.Select(e => (Cat: c, E: e))).ToList();
+        Part("sections and groups", real.SelectMany(c => new[] { ("section", c.Section, Title(c.Section)), ("group", c.Group ?? "", Loc.Name(c.Group ?? "")) }));
+        Part("category names", cats.Select(c => ("category", c.Name, c.Shown)));
+        Part("category descriptions", cats.Select(c => (c.Name, c.Description, Tr(c.Description))));
+        Part("item names", entries.Select(x => (x.Cat.Name, x.E.InGame ?? x.E.Name, x.E.Shown)));
+        Part("item details", entries.Select(x => (x.Cat.Name, x.E.Detail, Loc.Name(x.E.Detail))));
+        Part("part names", entries.SelectMany(x => (x.E.PartNames ?? new()).Values.Select(n => (x.Cat.Name, n, Loc.Name(n)))));
+
+        // the pieces the names, details and parts are made of that nothing translates, the most used first
+        var pieces = new Dictionary<string, (int N, string Where)>();
+        foreach (var (kind, text) in entries.SelectMany(x => new[] { ("name " + x.Cat.Name, x.E.InGame ?? x.E.Name), ("detail " + x.Cat.Name, x.E.Detail) }.Concat((x.E.PartNames ?? new()).Values.Select(n => ("part " + x.Cat.Name, n)))))
+        {
+            Loc.Missing = new();
+            Loc.Name(text);
+            foreach (var m in Loc.Missing.Where(m => latin.IsMatch(m))) pieces[m] = pieces.TryGetValue(m, out var was) ? (was.N + 1, was.Where) : (1, kind);
+        }
+        Loc.Missing = null;
+        o.Add($"== pieces: {pieces.Count}");
+        foreach (var (k, v) in pieces.OrderByDescending(p => p.Value.N).ThenBy(p => p.Key)) o.Add($"  {v.N}\t{v.Where}\t{k}");
+
+        var seen = new HashSet<string>();
+        void Say(string where, string text) { if (Left(text) && seen.Add(text)) o.Add($"  [{where}] {text.Replace("\r", "").Replace("\n", "\\n")}"); }
+        void Items(string where, ToolStripItemCollection items)
+        {
+            foreach (ToolStripItem i in items)
+            {
+                Say(where + " menu", i.Text ?? ""); Say(where + " menu tip", i.ToolTipText ?? "");
+                if (i is ToolStripDropDownItem d) Items(where, d.DropDownItems);
+            }
+        }
+        void Look(string where, Control c)
+        {
+            if (c is not (TextBox or ListView or TreeView)) Say(where, c.Text);
+            if (c is TextBox t) Say(where + " hint", t.PlaceholderText);
+            Say(where + " name", c.AccessibleName ?? "");
+            if (c is ListView l) foreach (ColumnHeader h in l.Columns) Say(where + " column", h.Text);
+            if (c is ComboBox b) foreach (var i in b.Items) Say(where + " choice", b.GetItemText(i) ?? "");
+            if (c is ToolStrip s) Items(where, s.Items);
+            if (c.ContextMenuStrip is { } m) Items(where + " right-click", m.Items);
+            foreach (Control k in c.Controls) Look(where, k);
+        }
+        void Settle(int ms) { var w = System.Diagnostics.Stopwatch.StartNew(); while (w.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(15); } }
+        // a window may be modal: looked at and closed from a timer
+        void Window(string name, Action open)
+        {
+            o.Add($"-- {name}");
+            using var t = new System.Windows.Forms.Timer { Interval = 1200 };
+            int forms = 0;
+            t.Tick += (_, _) =>
+            {
+                foreach (var f in Application.OpenForms.Cast<Form>().Where(f => f != this && f.Visible).Reverse().ToList()) { forms++; Look(name, f); f.Close(); }
+            };
+            t.Start();
+            try { open(); Settle(1500); } catch (Exception ex) { o.Add("  ERROR " + ex.Message); }
+            t.Stop();
+            Look("main: " + name, this);
+            o.Add($"  ({forms} windows looked at)");
+        }
+        o.Add("== windows");
+        Vortex.TestManages = false;
+        if (settings.LookDocked && !dockPanel.Visible) OpenDock(true);
+        void Pick(string id)
+        {
+            var e = cats.SelectMany(c => c.Entries).First(x => x.Id == id);
+            foreach (TreeNode sec in roots.ToList()) foreach (TreeNode n in CatNodes(sec)) if (n.Tag is Category c && c.Name == e.Category) SelectNode(n);
+            list.SelectedItems.Clear();
+            foreach (ListViewItem li in list.Items) if (li.Tag == e) li.Selected = true;
+            ShowInspector();
+        }
+        Window("a category", () => DevShow("Bosses", null));
+        Window("an enemy (hit area)", () => Pick("boss:guardian (en06)"));
+        Window("a plant", () => Pick(cats.First(c => c.Name == Catalog.PlantsAll).Entries[0].Id));
+        foreach (var w in new[] { "map", "settings", "raids", "mods", "save", "savemap", "xrayintro" }) Window(w, () => DevShow(w, null));
+        Window("quick jump", () => DevShow("Bosses", "jump:"));
+        Window("tour", () => { using var tour = new Tutorial(Font) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false }; tour.Show(); Settle(1400); });
+        o.Add($"== Tr texts without a translation met while running: {Loc.MissingUi?.Count}");
+        foreach (var k in (Loc.MissingUi?.Keys ?? new List<string>()).Where(k => latin.IsMatch(k)).Order()) o.Add("  " + k.Replace("\n", "\\n"));
+        File.WriteAllLines(logPath, o);
+    }
+#endif
+
     /// <summary>Dev (--uicheck): the main window with a category, then with an item (look editor), a search, then the mod
     /// manager and the tour - each through UiCheck. Changes nothing (no picks, no save). Last line "ALL PASSED" or the count.</summary>
 #if DEVTOOLS
@@ -5836,6 +5936,14 @@ public sealed partial class MainForm : Form
             log.Add("search and views");
             search.Text = "deathclaw"; FillList();
             Check(list.Items.Count > 0 && list.Columns[1].Width > 0, $"search: {list.Items.Count} rows, category column shown");
+            // enemies the game calls otherwise than their race: found by both names, in the app's language too, still under the old id
+            foreach (var (id, name) in Rules.Current.Enemies.InGameNames)
+            {
+                var enemy = cats.SelectMany(x => x.Entries).FirstOrDefault(x => x.Id == id);
+                var texts = enemy == null ? Array.Empty<string>() : new[] { name.Split(" (")[0], enemy.Name, Loc.Name(name.Split(" (")[0]), enemy.Shown };
+                var missed = texts.Where(x => { search.Text = x; FillList(); return !list.Items.Cast<ListViewItem>().Any(li => li.Tag == enemy && li.Text.EndsWith(enemy!.Shown)); }).ToList();
+                Check(enemy != null && missed.Count == 0, $"search: {id} shown as {enemy?.Shown}, found by {string.Join(" / ", texts.Distinct())}" + (missed.Count > 0 ? "; NOT by " + string.Join(" / ", missed) : ""));
+            }
             search.Text = "workbench"; FillList();
             Check(list.Items.Count > 1 && list.Items[0].Tag is Category { Name: Catalog.Workbenches } && list.Items[1].Tag is Entry, "search: matching category first, then items");
             search.Text = "pumpkin pie stand"; FillList();

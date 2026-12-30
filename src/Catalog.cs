@@ -261,6 +261,13 @@ public sealed class Entry
     public string Id = "";
     public string Category = "";
     public string Name = "";
+    /// <summary>What the game calls it when that differs ("Thrasher (RadTurkey)": the enemy lists are named after the game's races).
+    /// Shown and searched in place of Name; Name and Id stay as they are (saved ticks, colours, map spots; rules inGameNames).</summary>
+    public string? InGame;
+    /// <summary>For the text label in the game: the game's name without the bracket.</summary>
+    public string LabelName => InGame?.Split(" (")[0] is string s && Loc.Has(s) ? s : Name;
+    /// <summary>The name to show: another language may have no word for the game's name, or one word for both.</summary>
+    string Title => InGame == null || Loc.Name(LabelName) == Loc.Name(Name) ? Loc.Name(Name) : Loc.Name(InGame);
     /// <summary>Extra info shown next to the name (what it's for, how many items share the model).</summary>
     public string Detail = "";
     public List<string> Models = new();
@@ -335,12 +342,12 @@ public sealed class Entry
 
     /// <summary>The name in the app's language (Name stays the English key). Cached: the language is fixed for a session
     /// (a change restarts the app); the cache is dropped if the language or the name changes (dev tests switch it).</summary>
-    public string Shown => shownLang == Loc.Lang && shownFor == Name ? shown! : Cache();
+    public string Shown => shownLang == Loc.Lang && shownFor == (InGame ?? Name) ? shown! : Cache();
     string? shown, shownFor, shownLang;
     List<string>? search;
     string Cache()
     {
-        (shown, shownFor, shownLang, search) = (Loc.Name(Name) + (Which.Length > 0 ? " " + Tr(Which) : ""), Name, Loc.Lang, null);
+        (shown, shownFor, shownLang, search) = (Title + (Which.Length > 0 ? " " + Tr(Which) : ""), InGame ?? Name, Loc.Lang, null);
         return shown;
     }
     /// <summary>"(loose)" / "(plant)" after the shown name when a plant and its loose ingredient have the same name
@@ -361,10 +368,11 @@ public sealed class Entry
     {
         get
         {
+            if (Loc.English && InGame != null) return ItemNames.Prepend(Name).Append(InGame).Concat(Gives ?? new());
             if (Loc.English) return Gives == null ? ItemNames.Prepend(Name) : ItemNames.Prepend(Name).Concat(Gives);
             var s = Shown; // refreshes the cache (and drops a stale list) when the language changed
             var gives = Gives ?? new();
-            return search ??= ItemNames.Prepend(Name).Concat(ItemNames.Select(Loc.Name)).Concat(gives).Concat(gives.Select(Loc.Name)).Append(s).Distinct().ToList();
+            return search ??= ItemNames.Prepend(Name).Prepend(InGame ?? Name).Concat(ItemNames.Select(Loc.Name)).Concat(gives).Concat(gives.Select(Loc.Name)).Append(s).Distinct().ToList();
         }
     }
 

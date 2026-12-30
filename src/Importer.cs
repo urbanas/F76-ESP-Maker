@@ -44,8 +44,8 @@ public static class Importer
         if (map.Entries.FirstOrDefault(e => e.Name == MapSetupPath) is not Ba2Entry e) return null;
         var pixels = map.ReadTopMip(e);
         int length = BitConverter.ToInt32(pixels, 0);
-        if (length <= 0 || length > pixels.Length - 4) throw new InvalidDataException("its saved setup is damaged.");
-        return JsonSerializer.Deserialize<Project>(pixels.AsSpan(4, length), Json.Options) ?? throw new InvalidDataException("its saved setup is empty.");
+        if (length <= 0 || length > pixels.Length - 4) throw new InvalidDataException(Tr("its saved setup is damaged."));
+        return JsonSerializer.Deserialize<Project>(pixels.AsSpan(4, length), Json.Options) ?? throw new InvalidDataException(Tr("its saved setup is empty."));
     }
 
     public static ImportResult Read(string path, List<Category> cats)
@@ -60,18 +60,18 @@ public static class Importer
                 fromMap.MapName = Builder.MapStem(path);
                 return new ImportResult(fromMap, path, Exact, 0, new());
             }
-            if (!File.Exists(mod)) throw new InvalidDataException("this Pip-Boy map was built by an older ESP Maker and holds no setup - pick the mod's main .ba2.");
+            if (!File.Exists(mod)) throw new InvalidDataException(Tr("this Pip-Boy map was built by an older ESP Maker and holds no setup - pick the mod's main .ba2."));
             path = mod;
         }
         var file = MainArchive(path);
         if (Path.GetFileName(file).StartsWith("SeventySix - ", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("that is one of the game's own archives.");
+            throw new InvalidDataException(Tr("that is one of the game's own archives."));
         var main = Ba2Archive.Open(file);
-        if (main.Type != "GNRL") throw new InvalidDataException("it only holds textures - pick the mod's main .ba2.");
+        if (main.Type != "GNRL") throw new InvalidDataException(Tr("it only holds textures - pick the mod's main .ba2."));
         string stem = Path.GetFileNameWithoutExtension(file);
         if (main.Entries.FirstOrDefault(e => e.Name == SetupPath) is Ba2Entry saved)
         {
-            var kept = JsonSerializer.Deserialize<Project>(main.ReadFile(saved), Json.Options) ?? throw new InvalidDataException("its saved setup is empty.");
+            var kept = JsonSerializer.Deserialize<Project>(main.ReadFile(saved), Json.Options) ?? throw new InvalidDataException(Tr("its saved setup is empty."));
             kept.ModName = stem;
             return new ImportResult(kept, file, Exact, main.Entries.Count(IsModel), new());
         }
@@ -79,7 +79,7 @@ public static class Importer
         var archives = own ? new List<Ba2Archive> { main } : Siblings(file, main);
         var entries = archives.SelectMany(a => a.Entries).GroupBy(e => e.Name).Select(g => g.First()).ToList();
         var models = entries.Where(IsModel).ToDictionary(e => e.Name[@"meshes\".Length..]);
-        if (models.Count == 0) throw new InvalidDataException("it changes no models, so there is nothing to select.");
+        if (models.Count == 0) throw new InvalidDataException(Tr("it changes no models, so there is nothing to select."));
         var mats = entries.Where(e => e.Name.EndsWith(".bgem")).ToDictionary(e => e.Name);
 
         var p = Project.Fresh();

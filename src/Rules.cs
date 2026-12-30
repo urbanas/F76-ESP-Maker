@@ -372,6 +372,18 @@ public sealed class Rules
         }
     }
 
+    /// <summary>Enemies the game calls otherwise than their race: the name shown and searched.</summary>
+    public void NameInGame(List<Category> cats)
+    {
+        foreach (var c in cats)
+        {
+            foreach (var e in c.Entries)
+                if (Enemies.InGameNames.GetValueOrDefault(e.Id)?.Trim() is { Length: > 0 } name) e.InGame = name;
+            if (c.Entries.Any(e => e.InGame != null)) // the list goes by the name it shows
+                c.Entries.Sort((a, b) => string.Compare(a.InGame ?? a.Name, b.InGame ?? b.Name, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>Rename: part names (after the automatic names, so a rule wins).</summary>
     public void RenameParts(List<Category> cats)
     {
@@ -421,6 +433,9 @@ public sealed class EnemyRules
     /// <summary>Event bosses the game data does not place (WorldSpots finds the rest from the event quests): the boss,
     /// the event, and the map marker it is at (its name as on the Pip-Boy map). Older apps skip this.</summary>
     public List<BossEvent> BossEvents { get; set; } = new();
+    /// <summary>Entry id -> the name to show, where the game's characters are called otherwise than their race (RadTurkey =
+    /// Thrasher). --enemynames lists the candidates. Older apps skip this.</summary>
+    public Dictionary<string, string> InGameNames { get; set; } = new();
     /// <summary>The auras the game hangs on marked enemies (legendaries, bounty targets).</summary>
     public List<NamedModels> MarkedModels { get; set; } = new();
     /// <summary>Human enemies: model folders, the parts that carry the beam (pattern, empty = all but NoBeam ones), a note,

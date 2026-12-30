@@ -289,6 +289,8 @@ sealed class LookPanel : UserControl
         reset.Click += (_, _) => ResetClicked?.Invoke();
         resetTips.SetToolTip(reset, Tr("Back to the default look: an item goes back to its category's look, a category to ESP Maker's starting look. Ctrl+Z undoes it."));
         tick.Click += (_, _) => TickSwitched?.Invoke(tick.CheckState != CheckState.Checked);
+        pick.FormattingEnabled = true; // the name as the list shows it (Entry.ToString is the English key)
+        pick.Format += (_, e) => { if (e.ListItem is Entry x) e.Value = x.Shown; };
         pick.SelectedIndexChanged += (_, _) => { if (!loading && pick.SelectedItem is Entry e) PreviewPicked?.Invoke(e); };
     }
 
