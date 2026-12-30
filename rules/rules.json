@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "version": 43,
+  "version": 44,
   "minApp": "2.5",
-  "latestApp": "2.14.4",
-  "updated": "2026-12-27",
+  "latestApp": "2.14.5",
+  "updated": "2026-12-30",
   "changes": [
+    { "version": 44, "text": [ "ESP Maker 2.14.5 is out: missing translations filled in for all 12 languages, and enemies are listed by their in-game names - e.g. Thrasher (was RadTurkey) - and found by both names" ] },
     { "version": 43, "text": [ "ESP Maker 2.14.4 is out: the bar on the left no longer hides Enemies and Other on small screens, and Enhance glow through walls works for enemies too (own switch in Settings > Building)", "EVENTS > The Pitt expeditions: added the Union Dues poison gas tanks, chemical contaminants, sealing agents and Union dead drops" ] },
     { "version": 42, "text": [ "ESP Maker 2.14.3 is out: names missing from the lists (RadHog, Kaleidopore) with some translation mods are fixed, the Stalkers raid helper no longer paints every mole miner red, and the ring around fuel canisters is much fainter" ] },
     { "version": 41, "text": [ "ESP Maker 2.14.2 is out: Enhance glow through walls is now a setting (Settings > Building) - on by default, turn it off if your FPS drops" ] },
