@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": 44,
+  "version": 45,
   "minApp": "2.5",
   "latestApp": "2.14.6",
-  "updated": "2026-12-30",
+  "updated": "2027-01-01",
   "changes": [
-    { "version": 0, "text": [ "ESP Maker 2.14.6 is out: a map for the \"Pipe is life\" pipe, and turned-off mods with an update shown in violet in the mod manager", "New: EVENTS > Collectibles - Abraxodyne Intel (briefcases and caches, Burning Springs) and the Pint-Sized Slasher Masks; Brain in a Jar moved there" ] },
+    { "version": 45, "text": [ "ESP Maker 2.14.6 is out: a map for the \"Pipe is life\" pipe, and turned-off mods with an update shown in violet in the mod manager", "New: EVENTS > Collectibles - Abraxodyne Intel (briefcases and caches, Burning Springs) and the Pint-Sized Slasher Masks; Brain in a Jar moved there" ] },
     { "version": 44, "text": [ "ESP Maker 2.14.5 is out: missing translations filled in for all 12 languages, and enemies are listed by their in-game names - e.g. Thrasher (was RadTurkey) - and found by both names" ] },
     { "version": 43, "text": [ "ESP Maker 2.14.4 is out: the bar on the left no longer hides Enemies and Other on small screens, and Enhance glow through walls works for enemies too (own switch in Settings > Building)", "EVENTS > The Pitt expeditions: added the Union Dues poison gas tanks, chemical contaminants, sealing agents and Union dead drops" ] },
     { "version": 42, "text": [ "ESP Maker 2.14.3 is out: names missing from the lists (RadHog, Kaleidopore) with some translation mods are fixed, the Stalkers raid helper no longer paints every mole miner red, and the ring around fuel canisters is much fainter" ] },
