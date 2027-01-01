@@ -87,6 +87,8 @@ static class Ui
     public static Color Sel => P(222, 231, 225, 52, 64, 57);
     public static Color Hover => P(234, 237, 233, 44, 50, 46);
     public static Color Accent => P(196, 106, 0, 224, 160, 74);
+    /// <summary>An update on Nexus for a mod that is turned off: counted in the badge like the others (Accent), told apart from them.</summary>
+    public static Color AccentOff => P(122, 78, 178, 184, 150, 232);
     public static Color AccentSoft => P(252, 222, 176, 58, 46, 29);
     /// <summary>A picked segment / chip: solid orange with white text in light mode (a soft fill looked pale), soft in dark.</summary>
     public static Color LitBack => Dark ? AccentSoft : Accent;

@@ -84,6 +84,13 @@ public sealed class WorldSpots
     static string CachePath => AppPaths.File("world-spots.bin");
     static WorldSpots? loaded;
 
+    /// <summary>The points the item rules name for things only random encounters bring (<see cref="PickRule.SpawnAt"/>): triggers,
+    /// not in the item index.</summary>
+    static HashSet<uint> RulePoints() => Rules.Current.Events.All.SelectMany(e => e.Picks).SelectMany(p => p.SpawnIds).ToHashSet();
+
+    /// <summary>What the cache was made from besides the game file: the names, and the rules' points (new rules can name more).</summary>
+    static string Stamp(GameData game) => Loc.NamesStamp(game) + "|at:" + string.Join(",", RulePoints().Order().Select(i => i.ToString("X8")));
+
     /// <summary>Map position (0..1 across the Pip-Boy map texture) of a world position.</summary>
     public static (float U, float V) ToMap(float x, float y) => ((x - MapX0) / (MapX1 - MapX0), (MapY1 - y) / (MapY1 - MapY0));
 
@@ -97,12 +104,12 @@ public sealed class WorldSpots
         if (File.Exists(CachePath))
             try
             {
-                var cached = Read(CachePath, esm, Loc.NamesStamp(game));
+                var cached = Read(CachePath, esm, Stamp(game));
                 if (cached != null) return loaded = cached;
             }
             catch { }
         var built = Build(game, idx, esm, status);
-        try { built.Write(CachePath, esm, Loc.NamesStamp(game)); } catch { }
+        try { built.Write(CachePath, esm, Stamp(game)); } catch { }
         return loaded = built;
     }
 
@@ -110,6 +117,7 @@ public sealed class WorldSpots
     {
         status(Tr("Reading where things are in the world (first time after a game update, ~15 s)..."));
         var names = Loc.ReadStrings(game, "en");
+        var points = RulePoints();
         var refs = new List<(uint Base, uint World, uint CellId, float X, float Y)>();
         var doors = new Dictionary<uint, (uint World, uint CellId, float X, float Y, uint Tel)>();
         var cells = new Dictionary<uint, string>(); // interior cells: name
@@ -232,7 +240,7 @@ public sealed class WorldSpots
                     ws.Markers.Add(new(x, y, System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(markName[8..].Replace('_', ' ').ToLowerInvariant()), true));
                 else if (!markName.StartsWith('$')) ws.Markers.Add(new(x, y, markName, false));
             }
-            if (baseId != 0 && idx.ById.ContainsKey(baseId)) refs.Add((baseId, world, cell, x, y));
+            if (baseId != 0 && (idx.ById.ContainsKey(baseId) || points.Contains(baseId))) refs.Add((baseId, world, cell, x, y));
         }
 
         // interiors: the Appalachia door that leads into each (following doors room to room)
@@ -459,6 +467,9 @@ public sealed class WorldSpots
         var pins = new HashSet<Spot>();
         var fids = e.Models.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).ToHashSet();
         same ??= fids;
+        // a random encounter brings it (the "Pipe is life" pipe): its possible places, always as random spawns
+        foreach (var id in e.SpawnAt ?? new())
+            if (ByBase.TryGetValue(id, out var places)) pins.UnionWith(places.Select(s => s with { Maybe = true }));
         foreach (var fid in fids)
         {
             if (ByBase.TryGetValue(fid, out var own)) pins.UnionWith(own);

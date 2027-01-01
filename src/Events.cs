@@ -59,9 +59,10 @@ public static class EventCatalog
         foreach (var ev in Rules.Current.Events.All)
         {
             var (name, prefixes, ownModels, color, description, picks) = (ev.Name, ev.Prefixes, ev.OwnModels, ev.Color, ev.Description, ev.Picks);
+            var shown = ev.Title?.Trim() is { Length: > 0 } title ? title : name; // (ids go by the name)
             var c = new Category
             {
-                Name = name, Description = description, Section = "EVENTS", Group = ev.Group,
+                Name = shown, Description = description, Section = "EVENTS", Group = ev.Group,
                 DefaultStyle = new Style { GlowColor = color, BeamColor = color, BeamLength = 1400 },
             };
             var taken = new HashSet<string>();
@@ -74,7 +75,7 @@ public static class EventCatalog
                     taken.UnionWith(ms);
                     c.Entries.Add(new Entry
                     {
-                        Id = $"event:{name.ToLowerInvariant()}:{pick.ToLowerInvariant()}", Category = name, Name = pick, Models = ms,
+                        Id = $"event:{name.ToLowerInvariant()}:{pick.ToLowerInvariant()}", Category = shown, Name = pick, Models = ms,
                         ItemNames = ms.SelectMany(m => byModel.GetValueOrDefault(m) ?? new()).Select(r => r.Name.Trim()).Where(n => n.Length > 0).Distinct().Append(pick).ToList(),
                         Detail = detail.Length > 0 ? detail : ms.Count == 1 ? Tr("1 model") : Tf("{0} models", ms.Count),
                         // creatures and worn outfits are animated (skinned): only the 3D icon survives on them. Without
@@ -94,7 +95,9 @@ public static class EventCatalog
                     Add(SpookyBodies, everything.Where(m => !isHead.Contains(m)).ToList(), "outfits · players wearing them glow too");
                     continue;
                 }
+                int before = c.Entries.Count;
                 Add(p.Name, models, p.Detail);
+                if (c.Entries.Count > before && p.SpawnIds.ToList() is { Count: > 0 } at) c.Entries[^1].SpawnAt = at;
             }
             // the event's own records: plans and notes share a few paper models with everything else - left out
             var rx = Rules.Rx(prefixes);
@@ -108,7 +111,7 @@ public static class EventCatalog
                 taken.UnionWith(models);
                 c.Entries.Add(new Entry
                 {
-                    Id = $"event:{name.ToLowerInvariant()}:{g.Key.ToLowerInvariant()}", Category = name, Name = g.Key, Models = models,
+                    Id = $"event:{name.ToLowerInvariant()}:{g.Key.ToLowerInvariant()}", Category = shown, Name = g.Key, Models = models,
                     ItemNames = new() { g.Key }, Harvestable = g.Any(r => r.Type == "FLOR"),
                     Detail = models.Count == 1 ? Tr("1 model") : Tf("{0} models", models.Count),
                 });

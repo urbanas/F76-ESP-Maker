@@ -2,9 +2,10 @@
   "schema": 1,
   "version": 44,
   "minApp": "2.5",
-  "latestApp": "2.14.5",
+  "latestApp": "2.14.6",
   "updated": "2026-12-30",
   "changes": [
+    { "version": 0, "text": [ "ESP Maker 2.14.6 is out: a map for the \"Pipe is life\" pipe, and turned-off mods with an update shown in violet in the mod manager", "New: EVENTS > Collectibles - Abraxodyne Intel (briefcases and caches, Burning Springs) and the Pint-Sized Slasher Masks; Brain in a Jar moved there" ] },
     { "version": 44, "text": [ "ESP Maker 2.14.5 is out: missing translations filled in for all 12 languages, and enemies are listed by their in-game names - e.g. Thrasher (was RadTurkey) - and found by both names" ] },
     { "version": 43, "text": [ "ESP Maker 2.14.4 is out: the bar on the left no longer hides Enemies and Other on small screens, and Enhance glow through walls works for enemies too (own switch in Settings > Building)", "EVENTS > The Pitt expeditions: added the Union Dues poison gas tanks, chemical contaminants, sealing agents and Union dead drops" ] },
     { "version": 42, "text": [ "ESP Maker 2.14.3 is out: names missing from the lists (RadHog, Kaleidopore) with some translation mods are fixed, the Stalkers raid helper no longer paints every mole miner red, and the ring around fuel canisters is much fainter" ] },
@@ -477,8 +478,9 @@
       { "name": "Seasonal", "icon": "sparkle" },
       { "name": "Public events", "icon": "flag" },
       { "name": "Raids & expeditions", "icon": "shield" },
-      { "name": "Community", "icon": "flag" },
-      { "name": "Daily quests", "icon": "flag" }
+      { "name": "Daily quests", "icon": "flag" },
+      { "name": "Collectibles", "icon": "flag" },
+      { "name": "Community", "icon": "flag" }
     ],
     "all": [
       {
@@ -778,18 +780,20 @@
       },
       {
         "name": "Community",
+        "title": "Pipe is life",
         "group": "Community",
         "prefixes": "(?!)",
         "ownModels": "(?!)",
         "color": "#C080FF",
-        "description": "Things the Fallout 76 community made famous, such as the pipe from the \"Pipe is life\" meme.",
+        "description": "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.",
         "picks": [
           {
             "name": "Pipe (\"Pipe is life\")",
             "models": [
               "scol\\seventysix.esm\\cm00564510.nif"
             ],
-            "detail": "props built into the same piece of scenery may light up too"
+            "detail": "props built into the same piece of scenery may light up too",
+            "spawnAt": [ "0002E505" ]
           }
         ]
       },
@@ -1408,8 +1412,43 @@
         ]
       },
       {
+        "name": "Abraxodyne Intel",
+        "group": "Collectibles",
+        "prefixes": "(?!)",
+        "ownModels": "(?!)",
+        "color": "#FFD23C",
+        "description": "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.",
+        "picks": [
+          {
+            "name": "Abraxodyne Intel",
+            "models": [ "props\\burn_abraxobriefcase\\burn_abraxobriefcase.nif" ],
+            "detail": "briefcases"
+          },
+          {
+            "name": "Abraxodyne Cache",
+            "models": [ "setdressing\\burn_assets\\burn_abraxo_camp_reward\\burn_abraxo_quest_cache.nif" ],
+            "detail": ""
+          }
+        ]
+      },
+      {
+        "name": "Pint-Sized Slasher Mask",
+        "group": "Collectibles",
+        "prefixes": "(?!)",
+        "ownModels": "(?!)",
+        "color": "#FF7A00",
+        "description": "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.",
+        "picks": [
+          {
+            "name": "Pint-Sized Slasher Mask",
+            "models": [ "atx\\clothes\\pintsizedslasher\\pintsizedslasher_mask_go.nif" ],
+            "detail": ""
+          }
+        ]
+      },
+      {
         "name": "Brain in a Jar",
-        "group": "Community",
+        "group": "Collectibles",
         "prefixes": "^RTSV_SQ01_BrainInJar",
         "ownModels": "braininjar",
         "color": "#FF80C0",
@@ -1749,6 +1788,11 @@
   ],
   "translations": {
     "de": {
+      "Collectibles": "Sammelobjekte",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "Das Rohr aus dem Community-Meme „Pipe is life“. Es kommt mit einer Zufallsbegegnung.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: die Abraxodyne-Aktenkoffer mit Geheimdaten zum Sammeln und die Abraxodyne-Verstecke.",
+      "briefcases": "Aktenkoffer",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Die Westentaschenschlitzer-Masken zum Finden. Derselbe Eintrag wie unter „The Slasher (Halloween)“ – wählst du ihn hier aus, ist er auch dort ausgewählt.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): die sechs Sicherungskästen zum Reparieren, die kaputten Koppelzäune und der Generator, der laufen muss.",
       "Circuit breakers": "Sicherungskästen",
@@ -1768,6 +1812,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Pflanzen außerhalb von Atombomben-Einschlagzonen, deren Ernte ebenfalls rohen Flux geben kann, der an einer Chemiestation zu stabilem Flux wird (Flash Fern, Afterwind Vine, Lightning Flux aus den Stürmen im Skyline Valley...). Dieselben Einträge wie in Plants (all) - wählst du einen hier, ist er dort auch gewählt."
     },
     "es": {
+      "Collectibles": "Coleccionables",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "La tubería del meme de la comunidad «Pipe is life». Aparece en un encuentro aleatorio.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: los maletines con información de Abraxodyne para recoger y los alijos de Abraxodyne.",
+      "briefcases": "maletines",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Las máscaras del Destripador canijo que hay que encontrar. La misma entrada que en The Slasher (Halloween): al seleccionarla aquí, también se selecciona allí.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): los seis cuadros eléctricos que hay que reparar, las vallas rotas del corral y el generador que debe seguir funcionando.",
       "Circuit breakers": "Cuadros eléctricos",
@@ -1787,6 +1836,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una mesa de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allí."
     },
     "esmx": {
+      "Collectibles": "Coleccionables",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "La tubería del meme de la comunidad «Pipe is life». Aparece en un encuentro aleatorio.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: los maletines con información de Abraxodyne para recoger y los alijos de Abraxodyne.",
+      "briefcases": "maletines",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Las máscaras del Destripador canijo que hay que encontrar. La misma entrada que en The Slasher (Halloween): al seleccionarla aquí, también se selecciona allí.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): los seis cortacircuitos que hay que reparar, las cercas rotas del corral y el generador que debe seguir funcionando.",
       "Circuit breakers": "Cortacircuitos",
@@ -1806,6 +1860,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fuera de las zonas de impacto nuclear que también pueden dar flujo en bruto, que se convierte en flujo estable en una estación de química (Flash Fern, Afterwind Vine, Lightning Flux de las tormentas de Skyline Valley...). Las mismas entradas que en Plants (all): si eliges una aquí, también se elige allá."
     },
     "fr": {
+      "Collectibles": "Objets à collectionner",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "Le tuyau du mème de la communauté « Pipe is life ». Il apparaît lors d'une rencontre aléatoire.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs : les mallettes de renseignements d'Abraxodyne à collecter et les caches d'Abraxodyne.",
+      "briefcases": "mallettes",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Les masques du Tailladeur demi-portion à trouver. La même entrée que dans The Slasher (Halloween) : la sélectionner ici la sélectionne aussi là-bas.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop) : les six disjoncteurs à réparer, les clôtures d'enclos cassées et le générateur à garder en marche.",
       "Circuit breakers": "Disjoncteurs",
@@ -1825,6 +1884,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantes hors des zones d'impact nucléaire dont la récolte peut aussi donner du flux brut, transformé en flux stable à un établi de chimie (Flash Fern, Afterwind Vine, Lightning Flux des tempêtes de Skyline Valley...). Les mêmes entrées que dans Plants (all) - en choisir une ici la choisit aussi là-bas."
     },
     "it": {
+      "Collectibles": "Collezionabili",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "Il tubo del meme della community \"Pipe is life\". Compare in un incontro casuale.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: le valigette con le informazioni di Abraxodyne da raccogliere e i nascondigli di Abraxodyne.",
+      "briefcases": "valigette",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Le maschere dello Squartatore in Miniatura da trovare. La stessa voce di The Slasher (Halloween): selezionandola qui, viene selezionata anche lì.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): i sei interruttori da riparare, le recinzioni rotte del recinto e il generatore da tenere acceso.",
       "Circuit breakers": "Interruttori",
@@ -1844,6 +1908,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Piante fuori dalle zone d'impatto nucleare la cui raccolta può dare anche flusso grezzo, trasformato in flusso stabile a un banco di chimica (Flash Fern, Afterwind Vine, Lightning Flux delle tempeste di Skyline Valley...). Le stesse voci di Plants (all): selezionarne una qui la seleziona anche lì."
     },
     "ja": {
+      "Collectibles": "収集品",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "コミュニティのミーム「Pipe is life」のパイプ。ランダムエンカウントで出現します。",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: 集めるAbraxodyneの情報が入ったブリーフケースと、Abraxodyneの隠し場所。",
+      "briefcases": "ブリーフケース",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "見つけて集めるピントサイズ・スラッシャーのマスク。The Slasher (Halloween) と同じ項目で、ここで選ぶとそちらでも選ばれます。",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): 修理する6つのブレーカー、壊れた囲いのフェンス、動かし続ける発電機。",
       "Circuit breakers": "ブレーカー",
@@ -1863,6 +1932,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆発ゾーンの外で、収穫すると未加工のフラックスも手に入る植物 (Flash Fern、Afterwind Vine、Skyline Valley の嵐の Lightning Flux など)。ケミストリーステーションで安定フラックスにできます。Plants (all) と同じ項目です - ここで選ぶとそちらでも選ばれます。"
     },
     "ko": {
+      "Collectibles": "수집품",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "커뮤니티 밈 \"Pipe is life\"의 파이프. 무작위 조우로 나타납니다.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: 수집할 Abraxodyne 정보 서류 가방과 Abraxodyne 은닉처.",
+      "briefcases": "서류 가방",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "찾아서 모으는 Pint-Sized Slasher 가면. The Slasher (Halloween)와 같은 항목이라 여기서 선택하면 그곳에서도 선택됩니다.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): 수리할 차단기 6개, 부서진 우리 울타리, 계속 돌려야 하는 발전기.",
       "Circuit breakers": "차단기",
@@ -1882,6 +1956,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "핵 폭발 지역 밖에서 수확해도 원료 플럭스를 얻을 수 있는 식물 (Flash Fern, Afterwind Vine, Skyline Valley 폭풍의 Lightning Flux...). 화학 작업대에서 안정 플럭스로 만듭니다. Plants (all)과 같은 항목입니다 - 여기서 선택하면 그곳에서도 선택됩니다."
     },
     "pl": {
+      "Collectibles": "Przedmioty kolekcjonerskie",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "Rura z memu społeczności „Pipe is life”. Pojawia się w losowym spotkaniu.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: teczki z danymi wywiadowczymi Abraxodyne do zebrania oraz skrytki Abraxodyne.",
+      "briefcases": "teczki",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Maski Pint-Sized Slashera do znalezienia. Ten sam wpis co w The Slasher (Halloween) – zaznaczenie go tutaj zaznacza go także tam.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): sześć skrzynek bezpiecznikowych do naprawy, zepsute ogrodzenia zagrody i generator, który musi działać.",
       "Circuit breakers": "Skrzynki bezpiecznikowe",
@@ -1901,6 +1980,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Rośliny poza strefami wybuchu atomowego, których zbiór też może dać surowy strumień, z którego przy stole chemicznym powstaje stabilny strumień (Flash Fern, Afterwind Vine, Lightning Flux z burz w Skyline Valley...). Te same pozycje co w Plants (all) - zaznaczenie tutaj zaznacza je i tam."
     },
     "ptbr": {
+      "Collectibles": "Colecionáveis",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "O cano do meme da comunidade \"Pipe is life\". Ele surge em um encontro aleatório.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: as maletas com informações da Abraxodyne para coletar e os esconderijos da Abraxodyne.",
+      "briefcases": "maletas",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "As máscaras do Pint-Sized Slasher para encontrar. O mesmo item de The Slasher (Halloween): selecioná-lo aqui também o seleciona lá.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): os seis disjuntores para consertar, as cercas quebradas do curral e o gerador que precisa continuar funcionando.",
       "Circuit breakers": "Disjuntores",
@@ -1920,6 +2004,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Plantas fora das zonas de explosão nuclear cuja colheita também pode dar fluxo bruto, transformado em fluxo estável numa estação de química (Flash Fern, Afterwind Vine, Lightning Flux das tempestades de Skyline Valley...). As mesmas entradas de Plants (all) - selecionar uma aqui também a seleciona lá."
     },
     "ru": {
+      "Collectibles": "Коллекционные предметы",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "Труба из мема сообщества «Pipe is life». Появляется в случайной встрече.",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs: кейсы с данными Abraxodyne, которые нужно собрать, и тайники Abraxodyne.",
+      "briefcases": "кейсы",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "Маски Pint-Sized Slasher, которые нужно найти. Та же запись, что и в The Slasher (Halloween): если выбрать её здесь, она выберется и там.",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound (Middle Mountain Pitstop): шесть электрощитков для ремонта, сломанные ограды загона и генератор, который должен работать.",
       "Circuit breakers": "Электрощитки",
@@ -1939,6 +2028,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "Растения вне зон ядерного удара, сбор которых тоже может дать сырой флюс, из которого на химической станции делают стабильный флюс (Flash Fern, Afterwind Vine, Lightning Flux из бурь Skyline Valley...). Те же пункты, что и в Plants (all) - выбор здесь выбирает их и там."
     },
     "zhhans": {
+      "Collectibles": "收藏品",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "来自社区梗“Pipe is life”的管道。它由随机遭遇带来。",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs：要收集的 Abraxodyne 情报公文包和 Abraxodyne 储藏点。",
+      "briefcases": "公文包",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "要寻找的 Pint-Sized Slasher 面具。与 The Slasher (Halloween) 中的是同一项，在这里选中，那里也会选中。",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound（Middle Mountain Pitstop）：要修理的六个断路器、损坏的围栏，以及必须保持运转的发电机。",
       "Circuit breakers": "断路器",
@@ -1958,6 +2052,11 @@
       "Plants outside nuke blast zones whose harvest can also give raw flux, made into Stable Flux at a chemistry station (Flash Fern, Afterwind Vine, Lightning Flux from the Skyline Valley storms...). The same entries as in Plants (all) - selecting one here selects it there too.": "核爆区外、采集也可能得到原始通量的植物（Flash Fern、Afterwind Vine、Skyline Valley 风暴中的 Lightning Flux……），在化学工作台可制成稳定通量。与 Plants (all) 中的条目相同 - 在这里选中，那里也会选中。"
     },
     "zhhant": {
+      "Collectibles": "收藏品",
+      "The pipe from the community's \"Pipe is life\" meme. A random encounter brings it.": "來自社群迷因「Pipe is life」的管線。它由隨機遭遇帶來。",
+      "Burning Springs: the Abraxodyne Intel briefcases to collect and the Abraxodyne Caches.": "Burning Springs：要收集的 Abraxodyne 情報公事包和 Abraxodyne 儲藏點。",
+      "briefcases": "公事包",
+      "The Pint-Sized Slasher Masks to find. The same entry as in The Slasher (Halloween) - selecting one here selects it there too.": "要尋找的 Pint-Sized Slasher 面具。與 The Slasher (Halloween) 中的是同一項，在這裡選取，那裡也會選取。",
       "Safe and Sound": "Safe and Sound",
       "Safe and Sound (Middle Mountain Pitstop): the six circuit breakers to repair, the broken paddock fences and the generator to keep running.": "Safe and Sound（Middle Mountain Pitstop）：要修理的六個斷路器、損壞的圍欄，以及必須保持運轉的發電機。",
       "Circuit breakers": "斷路器",

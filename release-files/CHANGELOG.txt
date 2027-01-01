@@ -1,6 +1,18 @@
 ESP Maker - changes
 ===================
 
+2.14.6
+New
+- Events -> Collectibles: Abraxodyne Intel (the briefcases and the Abraxodyne Caches in Burning Springs) and
+  the Pint-Sized Slasher Masks. Brain in a Jar moved here. The masks stay under The Slasher too: selecting
+  them in one place selects them in both.
+- The "Pipe is life" pipe has a map: the 67 places in Appalachia where its random encounter can start. They
+  are rings, as for every random spawn - most of the time something else is there.
+- Mod manager: a mod that is turned off and has an update on Nexus is shown in violet (it was grey like the
+  other turned-off mods, though the red badge counted it). Orange stays for mods that are on.
+Changed
+- Events -> Community -> Community is now called Pipe is life. Your selection and look are kept.
+
 2.14.5
 New
 - Enemies are listed by the name you see in the game: Thrasher (was RadTurkey), Mutant Hound, Mega Sloth, Ant,

@@ -106,7 +106,7 @@ sealed class ModManager : Form
         list.Columns.Add(Tr("Version"), Ui.S(120));
         list.Columns.Add(Tr("Shares files with"), Ui.S(380));
         // rows drawn here: Windows paints a picked row's text in its own highlight colour, which hid the row's
-        // meaning (orange = update on Nexus, grey = off, red = missing); a soft highlight keeps those colours
+        // meaning (orange = update on Nexus, violet = the same for a mod that is off, grey = off, red = missing); a soft highlight keeps those colours
         list.OwnerDraw = true;
         list.DrawColumnHeader += (_, e) => e.DrawDefault = true;
         list.DrawItem += (_, _) => { };
@@ -791,6 +791,13 @@ sealed class ModManager : Form
             mm.Fill(mm.Selection());
             Check(Cell("A.ba2", 4).Contains("1.0") && Cell("A.ba2", 4).Contains("2.0") && Row("A.ba2").ToolTipText.Contains("2.0"), "Version column shows the installed and the newer version: " + Cell("A.ba2", 4));
             Check(mm.Updates().Count == 1 && Row("A.ba2").ForeColor == Ui.Accent, "counted as an update (badge), row in the update colour");
+            var modA = mm.mods.First(m => m.Name == "A.ba2");
+            bool wasOn = modA.On;
+            modA.On = false;
+            mm.Fill(mm.Selection());
+            Check(mm.Updates().Count == 1 && Row("A.ba2").ForeColor == Ui.AccentOff, "turned off: still counted, row in the turned-off update colour");
+            modA.On = wasOn;
+            mm.Fill(mm.Selection());
             Pick("A.ba2");
             Check(mm.nexusPage.Enabled, "Nexus page on for a linked mod");
             Pick("B.ba2");
@@ -1341,9 +1348,9 @@ sealed class ModManager : Form
             it.ToolTipText = (m.FoundAt != null
                 ? what + "\n" + info + "\n" + Tr("The game only loads archives that sit directly in the Data folder.")
                 : what + (info is "" or "..." ? "" : "\n" + info)) + (m.Map ? "\n" + Tr("Pip-Boy map mod") : "") + (m.Link && !m.Broken && m.Target != null ? "\n" + Tf("Link to {0}", m.Target) : "") + UpdateTip(up);
-            Color? fc = m.VortexOff ? Ui.ToTheme(m.On ? Color.SteelBlue : Color.Gray)
+            Color? fc = m.VortexOff ? m.On ? Ui.ToTheme(Color.SteelBlue) : update ? Ui.AccentOff : Ui.ToTheme(Color.Gray)
                 : m.Missing || m.Broken ? Ui.ToTheme(Color.Firebrick)
-                : !m.On ? Ui.ToTheme(Color.Gray)
+                : !m.On ? update ? Ui.AccentOff : Ui.ToTheme(Color.Gray)
                 : update ? Ui.Accent : null;
             Put(it, fc, select.Contains(m), m == first);
             // its xScal plugin: deleted and updated with the mod

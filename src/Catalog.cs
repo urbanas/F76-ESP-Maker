@@ -287,6 +287,8 @@ public sealed class Entry
     public List<string>? PreviewModels;
     /// <summary>Models that get the beam (null = all). Creatures are several parts at the same spot - one beam each.</summary>
     public HashSet<string>? BeamModels;
+    /// <summary>Form ids of the random encounter points that can bring it (<see cref="PickRule.SpawnAt"/>); null = none.</summary>
+    public List<uint>? SpawnAt;
     /// <summary>Creatures: the game drops the camera-facing node from animated (skinned) models, so no icon.</summary>
     public bool NoIcon;
     /// <summary>The row's own default colour ("#RRGGBB"), used while its category colour is the default - e.g. a flux plant

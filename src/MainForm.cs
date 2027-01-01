@@ -3313,6 +3313,9 @@ public sealed partial class MainForm : Form
         // "All game objects" became "Everything else": "All: Activators" -> "Other: Activators"
         foreach (var key in project.CategoryStyles.Keys.Where(k => k.StartsWith(Catalog.OldOtherPrefix)).ToList())
             if (project.CategoryStyles.Remove(key, out var old)) project.CategoryStyles.TryAdd(Catalog.OtherPrefix + key[Catalog.OldOtherPrefix.Length..], old);
+        // an event category shown under another name now (Community -> Pipe is life): its look follows
+        foreach (var ev in Rules.Current.Events.All.Where(e => !string.IsNullOrWhiteSpace(e.Title)))
+            if (project.CategoryStyles.Remove(ev.Name, out var evLook)) project.CategoryStyles.TryAdd(ev.Title!.Trim(), evLook);
         // graves and pyres moved from Loot spots to their events
         if (project.Selected.Remove("spot:disturbed graves (halloween)")) project.Selected.Add("event:the slasher (halloween):disturbed graves");
         if (project.Selected.Remove("spot:mischief night pyres")) project.Selected.Add("event:mischief night:pyres & bonfires");

@@ -534,6 +534,9 @@ public sealed class GroupRule
 public sealed class EventRule
 {
     public string Name { get; set; } = "";
+    /// <summary>The category's name when it is not <see cref="Name"/>. Entry ids (saved ticks) keep going by Name, and app
+    /// versions before this field show Name.</summary>
+    public string? Title { get; set; }
     /// <summary>The events section's sub-heading (Seasonal, Public events, Raids &amp; expeditions, Community...).</summary>
     public string Group { get; set; } = "Public events";
     /// <summary>Editor-ID prefixes of the event's records ("(?!)" = none: only the picks).</summary>
@@ -581,6 +584,9 @@ public sealed class PickRule
     public string Name { get; set; } = "";
     public List<string> Models { get; set; } = new();
     public string Detail { get; set; } = "";
+    /// <summary>Only a random encounter brings it: form ids (hex) of the encounter points placed in the world, for the map.</summary>
+    public List<string> SpawnAt { get; set; } = new();
+    [JsonIgnore] public IEnumerable<uint> SpawnIds => SpawnAt.Select(s => uint.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var id) ? id : 0).Where(id => id != 0);
 }
 
 public sealed class CatalogRules
